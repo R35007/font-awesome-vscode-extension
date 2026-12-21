@@ -19,6 +19,8 @@ export enum Commands {
     ADD_CUSTOM_ICONS_FOLDER = 'font-awesome.addCustomIconsFolder',
     SHOW_SNIPPET_SUGGESTION = 'font-awesome.showSnippetSuggestion',
     HIDE_SNIPPET_SUGGESTION = 'font-awesome.hideSnippetSuggestion',
+    SHOW_ICON_HOVER = 'font-awesome.showIconHover',
+    HIDE_ICON_HOVER = 'font-awesome.hideIconHover',
     OPEN_SETTINGS = 'font-awesome.openSettings',
     EXPORT_FAVORITES = 'font-awesome.exportFavorites',
     IMPORT_FAVORITES = 'font-awesome.importFavorites',
@@ -41,6 +43,7 @@ export enum Action {
     SAVE = "SAVE",
     SET_VIEW_STATE = "SET_VIEW_STATE",
     SET_FAVORITES = "SET_FAVORITES",
+    WEBVIEW_READY = "WEBVIEW_READY",
 }
 
 export interface WebViewAPIMessagePayload {

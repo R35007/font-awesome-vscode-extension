@@ -20,9 +20,16 @@ export async function activate(context: vscode.ExtensionContext) {
 
     // The setting is the source of truth, so the checkmark also follows edits made in the Settings editor.
     const syncSnippetSuggestionContext = () => vscode.commands.executeCommand('setContext', 'showSnippetSuggestion', Settings.showSnippetSuggestion !== false);
+    const syncIconHover = () => {
+        const value = Settings.showIconHover !== false;
+        vscode.commands.executeCommand('setContext', 'showIconHover', value);
+        iconsView.menuAction("ToggleIconHover", value);
+    };
     syncSnippetSuggestionContext();
+    syncIconHover();
     context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => {
         if (event.affectsConfiguration('font-awesome.settings.showSnippetSuggestion')) syncSnippetSuggestionContext();
+        if (event.affectsConfiguration('font-awesome.settings.showIconHover')) syncIconHover();
     }));
 
     setContext('showOnlyFavoriteIcons', false); // The favorites filter always starts off, because the view starts with every icon
@@ -147,6 +154,14 @@ export async function activate(context: vscode.ExtensionContext) {
     };
     context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_SNIPPET_SUGGESTION, () => setSnippetSuggestion(true)));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.HIDE_SNIPPET_SUGGESTION, () => setSnippetSuggestion(false)));
+    const setIconHover = async (value: boolean) => {
+        const configuration = Settings.iconsConfiguration;
+        const target = configuration.inspect<boolean>('showIconHover')?.workspaceValue !== undefined
+            ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
+        await configuration.update('showIconHover', value, target);
+    };
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_ICON_HOVER, () => setIconHover(true)));
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.HIDE_ICON_HOVER, () => setIconHover(false)));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.OPEN_SETTINGS, () =>
         vscode.commands.executeCommand('workbench.action.openSettings', '@ext:Thinker.font-awesome')
     ));

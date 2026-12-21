@@ -220,6 +220,12 @@
           "type": "boolean",
           "default": true,
           "description": "Set to false to prevent font awesome icon suggestions when typing `fa:`. Also available as **Show Suggestions** in the view title menu."
+        },
+        "font-awesome.settings.showIconHover": {
+          "order": 7,
+          "type": "boolean",
+          "default": true,
+          "description": "Show icon details when hovering over or focusing an icon. When disabled, the icon name appears in a native tooltip. Also available as **Icon Hover** in the view title menu."
         }
       }
     },
@@ -300,6 +306,14 @@
       {
         "command": "font-awesome.hideSnippetSuggestion",
         "title": "✓⠀Show Suggestions"
+      },
+      {
+        "command": "font-awesome.showIconHover",
+        "title": "⠀⠀Icon Hover"
+      },
+      {
+        "command": "font-awesome.hideIconHover",
+        "title": "✓⠀Icon Hover"
       },
       {
         "command": "font-awesome.openSettings",
@@ -406,6 +420,14 @@
           "when": "false"
         },
         {
+          "command": "font-awesome.showIconHover",
+          "when": "false"
+        },
+        {
+          "command": "font-awesome.hideIconHover",
+          "when": "false"
+        },
+        {
           "command": "font-awesome.showSortByFeature",
           "when": "false"
         },
@@ -499,6 +521,16 @@
           "command": "font-awesome.hideSnippetSuggestion",
           "when": "view == font-awesome.icons-view && showSnippetSuggestion",
           "group": "a@3"
+        },
+        {
+          "command": "font-awesome.showIconHover",
+          "when": "view == font-awesome.icons-view && !showIconHover",
+          "group": "a@4"
+        },
+        {
+          "command": "font-awesome.hideIconHover",
+          "when": "view == font-awesome.icons-view && showIconHover",
+          "group": "a@4"
         },
         {
           "command": "font-awesome.openSettings",

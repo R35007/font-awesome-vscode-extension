@@ -211,6 +211,15 @@ const ensureTabStop = () => {
 
 export const getListCards = () => [...dom.list.children];
 
+const updateCardTitle = (card) => {
+  if (viewState.showIconHover) card.removeAttribute("title");
+  else card.title = card.dataset.iconName;
+};
+
+export const updateIconTitles = () => {
+  for (const card of dom.list.children) updateCardTitle(card);
+};
+
 const getCard = (icon) => {
   const key = iconKey(icon);
   let card = cards.get(key);
@@ -224,6 +233,7 @@ const getCard = (icon) => {
     setIconContext(card, icon);
     cards.set(key, card);
   }
+  updateCardTitle(card);
   // Cached cards may still carry the tab stop from an earlier render.
   setCardTabStop(card, false);
   renderFavorite(card, icon.label, favoriteKeys.has(key));

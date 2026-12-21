@@ -38,6 +38,9 @@ export class Settings {
   static get showSnippetSuggestion() {
     return Settings.getSettings('showSnippetSuggestion') as boolean;
   }
+  static get showIconHover() {
+    return Settings.getSettings('showIconHover') as boolean;
+  }
 
   static get showIconName() {
     return Settings.getSettings('showIconName') as boolean;

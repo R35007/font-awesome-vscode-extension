@@ -77,6 +77,7 @@ Bring your own icons and they will show up automatically in the gallery.
 | Setting                                         | Description                                           |
 | ----------------------------------------------- | ----------------------------------------------------- |
 | `font-awesome.settings.showSnippetSuggestion`   | Show icon suggestions when typing `fa:`               |
+| `font-awesome.settings.showIconHover`           | Show icon details on hover or keyboard focus; when disabled, show the icon name in a native tooltip. Also toggle from the view title menu |
 | `font-awesome.settings.pngIconColor`            | Icon color used when saving an icon as `.png`         |
 | `font-awesome.settings.pngDimensions`           | Width and height of the saved `.png`                  |
 | `font-awesome.settings.fillColor`               | SVG fill color used when converting an image to `svg` |

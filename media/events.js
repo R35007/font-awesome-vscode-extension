@@ -1,6 +1,6 @@
 import { viewState, setViewState, post, iconKey } from "./state.js";
 import { startLoader, stopLoader } from "./loader.js";
-import { dom, refresh, renderCategoryOptions, showSelected, updateSliderFill, toggleFavorite, showTooltip, hideTooltip, isTooltipFor, setBadgesExpanded, isBadgeHidden, selectCard, setTabStop, findIcon, withTransition, canAnimate } from "./render.js";
+import { dom, refresh, renderCategoryOptions, showSelected, updateSliderFill, toggleFavorite, showTooltip, hideTooltip, isTooltipFor, setBadgesExpanded, isBadgeHidden, selectCard, setTabStop, findIcon, withTransition, canAnimate, updateIconTitles } from "./render.js";
 
 const VIEWS = ["staggered", "list", "grid"];
 const VIEW_NAMES = { staggered: "staggered", list: "list", grid: "compact" };
@@ -170,8 +170,17 @@ const bindIconsList = () => {
   };
   const scheduleTip = (card, delay) => {
     hideTip();
+    if (!viewState.showIconHover) return;
     tooltipTimer = setTimeout(showTooltip, delay, card);
   };
+
+  window.addEventListener("message", ({ data: { type, value } }) => {
+    if (type !== "ToggleIconHover") return;
+    viewState.showIconHover = value;
+    updateIconTitles();
+    hoveredCard = null;
+    if (!value) hideTip();
+  });
 
   dom.tooltip.addEventListener("mouseenter", () => clearTimeout(hideTimer));
   dom.tooltip.addEventListener("mouseleave", hideTipSoon);
@@ -281,4 +290,5 @@ export const bindEvents = () => {
   bindSelectedIcon();
   bindIconsList();
   bindExtensionMessages();
+  post("WEBVIEW_READY");
 };
