@@ -7,9 +7,12 @@ import * as vscode from "vscode";
 
 // This may throw an error in mac.
 let potrace: any;
+let jimp: any;
 try {
   potrace = require("potrace");
+  ({ Jimp: jimp } = require("jimp"));
 } catch (err) {
+  potrace = undefined;
   console.error(err);
 }
 
@@ -133,9 +136,15 @@ const getSVGTextFromSVGFile = (filePath: string): string => {
 };
 
 const getSVGTextFromImageFile = async (filePath: string): Promise<string> => {
-  return new Promise((resolve) => {
-    potrace?.trace(filePath, { color: Settings.fillColor }, (_err: any, svg: any) => resolve(svg || ""));
-  });
+  try {
+    // potrace@2 expects the Jimp 0.x API; jimp is overridden to a patched 1.x release, so decode here and pass the bitmap to potrace.
+    const image = await jimp.read(filePath);
+    const tracer = new potrace.Potrace({ color: Settings.fillColor });
+    tracer._processLoadedImage(image);
+    return tracer.getSVG() || "";
+  } catch {
+    return "";
+  }
 };
 
 const getCustomIconSetsFromFolder = async (customIconsFolderPath: string = ""): Promise<IconSnippet[]> => {
