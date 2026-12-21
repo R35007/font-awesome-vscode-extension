@@ -5,7 +5,7 @@ import * as vscode from "vscode";
 import LocalStorageService from "../LocalStorageService";
 import { Settings } from "../Settings";
 import { Action, ICONS_VIEW, IconSnippet, WebViewAPIMessage, WebViewAPIMessagePayload } from "../enum.constants.modal";
-import { getIcons, getJsxComponentSnippet, getTsxComponentSnippet } from "../utilities";
+import { getIcons, getJsxComponentSnippet, getTsxComponentSnippet, migrateFamily } from "../utilities";
 
 import getWebView from "./WebView";
 
@@ -58,17 +58,20 @@ export class IconsView implements vscode.WebviewViewProvider {
     const viewType = this._storage.getValue("viewType", this.defaultViewState.viewType);
     const matchWholeWord = this._storage.getValue("matchWholeWord", this.defaultViewState.matchWholeWord);
 
-    const iconFamily = this._storage.getValue("iconFamily", this.defaultViewState.iconFamily);
+    const iconFamily = migrateFamily(this._storage.getValue("iconFamily", this.defaultViewState.iconFamily));
     const iconCategory = this._storage.getValue("iconCategory", this.defaultViewState.iconCategory);
 
     const iconSize = this._storage.getValue("iconSize", this.defaultViewState.iconSize);
     const isInverted = this._storage.getValue("isInverted", this.defaultViewState.isInverted);
 
 
-    const favoriteIcons = this._storage.getValue("favoriteIcons", []);
+    const withCurrentFamily = (icon: IconSnippet) => (icon?.family ? { ...icon, family: migrateFamily(icon.family) } : icon);
+    const favoriteIcons = this._storage.getValue<IconSnippet[]>("favoriteIcons", []).map(withCurrentFamily);
     const searchText = this._storage.getValue("searchText", this.defaultViewState.searchText);
 
-    const selectedIcon = this._storage.getValue("selectedIcon", showOnlyFavoriteIcons ? favoriteIcons[0] || {} : this._icons[0] || {}) as IconSnippet;
+    const selectedIcon = withCurrentFamily(
+      this._storage.getValue("selectedIcon", showOnlyFavoriteIcons ? favoriteIcons[0] || {} : this._icons[0] || {}) as IconSnippet
+    );
 
     return {
       showOnlyFavoriteIcons,
@@ -241,7 +244,7 @@ export class IconsView implements vscode.WebviewViewProvider {
     if (!savedPathUri) return;
 
     const archive = this._icons
-      .filter(icon => this.viewState.iconFamily === 'all' ? true : icon.family.toLowerCase() === this.viewState.iconFamily.toLowerCase())
+      .filter(icon => this.viewState.iconFamily === 'all' ? true : icon.family === this.viewState.iconFamily)
       .filter(icon => this.viewState.iconCategory === 'all' ? true : icon.categories.find(category => category.toLowerCase() === this.viewState.iconCategory.toLowerCase()));
 
     await vscode.workspace.fs.writeFile(

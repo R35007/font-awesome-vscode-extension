@@ -289,6 +289,9 @@ export const refresh = (selectFirst) => {
   return result.length;
 };
 
+// Dropdown labels start with a capital letter; the option values stay untouched.
+const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+
 export const renderCategoryOptions = () => {
   const families = viewState.iconFamily === "all" ? [...categoriesByFamily.keys()].sort() : [viewState.iconFamily];
   const categories = categoriesByFamily.get(viewState.iconFamily) ?? allCategories;
@@ -297,10 +300,10 @@ export const renderCategoryOptions = () => {
   // Every category is listed under the family it belongs to.
   const groups = families.map((family) => {
     const group = document.createElement("optgroup");
-    group.label = family;
+    group.label = capitalize(family);
     group.append(
       ...(categoriesByFamily.get(family) ?? []).map((category) => {
-        const option = new Option(category, category);
+        const option = new Option(capitalize(category), category);
         option.dataset.family = family;
         return option;
       })
@@ -308,7 +311,7 @@ export const renderCategoryOptions = () => {
     return group;
   });
 
-  dom.category.replaceChildren(new Option("all", "all"), ...groups);
+  dom.category.replaceChildren(dom.category.querySelector(":scope > button"), new Option("All", "all"), ...groups);
   dom.category.value = viewState.iconCategory;
   dom.categoryCount.textContent = categories.length;
 };

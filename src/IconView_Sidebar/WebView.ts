@@ -23,6 +23,8 @@ const InvertIcon = '<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" v
 
 const COPY_TYPES = ["name", "svg", "base64", "react", "tsx", "jsx", "class", "html", "vue", "unicode"];
 
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 const getNonce = () => {
     const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
     return Array.from({ length: 32 }, () => chars.charAt(Math.floor(Math.random() * chars.length))).join("");
@@ -45,14 +47,15 @@ export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconS
         showCategoryBadge
     } = viewState;
 
-    const families = [...new Set(icons.map((icon) => icon.family.toLowerCase()).filter(Boolean))].sort();
+    const families = [...new Set(icons.map((icon) => icon.family).filter(Boolean))].sort();
     const familyOptions = ["all", ...families]
-        .map((family) => `<option value="${escapeHtml(family)}"${iconFamily === family ? " selected" : ""}>${escapeHtml(family)}</option>`)
+        .map((family) => `<option value="${escapeHtml(family)}"${iconFamily === family ? " selected" : ""}>${escapeHtml(capitalize(family))}</option>`)
         .join("");
 
     const snippetTypeOptions = COPY_TYPES
-        .map((type) => `<option value="${type}"${type === copySnippetAs ? " selected" : ""}>${type}</option>`)
+        .map((type) => `<option value="${type}"${type === copySnippetAs ? " selected" : ""}>${capitalize(type)}</option>`)
         .join("");
+    const selectButton = `<button type="button"><selectedcontent></selectedcontent></button>`;
     const isInsertMode = snippetMode === "insert";
 
     const nonce = getNonce();
@@ -76,11 +79,11 @@ export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconS
         <div class="row filters">
           <div class="filter">
             <label for="icon-family">Family<span id="style-count" aria-hidden="true">${families.length}</span></label>
-            <select id="icon-family">${familyOptions}</select>
+            <select id="icon-family">${selectButton}${familyOptions}</select>
           </div>
           <div class="filter">
             <label for="icon-category">Category<span id="category-count" aria-hidden="true"></span></label>
-            <select id="icon-category"></select>
+            <select id="icon-category">${selectButton}</select>
           </div>
         </div>
       </header>
@@ -92,7 +95,7 @@ export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconS
           <button type="button" data-mode="copy" aria-pressed="${!isInsertMode}">Copy</button>
           <button type="button" data-mode="insert" aria-pressed="${isInsertMode}">Insert</button>
         </div>
-        <select id="snippet-type" title="Snippet type" aria-label="Snippet type">${snippetTypeOptions}</select>
+        <select id="snippet-type" title="Snippet type" aria-label="Snippet type">${selectButton}${snippetTypeOptions}</select>
         <div class="size-control">
           <label class="key" for="icon-size-slider">Size: <span id="icon-size">${escapeHtml(iconSize)}px</span></label>
           <input type="range" min="16" max="100" step="1" value="${escapeHtml(iconSize)}" id="icon-size-slider">

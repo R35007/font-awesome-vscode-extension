@@ -1,5 +1,12 @@
 ## Unreleased
 
+- Changed - Every dropdown label (family, category, category group, snippet type) now starts with a capital letter, including `All`. The label is built in the markup, so the selected value in the closed dropdown matches the open list. Family names such as `Font Awesome 7 - brand` keep their own spelling
+
+- Changed - Built-in icons are now loaded dynamically from every `*.json` file in the `icons` folder (for example `icons/bootstrap.json`). Each file's icons appear in the family list and category groups without any code change. A family missing in an icon falls back to the file name
+
+- Fixed - Long dropdown values (for example `Font Awesome 7 - solid`) stay on one line and end with an ellipsis instead of wrapping and breaking the header
+- Changed - The built-in families are renamed to `Font Awesome 7 - brand`, `Font Awesome 7 - regular`, `Font Awesome 7 - solid` and `Font Awesome 6 - light`. The icon files are renamed to match (`icons/font-awesome-7-brand.json` etc.) and saved favorites, the selected icon and the family filter are migrated automatically
+
 - Changed - Removed the deprecated `@vscode/webview-ui-toolkit`. The sidebar now uses native HTML elements styled with VS Code theme CSS variables
 - Changed - Minimum VS Code version is now 1.123.0
 - Improved - Split the webview script into ES modules and replaced SCSS with plain CSS

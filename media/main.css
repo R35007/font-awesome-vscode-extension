@@ -450,8 +450,24 @@ select {
   padding: 4px 6px 0 8px;
   background: var(--vscode-dropdown-background);
   color: var(--vscode-foreground);
-  text-transform: capitalize;
   cursor: pointer;
+}
+
+/* The trigger button shows the selected value on one line and cuts long values with an ellipsis. */
+select > button {
+  all: unset;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+selectedcontent {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 @supports (appearance: base-select) {
@@ -484,7 +500,6 @@ select {
   optgroup {
     padding-block: 2px;
     font-weight: 600;
-    text-transform: capitalize;
 
     & > option {
       padding-inline-start: 20px;
@@ -496,7 +511,6 @@ select {
     height: 26px;
     padding: 0 8px;
     align-items: center;
-    text-transform: capitalize;
     cursor: pointer;
 
     &::checkmark {

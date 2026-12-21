@@ -16,12 +16,43 @@ try {
   console.error(err);
 }
 
-const brands = require("../icons/brands.json");
-const regular = require("../icons/regular.json");
-const solid = require("../icons/solid.json");
-const light = require("../icons/light.json");
+const iconsFolder = path.join(__dirname, "..", "icons");
 
-const defaultIcons = [...brands, ...light, ...regular, ...solid];
+/** Reads every `*.json` icon set in the icons folder, so adding a file there is enough to list its icons. */
+const getBuiltInIcons = async (): Promise<IconSnippet[]> => {
+  const files = (await fs.promises.readdir(iconsFolder)).filter((file) => file.toLowerCase().endsWith(".json")).sort();
+
+  const sets = await Promise.all(
+    files.map(async (file): Promise<IconSnippet[]> => {
+      try {
+        const icons = JSON.parse(await fs.promises.readFile(path.join(iconsFolder, file), "utf-8"));
+        if (!Array.isArray(icons)) throw new Error("expected a list of icons");
+        const fallbackFamily = path.basename(file, ".json");
+        return icons.map((icon: IconSnippet) => ({
+          ...icon,
+          family: icon.family || fallbackFamily,
+          categories: icon.categories?.length ? icon.categories : ["others"],
+          keywords: icon.keywords ?? [],
+        }));
+      } catch (err: any) {
+        vscode.window.showErrorMessage(`Could not load icons/${file}: ${err.message}`);
+        return [];
+      }
+    })
+  );
+  return sets.flat();
+};
+
+/** Family names used before the built-in families were renamed. */
+const legacyFamilies: Record<string, string> = {
+  brands: "Font Awesome 7 - brand",
+  regular: "Font Awesome 7 - regular",
+  solid: "Font Awesome 7 - solid",
+  light: "Font Awesome 6 - light",
+};
+
+/** Maps a stored family name to its current name, so saved favorites and filters keep working. */
+export const migrateFamily = (family: string = "") => legacyFamilies[family.toLowerCase()] ?? family;
 
 // ALPHANUMERIC CASE --> Keep only alphabets and numbers and remove all special characters
 /** @example "Foo--123-Bar-@-Qux-Baz" = "Foo 123 Bar Qux Baz" */
@@ -198,16 +229,21 @@ const getCustomIconSets = async () => {
     vscode.window.showErrorMessage(err.message);
     return [] as IconSnippet[];
   }
-}
+};
 
 export const getIcons = async (): Promise<IconSnippet[]> => {
+  const builtInIcons = await getBuiltInIcons().catch((err: any) => {
+    vscode.window.showErrorMessage(`Could not read the icons folder: ${err.message}`);
+    return [] as IconSnippet[];
+  });
+
   try {
     const customIcons: IconSnippet[] = await getCustomIconSets();
-    const icons: IconSnippet[] = [...defaultIcons, ...customIcons];
+    const icons: IconSnippet[] = [...builtInIcons, ...customIcons];
     const uniqueIcons = [...new Map(icons.map((icon) => [`${icon.name}-${icon.family}`, icon])).values()];
     return uniqueIcons;
   } catch (err: any) {
     vscode.window.showErrorMessage(err.message);
-    return [...regular, ...solid, ...brands];
+    return builtInIcons;
   }
 };

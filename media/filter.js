@@ -6,7 +6,7 @@ const normalize = (str = "") => `${str}`.replace(/\s+/g, " ").trim().toLowerCase
 // Search fields are normalized once per icon instead of on every keystroke.
 const entries = icons.map((icon) => ({
   icon,
-  family: icon.family.toLowerCase(),
+  family: icon.family,
   categories: (icon.categories ?? []).map((category) => category.toLowerCase()),
   name: sanitize(icon.name),
   label: sanitize(icon.label),
@@ -80,7 +80,7 @@ export const filterAndSort = () => {
   const wholeWord = matchWholeWord && searchText.trim().length > 0;
 
   const matches = entries.filter((entry) =>
-    (iconFamily === "all" || iconFamily.toLowerCase() === entry.family) &&
+    (iconFamily === "all" || iconFamily === entry.family) &&
     (iconCategory === "all" || entry.categories.includes(category)) &&
     (wholeWord ? query === entry.name || query === entry.label : entry.haystack.some((text) => text.includes(query)))
   );

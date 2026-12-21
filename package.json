@@ -127,7 +127,7 @@
                 "objectID": "i:solid:file-arrow-down",
                 "unicode": "f56d",
                 "ranking": "",
-                "family": "solid",
+                "family": "Font Awesome 7 - solid",
                 "class": "fa-solid fa-file-arrow-down",
                 "html": "<i class=\"fa-solid fa-file-arrow-down\"></i>",
                 "react": "<FontAwesomeIcon icon=\"fa-solid fa-file-arrow-down\" />",
