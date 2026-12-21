@@ -1,5 +1,7 @@
 ## Unreleased
 
+- Changed - The compact (grid) view uses wider columns (at least 120px) when the view is wider than 600px
+
 - Fixed - Switching between **Show Only Favorites** and **Show All Icons** no longer re-reads every icon file from disk, quick switches are merged into one page build, and the view no longer rebuilds its whole page each time it is shown again. This stops the view from freezing and the window from closing
 - Fixed - Saved family and category filters that do not exist in the favorites no longer leave the favorites view empty
 
