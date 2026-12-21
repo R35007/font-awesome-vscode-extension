@@ -1,67 +1,95 @@
 <h1>
-    <img src="./images/logo.png" width="25px"/>
+    <img src="./images/logo.png" width="32px" alt="Font Awesome extension logo" />
     <span>Font Awesome</span>
 </h1>
 
-Copy Font awesome Icons as HTML, React, Vue, SVG, Base64, Unicode code snippet etc... 
-<br/> Save icon as png, svg or react component. <br/> Crete new icons from image.
+> Browse, search, copy and save **50,000+ icons** from your favorite icon libraries without ever leaving VS Code.
 
-
-<a href="https://buymeacoffee.com/r35007" target="_blank">
-  <img src="https://r35007.github.io/Siva_Profile/images//buymeacoffee.png" />
-</a>
-
-
-## Features
-- Enjoy with 5k Font Awesome free icons.
-- Copy Font awesome Icons as `name`, `class`, `Html`, `React`, `Tsx`, `Jsx`, `Vue`, `SVG`, `Base64` and `Unicode` text.
-- Right-click an icon to copy any snippet available for that icon.
-- Save icon as `.png`, `.svg`, `.jsx` or `.tsx`
-- Converts any `.png` or `.jpg` image to a `svg` and `base64` format.
-- Save favorite icons, and share them with **Export Favorites** / **Import Favorites** in the view title menu. Imports are merged with your current favorites.
-- **Show Recent Icons** lists the last 20 icons you copied, inserted or saved. Pick one to copy or insert it again. **Clear Recent Icons** empties the list.
-- Keyboard access: `Tab` moves into the icon list once, then use the arrow keys, `Home` and `End` to move between icons. Press `Enter` to copy or insert, `F` to toggle favorite.
-- Add our own custom icons
-  - Select **Manage Custom Icons Folders** from the Font Awesome view title menu to untick folders you no longer want, or to browse for new ones.
-  - by adding custom icons folder paths in `font-awesome.settings.customIconsFolderPaths` vscode settings that contains the `.jpeg`, `.png` or `.svg` icons.
-  - by adding custom icons archive paths in `font-awesome.settings.customIconsArchivePaths` vscode settings that contains the `archive.json`.
-  - by giving custom icons object path in `font-awesome.settings.customIcons` vscode settings.
-- Type `fa:` and press `Ctrl+Space` to show list of font awesome icon code snippets.
-  - Toggle **Show Suggestions** from the view title menu (a check mark shows when it is on), or set `font-awesome.settings.showSnippetSuggestion` to `false`.
-- Open the extension settings using **Settings** in the view title menu.
+[![Buy Me a Coffee](https://r35007.github.io/Siva_Profile/images//buymeacoffee.png)](https://buymeacoffee.com/r35007)
 
 ## Preview
 
-### Copy Snippet
+<!-- TODO: Replace the placeholder below with the preview gif -->
+<img src="https://raw.githubusercontent.com/R35007/Assets/main/Font_Awesome/demo_v6.gif" width="100%" alt="Font Awesome extension preview" />
 
-<img alt="FontAwesome-copy-snippet" width="100%" src="https://github.com/R35007/font-awesome-vscode-extension/assets/23217228/2a8af661-bf68-459f-95c2-1f3e63866881" />
+## What is this?
 
-### Save Icon
+Despite the name, this extension is **not only for Font Awesome icons**. It is a universal icon gallery that puts **more than 50,000 icons** from many popular libraries, such as **Font Awesome**, **Bootstrap**, **Ant Design**, **Material Design**, **Feather**, **Lucide**, **Heroicons**, **Phosphor**, **Tabler**, **Remix**, **Ionicons**, **GitHub Octicons**, **Simple Icons** and more, right inside your sidebar.
 
-<img alt="FontAwesome-save-icon" width="100%" src="https://github.com/R35007/font-awesome-vscode-extension/assets/23217228/1d4d4f9f-f5c3-47a5-a160-b4391c3eb54d" />
+It is also **scalable**. The extension automatically shows the appropriate icon based on the given path, so you can plug in your own icon folders, archives or objects and they will appear in the gallery alongside the built-in libraries. Pick an icon, copy it in the format your project needs, and keep coding.
 
-### Filter Icons
+## Features
 
-<img alt="FontAwesome-filter-icons" width="100%" src="https://github.com/R35007/font-awesome-vscode-extension/assets/23217228/0c1860e5-3220-4e89-97c2-f80e74f0c82b" />
+- 🎨 **50,000+ icons**: Font Awesome 5, 6 and 7, Bootstrap, Ant Design, Material Design, Feather, Lucide, Heroicons, Phosphor, Tabler, Remix, Ionicons, Octicons, Simple Icons, Game Icons, Devicons and many more.
+- 🔎 **Instant search**: Find any icon by name or keyword and filter by library or category.
+- 📋 **Copy in any format**: `name`, `class`, `HTML`, `React`, `TSX`, `JSX`, `Vue`, `SVG`, `Base64` and `Unicode`.
+- 🖱️ **Right-click to copy**: Right-click an icon to pick any snippet available for it.
+- 💾 **Save icons**: Save as `.png`, `.svg`, `.jsx` or `.tsx`, or download a whole icon archive.
+- 🖼️ **Image to SVG**: Convert any `.png` or `.jpg` image to `svg` and `base64`.
+- ⭐ **Favorites**: Star the icons you love, then share them with **Export Favorites** and **Import Favorites**. Imports are merged with your current favorites.
+- 🕘 **Recent icons**: **Show Recent Icons** lists the last 20 icons you copied, inserted or saved. **Clear Recent Icons** empties the list.
+- 📂 **Custom icons**: Add your own icon folders, archives or objects. They are picked up automatically.
+- ⚡ **Snippet suggestions**: Type `fa:` and press `Ctrl+Space` to get icon code right in your editor.
+- ⌨️ **Keyboard friendly**: `Tab` moves into the icon list once, then use the arrow keys, `Home` and `End` to move between icons. Press `Enter` to copy or insert, and `F` to toggle favorite.
+- 🔃 **Flexible sorting and labels**: Sort by feature or alphabetically, and show the icon name or a category badge.
+- ⚙️ **Easy settings**: Open the extension settings from the **Settings** item in the view title menu.
 
-### Toggle Icons View
+## Snippets
 
-<img alt="FontAwesome-toggle-view" width="100%" src="https://github.com/R35007/font-awesome-vscode-extension/assets/23217228/8e1f1f39-b133-4622-9cf0-c63c658ea747" />
+Type `fa:` in a JavaScript, TypeScript, React, HTML, SVG, XML, CSS, SCSS, Less or Sass file and press `Ctrl+Space` to see the icon snippets.
 
-### Snippet Suggestions
+```text
+fa:<icon-name>:<icon-library>:<snippet-type>
+```
 
-- Type `fa:` and press `Ctrl+Space` to show list of font awesome icon code snippets.
-- `fa:<icon-name>:<icon-style>:<snippet-type>` - Format of the snippet suggestion. The icon style is hyphenated without spaces, e.g. `fa:heart:font-awesome-7-solid:svg`.
-- We can disable the snippet by setting `font-awesome.settings.showSnippetSuggestion: false`
+The library name is lowercase and hyphenated without spaces, for example `fa:heart:font-awesome-7-solid:svg`. Start typing a name, library or type to narrow the list down.
 
-<img alt="FontAwesome-icon-snippet-suggestion" width="100%" src="https://github.com/R35007/font-awesome-vscode-extension/assets/23217228/d9506fff-7063-452d-98c9-12c8ce912716" />
+### Snippet types
+
+Here is what you get for the **heart** icon from **Font Awesome 7 - solid**:
+
+| Type     | Suggestion                             | Inserted code                                      |
+| -------- | -------------------------------------- | -------------------------------------------------- |
+| `class`  | `fa:heart:font-awesome-7-solid:class`  | `fa-solid fa-heart`                                |
+| `html`   | `fa:heart:font-awesome-7-solid:html`   | `<i class="fa-solid fa-heart"></i>`                |
+| `react`  | `fa:heart:font-awesome-7-solid:react`  | `<FontAwesomeIcon icon="fa-solid fa-heart" />`     |
+| `vue`    | `fa:heart:font-awesome-7-solid:vue`    | `<font-awesome-icon icon="fa-solid fa-heart" />`   |
+| `svg`    | `fa:heart:font-awesome-7-solid:svg`    | Full inline `<svg>` markup, no dependency required |
+| `base64` | `fa:heart:font-awesome-7-solid:base64` | `data:image/svg+xml;base64,...`                    |
+
+The same snippets work for every library. Try `fa:0-circle:bootstrap:svg` or `fa:fill-alert:ant-design:svg`.
+
+The right-click menu on an icon also offers `name`, `TSX`, `JSX` and `Unicode` (for example `f004`).
+
+> Tip: Turn suggestions off with **Show Suggestions** in the view title menu, or set `font-awesome.settings.showSnippetSuggestion` to `false`.
+
+## Custom icons
+
+Bring your own icons and they will show up automatically in the gallery.
+
+- Select **Manage Custom Icons Folders** from the view title menu to untick folders you no longer want, or to browse for new ones.
+- Add folder paths in `font-awesome.settings.customIconsFolderPaths`. The folders can contain `.jpeg`, `.png` or `.svg` icons.
+- Add archive paths in `font-awesome.settings.customIconsArchivePaths`. The archives are `.json` files such as `archive.json`.
+- Provide an icon object in `font-awesome.settings.customIcons`.
+
+## Settings
+
+| Setting                                         | Description                                           |
+| ----------------------------------------------- | ----------------------------------------------------- |
+| `font-awesome.settings.showSnippetSuggestion`   | Show icon suggestions when typing `fa:`               |
+| `font-awesome.settings.pngIconColor`            | Icon color used when saving an icon as `.png`         |
+| `font-awesome.settings.pngDimensions`           | Width and height of the saved `.png`                  |
+| `font-awesome.settings.fillColor`               | SVG fill color used when converting an image to `svg` |
+| `font-awesome.settings.customIconsFolderPaths`  | Folders that contain your custom icons                |
+| `font-awesome.settings.customIconsArchivePaths` | Archive `.json` files that contain your custom icons  |
+| `font-awesome.settings.customIcons`             | Custom icons object                                   |
 
 ## Author
 
-Sivaraman - [sendmsg2siva.siva@gmail.com](sendmsg2siva.siva@gmail.com)
+Sivaraman - [sendmsg2siva.siva@gmail.com](mailto:sendmsg2siva.siva@gmail.com)
 
 ## License
 
 MIT
 
-## Enjoy !
+## Enjoy! 🎉
