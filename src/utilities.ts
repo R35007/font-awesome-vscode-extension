@@ -156,14 +156,7 @@ export const getAllSVGIcons = (directoryPath: string, rootFolderPath = directory
 };
 
 const getSVGTextFromSVGFile = (filePath: string): string => {
-  const oldFileName = filePath;
-  const newFileName = filePath.replace(".svg", ".txt");
-
-  fs.renameSync(oldFileName, newFileName);
-  const svgText = fs.readFileSync(newFileName, "utf8");
-  fs.renameSync(newFileName, oldFileName);
-
-  return svgText;
+  return fs.readFileSync(filePath, "utf8");
 };
 
 const getSVGTextFromImageFile = async (filePath: string): Promise<string> => {

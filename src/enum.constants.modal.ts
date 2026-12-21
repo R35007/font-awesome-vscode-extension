@@ -16,6 +16,9 @@ export enum Commands {
     HIDE_SORT_BY_ALPHABETICAL = 'font-awesome.hideSortByAlphabetical',
     SHOW_ONLY_FAVORITE_ICONS = 'font-awesome.showOnlyFavoriteIcons',
     SHOW_ALL_ICONS = 'font-awesome.showAllIcons',
+    ADD_CUSTOM_ICONS_FOLDER = 'font-awesome.addCustomIconsFolder',
+    TOGGLE_SNIPPET_SUGGESTION = 'font-awesome.toggleSnippetSuggestion',
+    OPEN_SETTINGS = 'font-awesome.openSettings',
 }
 
 export interface PathDetails {

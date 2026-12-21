@@ -130,11 +130,15 @@ export class IconsView implements vscode.WebviewViewProvider {
     return snippet as string | undefined;
   }
 
-  private copyIcon(payload: WebViewAPIMessagePayload) {
+  private async copyIcon(payload: WebViewAPIMessagePayload) {
     const snippet = this.getSnippet(payload);
     if (!snippet) return;
-    vscode.env.clipboard.writeText(snippet);
-    vscode.window.showInformationMessage(`${payload.selectedIcon.label} icon - ${payload.copyType} copied to clipboard 📋`);
+    try {
+      await vscode.env.clipboard.writeText(snippet);
+      vscode.window.showInformationMessage(`${payload.selectedIcon.label} icon - ${payload.copyType} copied to clipboard 📋`);
+    } catch (error) {
+      vscode.window.showErrorMessage(`Could not copy the icon snippet: ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
 
   private async insertIcon(payload: WebViewAPIMessagePayload) {
@@ -254,8 +258,8 @@ export class IconsView implements vscode.WebviewViewProvider {
     await vscode.commands.executeCommand("vscode.open", savedPathUri);
   }
 
-  public async refreshView() {
-    this._icons = this.viewState.showOnlyFavoriteIcons ? this.viewState.favoriteIcons : await getIcons();
+  public async refreshView(icons?: IconSnippet[]) {
+    this._icons = this.viewState.showOnlyFavoriteIcons ? this.viewState.favoriteIcons : icons ?? await getIcons();
     this._view && (this._view.webview.html = getWebView(this._view.webview, this._extensionUri, this._icons, this.viewState));
   }
 
@@ -274,5 +278,11 @@ export class IconsView implements vscode.WebviewViewProvider {
 
   public menuAction(key: string, value: any) {
     this?._view?.webview.postMessage({ type: key, value });
+  }
+
+  public async copyContextSnippet(type: string) {
+    if (!this._view || !await this._view.webview.postMessage({ type: "CopyIconSnippet", value: type })) {
+      vscode.window.showErrorMessage("Could not copy the icon snippet because the icon view is unavailable.");
+    }
   }
 }

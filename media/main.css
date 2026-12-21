@@ -146,8 +146,7 @@ a:focus-visible,
     }
   }
 
-  /* The star only shows on hovered (or keyboard focused) cards. */
-  .icon-item:is(:hover, :focus-within) .fav-btn {
+  .icon-item:is(.favorite, :hover, :focus-within) .fav-btn {
     opacity: 1;
     scale: 1;
   }

@@ -4,6 +4,7 @@ import { dom, refresh, renderCategoryOptions, showSelected, updateSliderFill, to
 const VIEWS = ["staggered", "list", "grid"];
 const VIEW_NAMES = { staggered: "staggered", list: "list", grid: "compact" };
 const SIZE_STEP = 4;
+let contextIcon = null;
 
 const debounce = (fn, ms = 200) => {
   let timer;
@@ -120,6 +121,9 @@ const bindToolbar = () => {
 
 const bindSelectedIcon = () => {
   dom.image.addEventListener("click", () => post("SAVE", { selectedIcon: viewState.selectedIcon }));
+  dom.image.addEventListener("contextmenu", () => {
+    contextIcon = viewState.selectedIcon;
+  });
 
   dom.mode.addEventListener("click", ({ target }) => {
     const button = target.closest("button");
@@ -181,6 +185,12 @@ const bindIconsList = () => {
     hideTip();
     selectIcon(card);
     activate();
+  });
+  dom.list.addEventListener("contextmenu", (event) => {
+    const card = cardOf(event);
+    if (!card) return;
+    contextIcon = findIcon(card.dataset.iconName, card.dataset.iconFamily);
+    hideTip();
   });
   dom.list.addEventListener("focusin", (event) => {
     const card = cardOf(event);
@@ -245,6 +255,9 @@ const bindExtensionMessages = () => {
       case "ToggleSortByFeature":
         viewState.sortByFeature = value;
         refresh(false);
+        break;
+      case "CopyIconSnippet":
+        post("COPY", { selectedIcon: contextIcon, copyType: value });
         break;
     }
   });

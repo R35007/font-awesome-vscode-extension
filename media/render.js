@@ -38,6 +38,14 @@ export const updateSliderFill = () => {
 
 // ---------- Selected icon ----------
 
+const setIconContext = (element, icon) => {
+  const context = { webviewSection: "icon", preventDefaultContextMenuItems: true };
+  for (const { value } of dom.snippetType.options) {
+    context[`hasIconSnippet_${value}`] = typeof icon?.[value] === "string" && icon[value].length > 0;
+  }
+  element.dataset.vscodeContext = JSON.stringify(context);
+};
+
 export const showSelected = () => {
   const icon = viewState.selectedIcon;
 
@@ -51,6 +59,7 @@ export const showSelected = () => {
   updateBadgesToggle();
 
   dom.image.innerHTML = icon.svg ?? "";
+  setIconContext(dom.image, icon);
 };
 
 // ---------- Category badges (one line, "Show more" / "Show less") ----------
@@ -192,6 +201,7 @@ const getCard = (icon) => {
     card.dataset.iconName = icon.name;
     card.dataset.iconFamily = icon.family;
     card.innerHTML = `<div class="icon">${icon.svg}</div><div class="icon-name">${icon.label}</div><button type="button" class="fav-btn" tabindex="-1">${star}${starFilled}</button>`;
+    setIconContext(card, icon);
     cards.set(key, card);
   }
   renderFavorite(card, icon.label, favoriteKeys.has(key));

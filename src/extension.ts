@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import * as path from 'path';
 import { IconsView } from './IconView_Sidebar';
 import LocalStorageService from './LocalStorageService';
 import { Settings } from './Settings';
@@ -7,7 +8,7 @@ import { getIcons } from './utilities';
 
 export async function activate(context: vscode.ExtensionContext) {
 
-    const icons = await getIcons();
+    let icons = await getIcons();
 
     const storage = new LocalStorageService(context.workspaceState);
     const iconsView = new IconsView(context.extensionUri, storage, icons);
@@ -66,6 +67,48 @@ export async function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(vscode.commands.registerCommand(Commands.REFRESH_VIEW, () => iconsView.refreshView()));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.RESET_VIEW, () => iconsView.resetView()));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.DOWNLOAD_ARCHIVE, () => iconsView.downloadIconArchive()));
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.ADD_CUSTOM_ICONS_FOLDER, async () => {
+        const folders = await vscode.window.showOpenDialog({
+            canSelectFiles: false,
+            canSelectFolders: true,
+            canSelectMany: false,
+            openLabel: "Add Icon Folder",
+            title: "Select a custom icons folder"
+        });
+        if (!folders?.length) return;
+
+        const folderPath = folders[0].fsPath;
+        const configuration = Settings.iconsConfiguration;
+        const paths = configuration.get<string[]>('customIconsFolderPaths', []);
+        const normalize = (value: string) => {
+            const resolved = path.resolve(value);
+            return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+        };
+        if (paths.some(value => normalize(value) === normalize(folderPath))) {
+            vscode.window.showInformationMessage("This custom icons folder is already configured.");
+            return;
+        }
+
+        const target = configuration.inspect<string[]>('customIconsFolderPaths')?.workspaceValue !== undefined
+            ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
+        await configuration.update('customIconsFolderPaths', [...paths, folderPath], target);
+        icons = await getIcons();
+        await iconsView.refreshView(icons);
+    }));
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.TOGGLE_SNIPPET_SUGGESTION, async () => {
+        const configuration = Settings.iconsConfiguration;
+        const target = configuration.inspect<boolean>('showSnippetSuggestion')?.workspaceValue !== undefined
+            ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
+        await configuration.update('showSnippetSuggestion', !Settings.showSnippetSuggestion, target);
+    }));
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.OPEN_SETTINGS, () =>
+        vscode.commands.executeCommand('workbench.action.openSettings', '@ext:Thinker.font-awesome')
+    ));
+    for (const type of ["name", "svg", "base64", "react", "tsx", "jsx", "class", "html", "vue", "unicode"]) {
+        context.subscriptions.push(vscode.commands.registerCommand(`font-awesome.copyIconSnippet.${type}`, () =>
+            iconsView.copyContextSnippet(type)
+        ));
+    }
     context.subscriptions.push(vscode.window.registerWebviewViewProvider(IconsView.viewType, iconsView));
 
     const snippetTypes: Array<keyof typeof icons[0]> = ["class", "html", "react", "vue", "svg", "base64"];
