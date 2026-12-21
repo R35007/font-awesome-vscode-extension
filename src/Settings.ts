@@ -38,12 +38,6 @@ export class Settings {
   static set showIconName(value: boolean) {
     Settings.setSettings('showIconName', value);
   }
-  static get showIconInfo() {
-    return Settings.getSettings('showIconSnippetTab') as boolean;
-  }
-  static set showIconInfo(value: boolean) {
-    Settings.setSettings('showIconSnippetTab', value);
-  }
   static get showCategoryBadge() {
     return Settings.getSettings('showCategoryBadge') as boolean;
   }

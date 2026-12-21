@@ -1,3 +1,30 @@
+## Unreleased
+
+- Changed - Removed the deprecated `@vscode/webview-ui-toolkit`. The sidebar now uses native HTML elements styled with VS Code theme CSS variables
+- Changed - Minimum VS Code version is now 1.123.0
+- Improved - Split the webview script into ES modules and replaced SCSS with plain CSS
+- Added - Favorite star button in the view title to show only the favorite icons
+- Added - `Mode` (copy / insert) and `Type` (name, svg, base64 etc.) options. Clicking an icon card copies or inserts the snippet at the cursor
+- Changed - The big icon now sits next to the family / category dropdowns. It is hidden in the mobile view
+- Changed - Compact header: the icon name row is removed and `Mode`, `Type` and `Size` share one row
+- Changed - `Mode` is now a `Copy | Insert` segmented toggle so it no longer looks like an action button. The `A-` / `A+` buttons sit next to the size label
+- Changed - The `Size` control wraps below `Mode` and `Type` when the view is narrow, and the header never scrolls horizontally
+- Changed - In the extra small view (400px and below) the size buttons are hidden and the `Type` dropdown fills the row
+- Added - Filtering, searching, switching family / category, changing the sort and switching between the staggered, list and compact views now animate the icon cards with the View Transitions API. The animation is skipped when reduced motion is requested
+- Changed - The Category dropdown is grouped by family. Picking a category under a family heading while Family is "all" also selects that family
+- Fixed - Clicking the already checked `Feature` / `Alphabetical` entry in the `Sort` menu no longer flips to the other sort, and the saved sort is kept after a restart
+- Changed - The view toggle button shows the icon of the view it switches to (staggered, list, compact) and its tooltip reads "Switch to staggered / list / compact view"
+- Changed - The icon tooltip appears faster on hover (120ms instead of 400ms)
+- Changed - The download and reset commands moved from the view title toolbar to the last group of the view title `...` menu, below Sort. The favorites star, save and refresh stay in the toolbar
+- Changed - The size slider track is filled up to the current value, and the `Type` dropdown is compact so the size control (slider or `A-` / `A+`) shares its row. The `A-` / `A+` buttons are shown without the size label
+- Added - Star button on the top right of a hovered icon card to toggle a favorite without copying or inserting
+- Added - Hover / focus tooltip on icon cards (name, class, unicode, family and categories) using CSS anchor positioning. The tooltip stays open while the pointer is over it, has an active color outline and a collapsed snippet accordion for the selected snippet type
+- Changed - The size slider shows a focus ring on its thumb instead of the whole track. In the mobile view it is replaced by `A-` / `A+` buttons
+- Changed - Category badges are hidden by default. Use the view menu to show them
+- Changed - The view now opens in the secondary sidebar by default
+- Changed - Category badges show one line with a `•••` / `Show less` toggle instead of expanding on hover. More spacing in the header
+- Removed - `Icon Snippet Tab` view and its toggle. Double click to copy is replaced by the `Mode` option
+
 ## v5.2.3
 
 - Fixed - Removed Font Awesome comments from svg snippets

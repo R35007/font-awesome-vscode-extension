@@ -1,3 +1,5 @@
+/* All colors come from the VS Code theme variables (--vscode-*) exposed inside webviews. */
+
 * {
   box-sizing: border-box;
 }
@@ -7,60 +9,35 @@ body {
   margin: 0;
 }
 
-.w-100 {
-  width: 100% !important;
-}
-
-.h-100 {
-  height: 100% !important;
-}
-
-.d-block {
-  display: block !important;
-}
-
-.d-none {
+[hidden] {
   display: none !important;
 }
 
-.d-flex {
-  display: flex !important;
-}
-
-.align-items-center {
-  align-items: center !important;
-}
-
-.flex-1 {
-  flex: 1 !important;
-}
-
-.flex-auto {
-  flex: auto !important;
-}
-
-.mb-0 {
-  margin-bottom: 0 !important;
-}
-
-.m-0 {
-  margin: 0 !important;
-}
-
-.p-0 {
-  padding: 0 !important;
-}
-
-.end-0 {
-  right: 0 !important;
-}
-
-.bottom-0 {
-  bottom: 0 !important;
+svg {
+  width: 100%;
+  height: 100%;
 }
 
 a:focus {
-  outline: none !important;
+  outline: none;
+}
+
+a:focus-visible,
+:where(button):focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 2px;
+}
+
+:where(button, input, select, textarea) {
+  font: var(--vscode-font-size) / 18px var(--vscode-font-family);
+}
+
+:where(button) {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
 }
 
 .row {
@@ -70,25 +47,14 @@ a:focus {
   margin-bottom: 5px;
 }
 
-.position-relative {
-  position: relative;
-}
-
-.position-absolute {
-  position: absolute;
-}
-
 .key {
   margin-right: 10px;
   margin-bottom: 5px;
 }
 
-svg {
-  width: 100%;
-  height: 100%;
-}
+/* ---------- Icons list ---------- */
 
-ul.icons-list {
+.icons-list {
   list-style: none;
   display: flex;
   flex-wrap: wrap;
@@ -96,304 +62,739 @@ ul.icons-list {
   margin: 0;
   justify-content: space-around;
   gap: 0.5rem;
+
+  .icon-item {
+    position: relative;
+    display: flex;
+    flex: auto;
+    align-items: center;
+    gap: 0.5rem;
+    max-width: none;
+    padding: 0.5rem;
+    border: 1px solid #ffffff1a;
+    border-radius: 3px;
+    background: var(--vscode-menu-background);
+    color: var(--vscode-menu-foreground);
+    text-align: center;
+    cursor: pointer;
+    transition: background-color 0.15s linear, color 0.15s linear, border-color 0.15s linear;
+
+    @media (prefers-reduced-motion: no-preference) {
+      @supports (animation-timeline: view()) {
+        animation: appear linear both;
+        animation-timeline: view();
+        animation-range: entry 0%;
+      }
+    }
+
+    &:focus-visible {
+      outline: none;
+      border: 1px solid var(--vscode-sash-hoverBorder);
+    }
+  }
+
+
+  .icon {
+    width: var(--icon-size);
+    height: var(--icon-size);
+    min-width: var(--icon-size);
+    min-height: var(--icon-size);
+    border-radius: 4px;
+    fill: currentColor;
+    pointer-events: none;
+  }
+
+  .icon-name {
+    display: block;
+    margin: 5px 10px 5px 5px;
+    text-align: left;
+    word-break: break-word;
+    user-select: none;
+    pointer-events: none;
+  }
+
+  .fav-btn {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: 1.2rem;
+    height: 1.2rem;
+    padding: 3px;
+    border-radius: 3px;
+    color: inherit;
+    opacity: 0;
+    scale: 0.8;
+    transition: opacity 0.15s linear, scale 0.15s ease-out, background-color 0.15s linear;
+
+    svg {
+      display: block;
+      fill: currentColor;
+      pointer-events: none;
+    }
+
+    svg:last-child,
+    &[aria-pressed="true"] svg:first-child {
+      display: none;
+    }
+
+    &[aria-pressed="true"] svg:last-child {
+      display: block;
+    }
+
+    &:hover {
+      background: #ffffff26;
+    }
+  }
+
+  /* The star only shows on hovered (or keyboard focused) cards. */
+  .icon-item:is(:hover, :focus-within) .fav-btn {
+    opacity: 1;
+    scale: 1;
+  }
+
+  &.icons-list--staggered .icon-item,
+  &.icons-list--list .icon-item {
+    justify-content: start;
+    flex-direction: row;
+    text-align: left;
+  }
+
+  &.icons-list--list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  }
+
+  &.icons-list--grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(max(90px, calc(var(--icon-size) + 40px)), 100%), 1fr));
+
+    .icon-item {
+      justify-content: space-evenly;
+      flex-direction: column;
+      text-align: center;
+    }
+
+    .icon-name {
+      text-align: center;
+    }
+  }
+
+  &.icons-list--icon-only {
+    --icon-padding: 1rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(calc(var(--icon-size) + var(--icon-padding) * 2), 100%), 1fr));
+
+    .icon-item {
+      padding: var(--icon-padding);
+      justify-content: center;
+      align-items: center;
+    }
+
+    .icon-name {
+      display: none;
+    }
+  }
+
+  &.icons-list--inverted .icon-item {
+    background: var(--vscode-menu-foreground);
+    color: var(--vscode-menu-background);
+  }
+
+  /* Declared last so hover and selection win over the inverted colors. */
+  .icon-item:is(:hover, .selected) {
+    background: var(--vscode-menu-selectionBackground);
+    color: var(--vscode-menu-selectionForeground);
+    border: 1px solid var(--vscode-sash-hoverBorder);
+  }
 }
-ul.icons-list li.icon-item {
-  display: flex;
-  text-align: center;
-  cursor: pointer;
-  border-radius: 3px;
-  border: 1px solid rgba(255, 255, 255, 0.1019607843);
-  align-items: center;
-  max-width: none;
-  background: var(--vscode-menu-background);
-  color: var(--vscode-menu-foreground);
-  padding: 0.5rem;
-  gap: 0.5rem;
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    scale: 0.5;
+    transform: translateY(40px);
+  }
+
+  to {
+    opacity: 1;
+    scale: none;
+    /* "none" (not translateY(0)) so the card does not become a containing block after the animation. */
+    transform: none;
+  }
 }
-ul.icons-list li.icon-item:focus-visible {
-  outline: none;
-  border: 1px solid var(--vscode-sash-hoverBorder);
-}
-ul.icons-list li.icon-item:hover, ul.icons-list li.icon-item.selected {
-  background: var(--vscode-menu-selectionBackground);
-  color: var(--vscode-menu-selectionForeground);
-  border: 1px solid var(--vscode-sash-hoverBorder);
-}
-ul.icons-list li.icon-item:hover .icon, ul.icons-list li.icon-item.selected .icon {
-  fill: var(--vscode-menu-selectionForeground);
-  color: var(--vscode-menu-selectionForeground);
-}
-ul.icons-list li.icon-item:hover .icon-name, ul.icons-list li.icon-item.selected .icon-name {
-  color: var(--vscode-menu-selectionForeground);
-}
-ul.icons-list li.icon-item .icon {
-  border-radius: 4px;
-  width: var(--icon-size);
-  height: var(--icon-size);
-  min-width: var(--icon-size);
-  min-height: var(--icon-size);
-  fill: var(--vscode-menu-foreground);
-  color: var(--vscode-menu-foreground);
-  pointer-events: none;
-}
-ul.icons-list li.icon-item .icon-name {
-  -webkit-user-select: none;
-     -moz-user-select: none;
-          user-select: none;
-  display: block;
-  margin: 5px;
-  margin-right: 10px;
-  text-align: left;
-  word-break: break-word;
-  color: var(--vscode-menu-foreground);
-  pointer-events: none;
-}
-ul.icons-list--staggered {
-  display: flex;
-}
-ul.icons-list--staggered li.icon-item {
-  justify-content: start;
-  flex-direction: row;
-  text-align: left;
-}
-ul.icons-list--list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-}
-ul.icons-list--list li.icon-item {
-  justify-content: start;
-  flex-direction: row;
-  text-align: left;
-}
-ul.icons-list--grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(max(90px, var(--icon-size) + 40px), 1fr));
-}
-ul.icons-list--grid li.icon-item {
-  justify-content: space-evenly;
-  flex-direction: column;
-  text-align: center;
-}
-ul.icons-list--grid li.icon-item .icon-name {
-  text-align: center;
-}
-ul.icons-list--icon-only {
-  display: grid;
-  --icon-padding: 1rem;
-  grid-template-columns: repeat(auto-fit, minmax(calc(var(--icon-size) + var(--icon-padding) * 2), 1fr));
-}
-ul.icons-list--icon-only li.icon-item {
-  padding: var(--icon-padding);
-  justify-content: center;
-  align-items: center;
-}
-ul.icons-list--icon-only li.icon-item .icon-name {
-  display: none;
-}
-ul.icons-list--inverted li.icon-item {
-  background: var(--vscode-menu-foreground);
-  color: var(--vscode-menu-background);
-}
-ul.icons-list--inverted li.icon-item .icon {
-  fill: var(--vscode-menu-background);
-  color: var(--vscode-menu-background);
-}
-ul.icons-list--inverted li.icon-item .icon-name {
-  color: var(--vscode-menu-background);
-}
+
+/* ---------- Sticky info panel ---------- */
 
 .info-container {
-  padding: 1rem;
-  padding-top: 0;
-  font-size: 0.7rem;
   position: sticky;
   top: 0;
+  z-index: 1;
+  padding: 0 1rem 0.75rem;
+  padding-top: 0;
   background: var(--vscode-sideBar-background);
+  font-size: 0.7rem;
 }
-.info-container .icon-name-container {
+
+.filters {
   flex: 1;
-  font-size: 1.2rem;
-  min-width: 200px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex-wrap: nowrap;
+  gap: 1rem;
+  margin-bottom: 0;
 }
-.info-container .selected-icon-image {
-  width: 5rem;
-  height: 5rem;
-  margin-right: 6px;
-  min-width: 3rem;
-  border-radius: 4px;
-  text-align: center;
-  cursor: pointer;
-  transition: all 0.2s linear;
+
+.filter {
+  flex: 1;
+  min-width: 0;
+
+  label {
+    display: flex;
+    justify-content: space-between;
+  }
+}
+
+.icon-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 10px;
+}
+
+.selected-icon-image {
   display: flex;
   align-items: center;
   justify-content: center;
-  fill: var(--vscode-menu-foreground);
-  color: var(--vscode-menu-foreground);
-  background: var(--vscode-menu-background);
+  flex: none;
+  width: 4rem;
+  height: 4rem;
   border: 1px solid var(--vscode-menu-background);
-}
-@media (max-width: 600px) {
-  .info-container .selected-icon-image {
-    display: none;
-  }
-}
-.info-container .selected-icon-image svg {
-  width: 80%;
-  height: 80%;
   border-radius: 4px;
-  padding: 0.5rem;
+  background: var(--vscode-menu-background);
+  color: var(--vscode-menu-foreground);
+  fill: currentColor;
   transition: all 0.2s linear;
-}
-.info-container .selected-icon-image:hover {
-  background: var(--vscode-menu-selectionBackground);
-  fill: var(--vscode-menu-selectionForeground);
-  color: var(--vscode-menu-selectionForeground);
-  border: 1px solid var(--vscode-sash-hoverBorder);
-}
-.info-container .selected-icon-image--inverted {
-  fill: var(--vscode-menu-background);
-  color: var(--vscode-menu-background);
-  background: var(--vscode-menu-foreground);
-}
-.info-container .detail-container vscode-text-area {
-  line-height: 0;
-}
-.info-container .detail-container vscode-text-area::part(control) {
-  overflow-x: hidden;
-  cursor: text;
-  min-height: 40px;
-}
-.info-container .detail-container vscode-panels::part(tablist) {
-  padding: 0;
-  -moz-column-gap: 10px;
-       column-gap: 10px;
-  display: flex;
-}
-.info-container .detail-container vscode-panel-tab[aria-selected=true] {
-  border-bottom: 1px solid;
-}
-.info-container #selected-icon-name {
-  color: var(--vscode-foreground);
-  text-decoration: none;
-  white-space: nowrap;
-}
-.info-container .selected-icon-favorite-btn {
-  margin-left: 1rem;
-  cursor: pointer;
-  color: var(--vscode-foreground);
-  fill: var(--vscode-foreground);
-}
-.info-container .selected-icon-favorite-btn svg {
-  height: 0.9rem;
-  width: auto;
-  pointer-events: none;
-}
-@media (max-width: 600px) {
-  .info-container #copy-btn {
-    display: none;
+
+  svg {
+    width: 80%;
+    height: 80%;
+    padding: 0.5rem;
+    border-radius: 4px;
+    transition: all 0.2s linear;
   }
-}
-.info-container vscode-badge::part(control) {
-  background: var(--vscode-button-secondaryBackground);
-  color: var(--vscode-button-secondaryForeground);
-  padding: 2px 9px;
-  cursor: pointer;
-  height: auto;
-  font-size: 12px;
-}
-.info-container vscode-badge::part(control):hover {
-  background: var(--vscode-button-secondaryHoverBackground);
+
+  &:hover {
+    background: var(--vscode-menu-selectionBackground);
+    color: var(--vscode-menu-selectionForeground);
+    border: 1px solid var(--vscode-sash-hoverBorder);
+  }
+
+  &.selected-icon-image--inverted {
+    background: var(--vscode-menu-foreground);
+    color: var(--vscode-menu-background);
+  }
 }
 
-#total-icons {
-  position: absolute;
-  right: 10px;
+/* The big icon is only shown in the tablet view and wider. */
+@media (max-width: 600px) {
+  .selected-icon-image {
+    display: none;
+  }
+}
+
+.compact-options {
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 10px;
+
+  /* The type dropdown stays compact so the size control fits on the same row. */
+  select {
+    flex: 0 1 6.5rem;
+    min-width: 0;
+    margin: 0;
+  }
+
+  /* Wraps below the mode and type controls when the view is too narrow. */
+  .size-control {
+    display: flex;
+    align-items: center;
+    flex: 1 1 11rem;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .key {
+    flex: none;
+    margin: 0;
+    white-space: nowrap;
+  }
+
+  input[type="range"] {
+    flex: 1;
+    min-width: 40px;
+  }
+}
+
+.segmented {
+  display: flex;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid var(--vscode-dropdown-border, var(--vscode-contrastBorder, #ffffff26));
+  border-radius: 2px;
+
+  button {
+    height: 26px;
+    padding: 0 10px;
+    background: var(--vscode-dropdown-background);
+    color: var(--vscode-foreground);
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background-color 0.15s linear, color 0.15s linear;
+
+    sup {
+      font-size: 0.65em;
+    }
+
+    &:hover {
+      background: var(--vscode-toolbar-hoverBackground);
+    }
+
+    &[aria-pressed="true"] {
+      background: var(--vscode-button-background);
+      color: var(--vscode-button-foreground);
+    }
+
+    &:focus-visible {
+      outline-offset: -2px;
+    }
+  }
+
+  button + button {
+    border-left: 1px solid var(--vscode-dropdown-border, var(--vscode-contrastBorder, #ffffff26));
+  }
 }
 
 #selected-icon-category-badges {
-  overflow: hidden;
-  max-height: 1.5rem;
-  min-height: 1.5rem;
-  transition: all 0.2s ease-in-out;
-}
-#selected-icon-category-badges vscode-badge:focus-visible {
-  outline: none;
-}
-#selected-icon-category-badges vscode-badge:focus-visible::part(control) {
-  border: 1px solid var(--vscode-sash-hoverBorder);
-}
-#selected-icon-category-badges:hover {
-  max-height: 20rem;
+  align-items: flex-start;
+  flex-wrap: nowrap;
+  gap: 8px;
+  margin: 0 0 10px;
+
+  .badge-list {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    position: relative;
+    min-width: 0;
+    max-height: 1.5rem;
+    overflow: hidden;
+  }
+
+  &.expanded .badge-list {
+    max-height: none;
+    overflow: visible;
+  }
 }
 
-#search-icon::part(control) {
-  padding-right: 30px;
+.badge-toggle {
+  flex: none;
+  height: 1.5rem;
+  padding: 0 9px;
+  border: 1px solid var(--vscode-button-border, transparent);
+  border-radius: 11px;
+  background: var(--vscode-button-secondaryBackground);
+  color: var(--vscode-button-secondaryForeground);
+  font: 12px / 16px var(--vscode-font-family);
+  white-space: nowrap;
+
+  &:hover {
+    background: var(--vscode-button-secondaryHoverBackground);
+  }
+}
+
+.badge {
+  padding: 2px 9px;
+  border: 1px solid var(--vscode-button-border, transparent);
+  border-radius: 11px;
+  background: var(--vscode-button-secondaryBackground);
+  color: var(--vscode-button-secondaryForeground);
+  font: 12px / 16px var(--vscode-font-family);
+
+  &:hover {
+    background: var(--vscode-button-secondaryHoverBackground);
+  }
+
+  &:focus-visible {
+    outline: none;
+    border-color: var(--vscode-sash-hoverBorder);
+  }
+}
+
+/* ---------- Form controls ---------- */
+
+select,
+#search-icon-textbox {
+  width: 100%;
+  height: 26px;
+  border: 1px solid var(--vscode-dropdown-border);
+  border-radius: 2px;
+
+  &:is(:focus, :focus-visible, :open) {
+    outline: none;
+    border-color: var(--vscode-focusBorder);
+  }
+}
+
+select {
+  margin-top: 5px;
+  padding: 4px 6px 0 8px;
+  background: var(--vscode-dropdown-background);
+  color: var(--vscode-foreground);
+  text-transform: capitalize;
+  cursor: pointer;
+}
+
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) {
+    appearance: base-select;
+  }
+
+  select::picker-icon {
+    content: "";
+    width: 16px;
+    height: 16px;
+    background: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M7.976 10.072l4.357-4.357.62.618L8.284 11h-.618L3 6.333l.619-.618 4.357 4.357z'/%3E%3C/svg%3E") center / contain no-repeat;
+    transition: rotate 0.2s;
+  }
+
+  select:open::picker-icon {
+    rotate: 180deg;
+  }
+
+  ::picker(select) {
+    padding: 0;
+    border: 1px solid var(--vscode-focusBorder);
+    border-radius: 2px;
+    background: var(--vscode-dropdown-background);
+    color: var(--vscode-foreground);
+  }
+
+  optgroup {
+    padding-block: 2px;
+    font-weight: 600;
+    text-transform: capitalize;
+
+    & > option {
+      padding-inline-start: 20px;
+      font-weight: 400;
+    }
+  }
+
+  option {
+    height: 26px;
+    padding: 0 8px;
+    align-items: center;
+    text-transform: capitalize;
+    cursor: pointer;
+
+    &::checkmark {
+      display: none;
+    }
+
+    &:is(:hover, :focus-visible) {
+      background: var(--vscode-list-hoverBackground);
+    }
+
+    &:checked {
+      background: var(--vscode-list-activeSelectionBackground);
+      color: var(--vscode-list-activeSelectionForeground);
+    }
+  }
+}
+
+input[type="range"] {
+  flex: 1;
+  height: 4px;
+  border-radius: 4px;
+  appearance: none;
+
+  /* --fill (0 to 1) is kept in sync with the value by the script. */
+  --fill: 0;
+  background: linear-gradient(var(--vscode-button-background), var(--vscode-button-background)) 0 / calc(var(--fill) * (100% - 12px) + 6px) 100% no-repeat,
+    var(--vscode-scrollbarSlider-background, #79797966);
+
+  &:focus {
+    outline: none;
+  }
+
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--vscode-button-background);
+    cursor: pointer;
+    transition: box-shadow 0.15s linear;
+  }
+
+  /* The focus ring is drawn around the thumb instead of the whole track. */
+  &:focus-visible::-webkit-slider-thumb {
+    box-shadow: 0 0 0 2px var(--vscode-focusBorder);
+  }
+}
+
+.segmented.size-buttons {
+  display: none;
+}
+
+/* Mobile view: the slider is replaced by the A- / A+ buttons, which stay on the row while there is room. */
+@media (max-width: 600px) {
+  .compact-options {
+    input[type="range"] {
+      display: none;
+    }
+
+    .size-control {
+      flex: none;
+    }
+
+    .size-control .key {
+      display: none;
+    }
+  }
+
+  .segmented.size-buttons {
+    display: flex;
+  }
+}
+
+/* Extra small view: the size buttons are hidden and the type dropdown fills the row. */
+@media (max-width: 400px) {
+  .compact-options {
+    .size-control {
+      display: none;
+    }
+
+    select {
+      flex: 1 1 6rem;
+    }
+  }
 }
 
 .search-container {
   align-items: stretch;
 }
-.search-container .match-whole-word-btn {
-  color: var(--button-primary-background);
-  border: 1px solid var(--button-primary-background);
-  background-color: transparent;
-}
-.search-container .match-whole-word-btn::part(control) {
-  padding: 3px 8px;
-}
-.search-container .match-whole-word-btn svg {
-  pointer-events: none;
-  width: 0.7rem;
-  height: 0.7rem;
-}
-.search-container .match-whole-word-btn--checked {
-  color: var(--button-primary-foreground);
-  background: var(--button-primary-background);
-  border: 1px solid var(--button-primary-background);
-}
-.search-container .match-whole-word-btn--checked:hover {
-  background-color: var(--button-primary-hover-background);
-}
-.search-container .match-whole-word-btn:not(.search-container .match-whole-word-btn--checked):hover {
-  background-color: var(--vscode-menu-background);
-}
-.search-container .view-toggle-btn::part(control) {
-  padding: 3.6px 8px;
-}
-.search-container .view-toggle-btn svg {
-  pointer-events: none;
-  width: 1rem;
-  height: 1rem;
-}
-.search-container .invert-bg-btn {
-  transition: all 0.3s linear;
-}
-.search-container .invert-bg-btn::part(control) {
-  padding: 3.6px 8px;
-}
-.search-container .invert-bg-btn svg {
-  pointer-events: none;
-  width: 1rem;
-  height: 1rem;
-}
-.search-container .invert-bg-btn--inverted {
-  transform: rotateY(180deg);
+
+.search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  margin-bottom: 0;
 }
 
-/* Slider Style */
-@media screen and (-webkit-min-device-pixel-ratio: 0) {
-  input[type=range] {
-    height: 4px;
-    flex: 1;
-    border-radius: 4px;
+#search-icon-textbox {
+  appearance: none;
+  padding: 0 3.5rem 0 9px;
+  background: var(--vscode-input-background);
+  color: var(--vscode-input-foreground);
+
+  &::placeholder {
+    color: var(--vscode-input-placeholderForeground);
   }
-  input[type=range]::-webkit-slider-thumb {
+
+  &::-webkit-search-cancel-button {
+    display: none;
+  }
+}
+
+#total-icons {
+  position: absolute;
+  right: 10px;
+  pointer-events: none;
+}
+
+.view-toggle-btn,
+.invert-bg-btn,
+.match-whole-word-btn {
+  border: 1px solid var(--vscode-button-border, transparent);
+  border-radius: 2px;
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+
+  &:hover {
+    background: var(--vscode-button-hoverBackground);
+  }
+
+  svg {
+    fill: currentColor;
+    pointer-events: none;
+  }
+}
+
+.view-toggle-btn,
+.invert-bg-btn {
+  padding: 0 8px;
+
+  svg {
+    display: block;
+    width: 1rem;
+    height: 1rem;
+  }
+}
+
+.view-toggle-btn {
+  svg {
+    display: none;
+  }
+
+  /* The icon shows the view the button switches to: staggered -> list -> compact (grid) -> staggered. */
+  &:not([data-current-view="list"], [data-current-view="grid"]) .list-icon,
+  &[data-current-view="list"] .grid-icon,
+  &[data-current-view="grid"] .staggered-list-icon {
+    display: block;
+  }
+}
+
+.invert-bg-btn {
+  transition: all 0.3s linear;
+
+  &[aria-pressed="true"] {
+    transform: rotateY(180deg);
+  }
+}
+
+.match-whole-word-btn {
+  padding: 3px 9px;
+  border-color: var(--vscode-button-background);
+  background: transparent;
+  color: var(--vscode-button-background);
+
+  &:hover {
+    background: var(--vscode-menu-background);
+  }
+
+  svg {
+    width: 0.7rem;
+    height: 0.7rem;
+  }
+
+  &[aria-pressed="true"] {
+    background: var(--vscode-button-background);
+    color: var(--vscode-button-foreground);
+
+    &:hover {
+      background: var(--vscode-button-hoverBackground);
+    }
+  }
+}
+
+footer {
+  margin: 1rem;
+}
+
+/* ---------- Icon tooltip (anchored to the hovered card via CSS anchor positioning) ---------- */
+
+#icon-tooltip {
+  position-anchor: --tip-anchor;
+  position-area: bottom span-all;
+  position-try-fallbacks: flip-block;
+  inset: auto;
+  margin: 6px 0;
+  justify-self: center;
+  justify-self: safe anchor-center;
+  width: max-content;
+  max-width: min(280px, calc(100vw - 16px));
+  padding: 8px 10px;
+  border: 1px solid var(--vscode-focusBorder);
+  border-radius: 4px;
+  background: var(--vscode-editorHoverWidget-background, var(--vscode-menu-background));
+  color: var(--vscode-editorHoverWidget-foreground, var(--vscode-foreground));
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow, #0000005c);
+  overflow: visible;
+  overflow-wrap: anywhere;
+  user-select: text;
+  font-size: 0.75rem;
+  opacity: 0;
+  translate: 0 -4px;
+  transition: opacity 0.12s ease, translate 0.12s ease, display 0.12s allow-discrete, overlay 0.12s allow-discrete;
+
+  &:popover-open {
+    opacity: 1;
+    translate: 0 0;
+
+    @starting-style {
+      opacity: 0;
+      translate: 0 -4px;
+    }
+  }
+
+  strong {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 0.85rem;
+  }
+
+  dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 2px 10px;
+    margin: 0;
+  }
+
+  dt {
+    color: var(--vscode-descriptionForeground);
+  }
+
+  dd {
+    margin: 0;
+  }
+
+  details {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--vscode-editorHoverWidget-border, #ffffff26);
+  }
+
+  summary {
     cursor: pointer;
+    color: var(--vscode-textLink-foreground);
+
+    &:focus-visible {
+      outline: 1px solid var(--vscode-focusBorder);
+      outline-offset: 2px;
+    }
   }
-  input[type=range]:focus {
-    border: none;
-    outline: none;
+
+  pre {
+    max-height: 8rem;
+    margin: 6px 0 0;
+    padding: 6px;
+    overflow: auto;
+    border-radius: 3px;
+    background: var(--vscode-textCodeBlock-background, #0000004d);
+    font: 11px / 1.4 var(--vscode-editor-font-family, monospace);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+/* Filtering: cards on screen glide to their new place, the rest of the page stays still. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-group(*) {
+  animation-duration: 0.22s;
+  animation-timing-function: ease-out;
 }

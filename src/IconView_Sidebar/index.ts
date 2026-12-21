@@ -31,10 +31,10 @@ export class IconsView implements vscode.WebviewViewProvider {
   defaultViewState = {
     showOnlyFavoriteIcons: false,
     showIconName: true,
-    showIconInfo: true,
-    showCategoryBadge: true,
+    showCategoryBadge: false,
     sortByFeature: true,
     copySnippetAs: "name",
+    snippetMode: "copy",
     iconFamily: "all",
     iconCategory: "all",
     iconSize: 25,
@@ -48,13 +48,13 @@ export class IconsView implements vscode.WebviewViewProvider {
 
   public get viewState() {
     const showOnlyFavoriteIcons = this._storage.getValue("showOnlyFavoriteIcons", this.defaultViewState.showOnlyFavoriteIcons);
-    const showIconName = this._storage.getValue("showIconName", this.defaultViewState.showIconInfo);
-    const showIconInfo = this._storage.getValue("showIconInfo", this.defaultViewState.showIconInfo);
+    const showIconName = this._storage.getValue("showIconName", this.defaultViewState.showIconName);
     const showCategoryBadge = this._storage.getValue("showCategoryBadge", this.defaultViewState.showCategoryBadge);
     const sortByFeature = this._storage.getValue("sortByFeature", this.defaultViewState.sortByFeature);
 
 
     const copySnippetAs = this._storage.getValue("copySnippetAs", this.defaultViewState.copySnippetAs);
+    const snippetMode = this._storage.getValue("snippetMode", this.defaultViewState.snippetMode);
     const viewType = this._storage.getValue("viewType", this.defaultViewState.viewType);
     const matchWholeWord = this._storage.getValue("matchWholeWord", this.defaultViewState.matchWholeWord);
 
@@ -73,10 +73,10 @@ export class IconsView implements vscode.WebviewViewProvider {
     return {
       showOnlyFavoriteIcons,
       showIconName,
-      showIconInfo,
       showCategoryBadge,
       sortByFeature,
       copySnippetAs,
+      snippetMode,
       iconFamily,
       iconCategory,
       iconSize,
@@ -121,10 +121,31 @@ export class IconsView implements vscode.WebviewViewProvider {
     this._view.webview.onDidReceiveMessage(this.onDidReceiveMessage);
   }
 
-  private copyIcon({ selectedIcon, copyType }: WebViewAPIMessagePayload) {
-    const copyText = selectedIcon[copyType];
-    vscode.env.clipboard.writeText(copyText);
-    vscode.window.showInformationMessage(`${selectedIcon.label} icon - ${copyType} copied to clipboard 📋`);
+  private getSnippet({ selectedIcon, copyType }: WebViewAPIMessagePayload) {
+    const snippet = selectedIcon?.[copyType];
+    if (!snippet) vscode.window.showWarningMessage(`${selectedIcon?.label ?? "Icon"} has no ${copyType} snippet`);
+    return snippet as string | undefined;
+  }
+
+  private copyIcon(payload: WebViewAPIMessagePayload) {
+    const snippet = this.getSnippet(payload);
+    if (!snippet) return;
+    vscode.env.clipboard.writeText(snippet);
+    vscode.window.showInformationMessage(`${payload.selectedIcon.label} icon - ${payload.copyType} copied to clipboard 📋`);
+  }
+
+  private async insertIcon(payload: WebViewAPIMessagePayload) {
+    const snippet = this.getSnippet(payload);
+    if (!snippet) return;
+
+    const editor = vscode.window.activeTextEditor;
+    if (!editor) {
+      vscode.window.showWarningMessage("Open a text editor to insert the icon snippet");
+      return;
+    }
+
+    const inserted = await editor.edit((builder) => editor.selections.forEach((selection) => builder.replace(selection, snippet)));
+    if (inserted) vscode.window.setStatusBarMessage(`${payload.selectedIcon.label} icon - ${payload.copyType} inserted`, 3000);
   }
 
   public async saveIcon(selectedIcon: IconSnippet = this.viewState.selectedIcon) {
@@ -199,6 +220,10 @@ export class IconsView implements vscode.WebviewViewProvider {
         this.copyIcon(data.payload);
         break;
       }
+      case Action.INSERT: {
+        this.insertIcon(data.payload);
+        break;
+      }
       case Action.SAVE: {
         this.saveIcon(data.payload.selectedIcon);
         break;
@@ -236,8 +261,7 @@ export class IconsView implements vscode.WebviewViewProvider {
 
     this.setContext("showOnlyFavoriteIcons", false);
     this.setContext("showIconName", true);
-    this.setContext("showIconInfo", true);
-    this.setContext("showCategoryBadge", true);
+    this.setContext("showCategoryBadge", false);
     this.setContext("sortByFeature", true);
 
     Object.entries(this.defaultViewState).forEach(([key, val]) => this.setViewState(key, val));

@@ -1,0 +1,316 @@
+import { icons, viewState, iconKey, setViewState } from "./state.js";
+import { allCategories, categoriesByFamily, filterAndSort } from "./filter.js";
+
+const CHUNK_SIZE = 100;
+
+const star = '<svg aria-hidden="true" data-prefix="fal" data-icon="star" role="img" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512" class="svg-inline--fa fa-star fa-w-18 fa-7x"><path fill="currentColor" d="M528.1 171.5L382 150.2 316.7 17.8c-11.7-23.6-45.6-23.9-57.4 0L194 150.2 47.9 171.5c-26.2 3.8-36.7 36.1-17.7 54.6l105.7 103-25 145.5c-4.5 26.3 23.2 46 46.4 33.7L288 439.6l130.7 68.7c23.2 12.2 50.9-7.4 46.4-33.7l-25-145.5 105.7-103c19-18.5 8.5-50.8-17.7-54.6zM405.8 317.9l27.8 162L288 403.5 142.5 480l27.8-162L52.5 203.1l162.7-23.6L288 32l72.8 147.5 162.7 23.6-117.7 114.8z" class=""></path></svg>';
+const starFilled = '<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><path d="M316.9 18C311.6 7 300.4 0 288.1 0s-23.4 7-28.8 18L195 150.3 51.4 171.5c-12 1.8-22 10.2-25.7 21.7s-.7 24.2 7.9 32.7L137.8 329 113.2 474.7c-2 12 3 24.2 12.9 31.3s23 8 33.8 2.3l128.3-68.5 128.3 68.5c10.8 5.7 23.9 4.9 33.8-2.3s14.9-19.3 12.9-31.3L438.5 329 542.7 225.9c8.6-8.5 11.7-21.2 7.9-32.7s-13.7-19.9-25.7-21.7L381.2 150.3 316.9 18z"/></svg>';
+
+const $ = (id) => document.getElementById(id);
+
+export const dom = {
+  list: $("icons-list"),
+  family: $("icon-family"),
+  category: $("icon-category"),
+  categoryCount: $("category-count"),
+  totalIcons: $("total-icons"),
+  slider: $("icon-size-slider"),
+  sizeDecrease: $("icon-size-decrease"),
+  sizeIncrease: $("icon-size-increase"),
+  badges: $("selected-icon-category-badges"),
+  badgesToggle: $("category-badges-toggle"),
+  image: $("selected-icon-image"),
+  viewBtn: $("view-toggle-btn"),
+  wholeWordBtn: $("match-whole-word-btn"),
+  invertBtn: $("invert-bg-btn"),
+  iconSize: $("icon-size"),
+  mode: $("snippet-mode"),
+  snippetType: $("snippet-type"),
+  search: $("search-icon-textbox"),
+  tooltip: $("icon-tooltip")
+};
+
+// Paints the slider track up to the current value.
+export const updateSliderFill = () => {
+  const { min, max, value } = dom.slider;
+  dom.slider.style.setProperty("--fill", (value - min) / (max - min));
+};
+
+// ---------- Selected icon ----------
+
+export const showSelected = () => {
+  const icon = viewState.selectedIcon;
+
+  const categories = [...(icon.categories ?? [])].sort().map((category) =>
+    Object.assign(document.createElement("button"), { type: "button", className: "badge", textContent: category })
+  );
+  const summary = Object.assign(document.createElement("span"), { textContent: `Categories : ${categories.length} ` });
+  const list = Object.assign(document.createElement("div"), { className: "badge-list" });
+  list.append(summary, ...categories);
+  dom.badges.replaceChildren(list, dom.badgesToggle);
+  updateBadgesToggle();
+
+  dom.image.innerHTML = icon.svg ?? "";
+};
+
+// ---------- Category badges (one line, "Show more" / "Show less") ----------
+
+const badgesList = () => dom.badges.querySelector(".badge-list");
+
+export const updateBadgesToggle = () => {
+  const list = badgesList();
+  const expanded = dom.badges.classList.contains("expanded");
+  const overflowing = !!list && list.scrollHeight > list.clientHeight + 1;
+  const toggle = dom.badgesToggle;
+
+  toggle.hidden = !expanded && !overflowing;
+  toggle.textContent = expanded ? "Show less" : "•••";
+  toggle.setAttribute("aria-expanded", expanded);
+  toggle.setAttribute("aria-label", expanded ? "Show fewer categories" : "Show more categories");
+  toggle.title = expanded ? "Show less" : "Show more";
+};
+
+export const setBadgesExpanded = (expanded) => {
+  dom.badges.classList.toggle("expanded", expanded);
+  updateBadgesToggle();
+};
+
+export const isBadgeHidden = (badge) => {
+  const list = badgesList();
+  return !dom.badges.classList.contains("expanded") && badge.offsetTop >= list.clientHeight;
+};
+
+new ResizeObserver(updateBadgesToggle).observe(dom.badges);
+
+// ---------- Favorites ----------
+
+const favoriteKeys = new Set(viewState.favoriteIcons.map(iconKey));
+
+const renderFavorite = (card, label, favorite) => {
+  const button = card.querySelector(".fav-btn");
+  button.setAttribute("aria-pressed", favorite);
+  button.setAttribute("aria-label", `${favorite ? "Remove" : "Add"} ${label} ${favorite ? "from" : "to"} favorites`);
+  button.title = favorite ? "Remove from favorites" : "Add to favorites";
+  card.classList.toggle("favorite", favorite);
+};
+
+export const toggleFavorite = (card) => {
+  const icon = findIcon(card.dataset.iconName, card.dataset.iconFamily);
+  if (!icon) return;
+
+  const key = iconKey(icon);
+  const favorite = !favoriteKeys.has(key);
+  if (favorite) {
+    favoriteKeys.add(key);
+    viewState.favoriteIcons.push(icon);
+  } else {
+    favoriteKeys.delete(key);
+    viewState.favoriteIcons = viewState.favoriteIcons.filter((item) => iconKey(item) !== key);
+  }
+  setViewState("favoriteIcons", viewState.favoriteIcons);
+  renderFavorite(card, icon.label, favorite);
+};
+
+// ---------- Tooltip ----------
+
+const TOOLTIP_ANCHOR = "--tip-anchor";
+const SNIPPET_PREVIEW_LIMIT = 4000;
+let tooltipCard = null;
+let anchorCard = null;
+
+const tooltipRows = (icon) => [
+  ["Name", icon.name],
+  ["Class", icon.class],
+  ["Unicode", icon.unicode && `U+${icon.unicode.toUpperCase()}`],
+  ["Family", icon.family],
+  ["Categories", icon.categories?.join(", ")]
+].filter(([, value]) => value);
+
+export const showTooltip = (card) => {
+  const icon = findIcon(card.dataset.iconName, card.dataset.iconFamily);
+  if (!icon) return;
+  hideTooltip();
+
+  const title = Object.assign(document.createElement("strong"), { textContent: icon.label });
+  const details = document.createElement("dl");
+  for (const [term, value] of tooltipRows(icon)) {
+    details.append(
+      Object.assign(document.createElement("dt"), { textContent: term }),
+      Object.assign(document.createElement("dd"), { textContent: value })
+    );
+  }
+  dom.tooltip.replaceChildren(title, details);
+
+  // Snippet types that are not already listed above get a collapsed accordion with the content.
+  const type = viewState.copySnippetAs;
+  const snippet = typeof icon[type] === "string" ? icon[type] : "";
+  if (snippet && !["name", "class", "unicode"].includes(type)) {
+    const accordion = document.createElement("details");
+    const code = Object.assign(document.createElement("code"), {
+      textContent: snippet.length > SNIPPET_PREVIEW_LIMIT ? `${snippet.slice(0, SNIPPET_PREVIEW_LIMIT)}…` : snippet
+    });
+    accordion.append(
+      Object.assign(document.createElement("summary"), { textContent: `Snippet (${type})` }),
+      Object.assign(document.createElement("pre"), { tabIndex: 0 })
+    );
+    accordion.querySelector("pre").append(code);
+    dom.tooltip.append(accordion);
+  }
+
+  tooltipCard = card;
+  // The previous anchor is kept until now so the tooltip keeps its position while fading out.
+  if (anchorCard) anchorCard.style.anchorName = "";
+  anchorCard = card;
+  card.style.anchorName = TOOLTIP_ANCHOR;
+  card.setAttribute("aria-describedby", dom.tooltip.id);
+  dom.tooltip.showPopover();
+};
+
+export const isTooltipFor = (card) => tooltipCard === card;
+
+export const hideTooltip = () => {
+  if (!tooltipCard) return;
+  tooltipCard.removeAttribute("aria-describedby");
+  tooltipCard = null;
+  dom.tooltip.hidePopover();
+};
+
+// ---------- Icon cards ----------
+
+const cards = new Map();
+let selectedCard = null;
+
+const getCard = (icon) => {
+  const key = iconKey(icon);
+  let card = cards.get(key);
+  if (!card) {
+    card = document.createElement("li");
+    card.className = "icon-item";
+    card.tabIndex = 0;
+    card.role = "option";
+    card.ariaLabel = `${icon.label} (${icon.family})`;
+    card.dataset.iconName = icon.name;
+    card.dataset.iconFamily = icon.family;
+    card.innerHTML = `<div class="icon">${icon.svg}</div><div class="icon-name">${icon.label}</div><button type="button" class="fav-btn" tabindex="-1">${star}${starFilled}</button>`;
+    cards.set(key, card);
+  }
+  renderFavorite(card, icon.label, favoriteKeys.has(key));
+  const selected = key === iconKey(viewState.selectedIcon);
+  card.classList.toggle("selected", selected);
+  card.ariaSelected = selected;
+  if (selected) selectedCard = card;
+  return card;
+};
+
+export const selectCard = (card) => {
+  if (selectedCard === card) return;
+  selectedCard?.classList.remove("selected");
+  selectedCard?.setAttribute("aria-selected", "false");
+  card.classList.add("selected");
+  card.setAttribute("aria-selected", "true");
+  selectedCard = card;
+};
+
+let queue = [];
+let cursor = 0;
+
+const observer = new IntersectionObserver((entries) => entries.some((entry) => entry.isIntersecting) && appendChunk(), {
+  rootMargin: "200px"
+});
+
+const appendChunk = () => {
+  observer.disconnect();
+  const end = Math.min(cursor + CHUNK_SIZE, queue.length);
+  const fragment = document.createDocumentFragment();
+  for (; cursor < end; cursor++) fragment.append(getCard(queue[cursor]));
+  dom.list.append(fragment);
+  if (cursor < queue.length) observer.observe(dom.list.lastElementChild);
+};
+
+/** Gives the cards on screen a unique view-transition-name so they move to their new place instead of just fading. */
+const nameVisibleCards = () => {
+  const viewport = window.innerHeight;
+  for (const card of dom.list.children) {
+    const { top, bottom } = card.getBoundingClientRect();
+    if (bottom < 0) continue;
+    if (top > viewport) break;
+    card.style.viewTransitionName = `icon-${card.dataset.transitionId ??= ++transitionIds}`;
+  }
+};
+
+const clearCardNames = () => {
+  for (const card of dom.list.children) card.style.viewTransitionName = "";
+};
+
+export const canAnimate = () =>
+  "startViewTransition" in document && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+let transitionIds = 0;
+let latestTransition = 0;
+let rendered = false;
+
+/** Runs a DOM update inside a view transition so the cards on screen glide to their new place. */
+export const withTransition = (update) => {
+  const id = ++latestTransition;
+  clearCardNames();
+  nameVisibleCards();
+  // A newer transition owns the names once it has started.
+  document.startViewTransition(update).finished.catch(() => {}).finally(() => id === latestTransition && clearCardNames());
+};
+
+/** Filters, sorts and renders the icons. `selectFirst` also selects the first match and scrolls to top. */
+export const refresh = (selectFirst) => {
+  hideTooltip();
+  const result = filterAndSort();
+
+  const apply = () => {
+    dom.totalIcons.textContent = result.length;
+
+    if (selectFirst && result[0]) {
+      document.documentElement.scrollTop = 0;
+      setViewState("selectedIcon", result[0]);
+      showSelected();
+    }
+
+    queue = result;
+    cursor = 0;
+    selectedCard = null;
+    dom.list.replaceChildren();
+    appendChunk();
+    if (transitioning) nameVisibleCards();
+  };
+
+  // The first render has nothing to animate from.
+  const transitioning = rendered && canAnimate();
+  rendered = true;
+
+  if (transitioning) withTransition(apply);
+  else apply();
+  return result.length;
+};
+
+export const renderCategoryOptions = () => {
+  const families = viewState.iconFamily === "all" ? [...categoriesByFamily.keys()].sort() : [viewState.iconFamily];
+  const categories = categoriesByFamily.get(viewState.iconFamily) ?? allCategories;
+  if (viewState.iconCategory !== "all" && !categories.includes(viewState.iconCategory)) setViewState("iconCategory", "all");
+
+  // Every category is listed under the family it belongs to.
+  const groups = families.map((family) => {
+    const group = document.createElement("optgroup");
+    group.label = family;
+    group.append(
+      ...(categoriesByFamily.get(family) ?? []).map((category) => {
+        const option = new Option(category, category);
+        option.dataset.family = family;
+        return option;
+      })
+    );
+    return group;
+  });
+
+  dom.category.replaceChildren(new Option("all", "all"), ...groups);
+  dom.category.value = viewState.iconCategory;
+  dom.categoryCount.textContent = categories.length;
+};
+
+export const findIcon = (name, family) => icons.find((icon) => icon.name === name && icon.family === family);

@@ -1,0 +1,259 @@
+import { viewState, setViewState, post, iconKey } from "./state.js";
+import { dom, refresh, renderCategoryOptions, showSelected, updateSliderFill, toggleFavorite, showTooltip, hideTooltip, isTooltipFor, setBadgesExpanded, isBadgeHidden, selectCard, findIcon, withTransition, canAnimate } from "./render.js";
+
+const VIEWS = ["staggered", "list", "grid"];
+const VIEW_NAMES = { staggered: "staggered", list: "list", grid: "compact" };
+const SIZE_STEP = 4;
+
+const debounce = (fn, ms = 200) => {
+  let timer;
+  return (...args) => {
+    clearTimeout(timer);
+    timer = setTimeout(fn, ms, ...args);
+  };
+};
+
+const activate = (selectedIcon = viewState.selectedIcon) =>
+  post(viewState.snippetMode === "insert" ? "INSERT" : "COPY", { selectedIcon, copyType: viewState.copySnippetAs });
+
+const focusSibling = (element, sibling) => element?.[sibling]?.focus();
+
+const selectIcon = (card) => {
+  const { iconName, iconFamily } = card.dataset;
+  if (iconKey(viewState.selectedIcon) === `${iconName}-${iconFamily}`) return;
+  const icon = findIcon(iconName, iconFamily);
+  if (!icon) return;
+  setViewState("selectedIcon", icon);
+  selectCard(card);
+  showSelected();
+};
+
+const setMode = (mode) => {
+  setViewState("snippetMode", mode);
+  for (const button of dom.mode.children) button.setAttribute("aria-pressed", button.dataset.mode === mode);
+};
+
+const setCategory = (category) => {
+  setViewState("iconCategory", category);
+  renderCategoryOptions();
+  refresh(false);
+};
+
+const bindFilters = () => {
+  dom.family.addEventListener("change", () => {
+    setViewState("iconFamily", dom.family.value);
+    renderCategoryOptions();
+    refresh(true);
+  });
+
+  dom.category.addEventListener("change", () => {
+    const { family } = dom.category.selectedOptions[0]?.dataset ?? {};
+    setViewState("iconCategory", dom.category.value);
+    // Picking a category under a family heading also narrows the family filter.
+    if (family && viewState.iconFamily === "all") {
+      setViewState("iconFamily", family);
+      dom.family.value = family;
+      renderCategoryOptions();
+    }
+    refresh(true);
+  });
+
+  dom.search.addEventListener("input", debounce(() => {
+    setViewState("searchText", dom.search.value.toLowerCase().trim());
+    refresh(true);
+  }));
+
+  dom.wholeWordBtn.addEventListener("click", () => {
+    setViewState("matchWholeWord", !viewState.matchWholeWord);
+    dom.wholeWordBtn.setAttribute("aria-pressed", viewState.matchWholeWord);
+    refresh(false);
+  });
+};
+
+const bindToolbar = () => {
+  dom.slider.addEventListener("input", () => {
+    const size = Number(dom.slider.value);
+    dom.iconSize.textContent = `${size}px`;
+    dom.list.style.setProperty("--icon-size", `${size}px`);
+    updateSliderFill();
+    setViewState("iconSize", size);
+  });
+
+  // The A- / A+ buttons replace the slider in the mobile view.
+  const stepSize = (direction) => {
+    dom.slider[direction === 1 ? "stepUp" : "stepDown"](SIZE_STEP);
+    dom.slider.dispatchEvent(new Event("input"));
+  };
+  dom.sizeDecrease.addEventListener("click", () => stepSize(-1));
+  dom.sizeIncrease.addEventListener("click", () => stepSize(1));
+
+  // The button shows the view it switches to, and its label says so.
+  const nextView = (view) => VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length];
+  const labelViewBtn = () => {
+    const label = `Switch to ${VIEW_NAMES[nextView(dom.viewBtn.dataset.currentView)]} view`;
+    dom.viewBtn.title = label;
+    dom.viewBtn.setAttribute("aria-label", label);
+  };
+  labelViewBtn();
+
+  dom.viewBtn.addEventListener("click", () => {
+    const view = nextView(dom.viewBtn.dataset.currentView);
+    setViewState("viewType", view);
+    dom.viewBtn.dataset.currentView = view;
+    labelViewBtn();
+    const applyView = () => {
+      dom.list.classList.remove(...VIEWS.map((name) => `icons-list--${name}`));
+      dom.list.classList.add(`icons-list--${view}`);
+    };
+    if (canAnimate()) withTransition(applyView);
+    else applyView();
+  });
+
+  dom.invertBtn.addEventListener("click", () => {
+    const inverted = !viewState.isInverted;
+    setViewState("isInverted", inverted);
+    dom.invertBtn.setAttribute("aria-pressed", inverted);
+    dom.image.classList.toggle("selected-icon-image--inverted", inverted);
+    dom.list.classList.toggle("icons-list--inverted", inverted);
+  });
+};
+
+const bindSelectedIcon = () => {
+  dom.image.addEventListener("click", () => post("SAVE", { selectedIcon: viewState.selectedIcon }));
+
+  dom.mode.addEventListener("click", ({ target }) => {
+    const button = target.closest("button");
+    if (button) setMode(button.dataset.mode);
+  });
+  dom.snippetType.addEventListener("change", () => setViewState("copySnippetAs", dom.snippetType.value));
+
+  dom.badges.addEventListener("click", ({ target }) => {
+    if (target.closest("#category-badges-toggle")) {
+      return setBadgesExpanded(!dom.badges.classList.contains("expanded"));
+    }
+    const badge = target.closest(".badge");
+    if (badge) setCategory(badge.textContent);
+  });
+  // Keyboard focus on a clipped badge expands the list so the focused badge stays visible.
+  dom.badges.addEventListener("focusin", ({ target }) => {
+    const badge = target.closest(".badge");
+    if (badge && isBadgeHidden(badge)) setBadgesExpanded(true);
+  });
+  dom.badges.addEventListener("keydown", (event) => {
+    const badge = event.target.closest(".badge");
+    if (event.key === "ArrowRight") focusSibling(badge, "nextElementSibling");
+    if (event.key === "ArrowLeft") focusSibling(badge, "previousElementSibling");
+  });
+};
+
+const bindIconsList = () => {
+  const cardOf = ({ target }) => target.closest?.(".icon-item");
+
+  let tooltipTimer;
+  let hideTimer;
+  let hoveredCard = null;
+  const hideTip = () => {
+    clearTimeout(tooltipTimer);
+    clearTimeout(hideTimer);
+    hideTooltip();
+  };
+  // Leaves a grace period so the pointer can travel from the card onto the tooltip.
+  const hideTipSoon = () => {
+    clearTimeout(tooltipTimer);
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(hideTooltip, 300);
+  };
+  const scheduleTip = (card, delay) => {
+    hideTip();
+    tooltipTimer = setTimeout(showTooltip, delay, card);
+  };
+
+  dom.tooltip.addEventListener("mouseenter", () => clearTimeout(hideTimer));
+  dom.tooltip.addEventListener("mouseleave", hideTipSoon);
+
+  dom.list.addEventListener("click", (event) => {
+    const card = cardOf(event);
+    if (!card) return;
+
+    // The favorite star must never trigger the copy / insert action.
+    if (event.target.closest(".fav-btn")) return toggleFavorite(card);
+
+    hideTip();
+    selectIcon(card);
+    activate();
+  });
+  dom.list.addEventListener("focusin", (event) => {
+    const card = cardOf(event);
+    if (!card) return;
+    if (!event.target.closest(".fav-btn")) selectIcon(card);
+    if (card.matches(":focus-visible")) scheduleTip(card, 100);
+  });
+  dom.list.addEventListener("focusout", hideTip);
+  dom.list.addEventListener("mouseover", (event) => {
+    const card = cardOf(event) ?? null;
+    if (card === hoveredCard) return;
+    hoveredCard = card;
+    if (!card) return hideTipSoon();
+    if (isTooltipFor(card)) return clearTimeout(hideTimer);
+    scheduleTip(card, 120);
+  });
+  dom.list.addEventListener("mouseleave", () => {
+    hoveredCard = null;
+    hideTipSoon();
+  });
+  window.addEventListener("scroll", () => {
+    hoveredCard = null;
+    hideTip();
+  }, { passive: true });
+  document.addEventListener("keydown", (event) => event.key === "Escape" && hideTip());
+
+  dom.list.addEventListener("keydown", (event) => {
+    const card = cardOf(event);
+    if (!card) return;
+
+    const onFavorite = event.target.closest(".fav-btn");
+    if (onFavorite && (event.key === "Enter" || event.key === " ")) return;
+
+    if (event.key === "Enter") return activate();
+    if (event.key.toLowerCase() === "f" && !event.ctrlKey && !event.metaKey && !event.altKey) return toggleFavorite(card);
+    if (event.key === "ArrowRight") return focusSibling(card, "nextElementSibling");
+    if (event.key === "ArrowLeft") return focusSibling(card, "previousElementSibling");
+
+    const direction = { ArrowUp: "previousElementSibling", ArrowDown: "nextElementSibling" }[event.key];
+    if (!direction) return;
+    event.preventDefault();
+
+    const columns = getComputedStyle(dom.list).gridTemplateColumns.replace(" 0px", "").split(" ").length;
+    let target = card;
+    for (let i = 0; i < columns && target[direction]; i++) target = target[direction];
+    target.focus();
+  });
+};
+
+const bindExtensionMessages = () => {
+  window.addEventListener("message", ({ data: { type, value } }) => {
+    switch (type) {
+      case "ToggleIconName":
+        viewState.showIconName = value;
+        dom.viewBtn.hidden = !value;
+        dom.list.classList.toggle("icons-list--icon-only", !value);
+        break;
+      case "ToggleCategoryBadge":
+        viewState.showCategoryBadge = value;
+        dom.badges.hidden = !value;
+        break;
+      case "ToggleSortByFeature":
+        viewState.sortByFeature = value;
+        refresh(false);
+        break;
+    }
+  });
+};
+
+export const bindEvents = () => {
+  bindFilters();
+  bindToolbar();
+  bindSelectedIcon();
+  bindIconsList();
+  bindExtensionMessages();
+};

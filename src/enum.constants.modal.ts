@@ -8,8 +8,6 @@ export enum Commands {
     RESET_VIEW = "font-awesome.resetView",
     SHOW_ICON_NAME = 'font-awesome.showIconName',
     HIDE_ICON_NAME = 'font-awesome.hideIconName',
-    SHOW_ICON_INFO = 'font-awesome.showIconInfo',
-    HIDE_ICON_INFO = 'font-awesome.hideIconInfo',
     SHOW_CATEGORY_BADGE = 'font-awesome.showCategoryBadge',
     HIDE_CATEGORY_BADGE = 'font-awesome.hideCategoryBadge',
     SHOW_SORT_BY_FEATURE = 'font-awesome.showSortByFeature',
@@ -31,6 +29,7 @@ export interface PathDetails {
 
 export enum Action {
     COPY = "COPY",
+    INSERT = "INSERT",
     SAVE = "SAVE",
     SET_VIEW_STATE = "SET_VIEW_STATE",
     SET_FAVORITES = "SET_FAVORITES",

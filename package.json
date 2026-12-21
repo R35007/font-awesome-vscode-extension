@@ -31,7 +31,7 @@
     "custom icons"
   ],
   "engines": {
-    "vscode": "^1.54.0"
+    "vscode": "^1.123.0"
   },
   "categories": [
     "Snippets",
@@ -221,7 +221,7 @@
       }
     },
     "viewsContainers": {
-      "activitybar": [
+      "secondarySidebar": [
         {
           "id": "icons-view",
           "title": "Font Awesome",
@@ -267,11 +267,15 @@
       },
       {
         "command": "font-awesome.showOnlyFavoriteIcons",
-        "title": "⠀⠀Show Only Favorite Icons"
+        "title": "Show Only Favorite Icons",
+        "icon": "$(star-empty)",
+        "category": "Font Awesome"
       },
       {
         "command": "font-awesome.showAllIcons",
-        "title": "✓⠀Show Only Favorite Icons"
+        "title": "Show All Icons",
+        "icon": "$(star-full)",
+        "category": "Font Awesome"
       },
       {
         "command": "font-awesome.showIconName",
@@ -280,14 +284,6 @@
       {
         "command": "font-awesome.hideIconName",
         "title": "✓⠀Icon Name"
-      },
-      {
-        "command": "font-awesome.showIconInfo",
-        "title": "⠀⠀Icon Snippet Tab"
-      },
-      {
-        "command": "font-awesome.hideIconInfo",
-        "title": "✓⠀Icon Snippet Tab"
       },
       {
         "command": "font-awesome.showCategoryBadge",
@@ -333,14 +329,6 @@
           "when": "false"
         },
         {
-          "command": "font-awesome.showIconInfo",
-          "when": "false"
-        },
-        {
-          "command": "font-awesome.hideIconInfo",
-          "when": "false"
-        },
-        {
           "command": "font-awesome.showCategoryBadge",
           "when": "false"
         },
@@ -367,8 +355,18 @@
       ],
       "view/title": [
         {
+          "command": "font-awesome.showOnlyFavoriteIcons",
+          "when": "view == font-awesome.icons-view && !showOnlyFavoriteIcons",
+          "group": "navigation@0"
+        },
+        {
+          "command": "font-awesome.showAllIcons",
+          "when": "view == font-awesome.icons-view && showOnlyFavoriteIcons",
+          "group": "navigation@0"
+        },
+        {
           "command": "font-awesome.download",
-          "group": "navigation@1",
+          "group": "c@1",
           "when": "view == font-awesome.icons-view"
         },
         {
@@ -383,48 +381,28 @@
         },
         {
           "command": "font-awesome.resetView",
-          "group": "navigation@3",
+          "group": "c@2",
           "when": "view == font-awesome.icons-view"
-        },
-        {
-          "command": "font-awesome.showOnlyFavoriteIcons",
-          "when": "view == font-awesome.icons-view && !showOnlyFavoriteIcons",
-          "group": "a@1"
-        },
-        {
-          "command": "font-awesome.showAllIcons",
-          "when": "view == font-awesome.icons-view && showOnlyFavoriteIcons",
-          "group": "a@1"
         },
         {
           "command": "font-awesome.showIconName",
           "when": "view == font-awesome.icons-view && !showIconName",
-          "group": "a@2"
+          "group": "a@1"
         },
         {
           "command": "font-awesome.hideIconName",
           "when": "view == font-awesome.icons-view && showIconName",
-          "group": "a@2"
-        },
-        {
-          "command": "font-awesome.showIconInfo",
-          "when": "view == font-awesome.icons-view && !showIconInfo",
-          "group": "a@3"
-        },
-        {
-          "command": "font-awesome.hideIconInfo",
-          "when": "view == font-awesome.icons-view && showIconInfo",
-          "group": "a@3"
+          "group": "a@1"
         },
         {
           "command": "font-awesome.showCategoryBadge",
           "when": "view == font-awesome.icons-view && !showCategoryBadge",
-          "group": "a@4"
+          "group": "a@2"
         },
         {
           "command": "font-awesome.hideCategoryBadge",
           "when": "view == font-awesome.icons-view && showCategoryBadge",
-          "group": "a@4"
+          "group": "a@2"
         },
         {
           "submenu": "font-awesome.sort",
@@ -474,13 +452,12 @@
   "devDependencies": {
     "@stylistic/eslint-plugin": "^6.1.0",
     "@types/node": "^20.19.43",
-    "@types/vscode": "^1.54.0",
+    "@types/vscode": "^1.123.0",
     "eslint": "^10.17.0",
     "typescript": "^4.9.5",
     "typescript-eslint": "^8.76.0"
   },
   "dependencies": {
-    "@vscode/webview-ui-toolkit": "^1.2.2",
     "jimp": "^1.7.0",
     "potrace": "^2.1.8",
     "sharp": "^0.35.6"

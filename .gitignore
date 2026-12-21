@@ -4,7 +4,6 @@ dist
 .vscode-test/
 package-lock.json
 **.vsix
-**.css
 **.css.map
 svgs/brands/11ty.svg
 svgs/brands/42-group.svg

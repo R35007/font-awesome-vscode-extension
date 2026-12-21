@@ -19,9 +19,8 @@ export async function activate(context: vscode.ExtensionContext) {
 
     setContext('showOnlyFavoriteIcons', false); // Show all icons by default
     setContext('showIconName', true); // Show Icon name by default
-    setContext('showIconInfo', true); // Show Icon Snippet by default
-    setContext('showCategoryBadge', true); // Show Category badges by default
-    setContext('sortByFeature', true); // Sort by Features by default
+    setContext('showCategoryBadge', false); // Hide Category badges by default
+    setContext('sortByFeature', storage.getValue('sortByFeature', true)); // Sort by Features by default, keeping the saved choice
 
     context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_ONLY_FAVORITE_ICONS, () => {
         setContext('showOnlyFavoriteIcons', true);
@@ -41,15 +40,6 @@ export async function activate(context: vscode.ExtensionContext) {
         iconsView.menuAction("ToggleIconName", false);
     }));
 
-    context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_ICON_INFO, () => {
-        setContext('showIconInfo', true);
-        iconsView.menuAction("ToggleIconInfo", true);
-    }));
-    context.subscriptions.push(vscode.commands.registerCommand(Commands.HIDE_ICON_INFO, () => {
-        setContext('showIconInfo', false);
-        iconsView.menuAction("ToggleIconInfo", false);
-    }));
-
     context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_CATEGORY_BADGE, () => {
         setContext('showCategoryBadge', true);
         iconsView.menuAction("ToggleCategoryBadge", true);
@@ -60,23 +50,16 @@ export async function activate(context: vscode.ExtensionContext) {
     }));
 
 
-    const sortByFeature = () => {
-        setContext('sortByFeature', true);
-        storage.setValue("sortType", "feature");
-        iconsView.menuAction("ToggleSortByFeature", true);
+    const setSortByFeature = (value: boolean) => {
+        setContext('sortByFeature', value);
+        iconsView.menuAction("ToggleSortByFeature", value);
     };
 
-    const sortByAlphabet = () => {
-        setContext('sortByFeature', false);
-        storage.setValue("sortType", "alphabet");
-        iconsView.menuAction("ToggleSortByFeature", false);
-    };
-
-    context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_SORT_BY_FEATURE, sortByFeature));
-    context.subscriptions.push(vscode.commands.registerCommand(Commands.HIDE_SORT_BY_ALPHABETICAL, sortByFeature));
-
-    context.subscriptions.push(vscode.commands.registerCommand(Commands.HIDE_SORT_BY_FEATURE, sortByAlphabet));
-    context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_SORT_BY_ALPHABETICAL, sortByAlphabet));
+    // The checked entries (hide*) are already active, so clicking them keeps the current sort.
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_SORT_BY_FEATURE, () => setSortByFeature(true)));
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_SORT_BY_ALPHABETICAL, () => setSortByFeature(false)));
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.HIDE_SORT_BY_FEATURE, () => setSortByFeature(true)));
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.HIDE_SORT_BY_ALPHABETICAL, () => setSortByFeature(false)));
 
 
     context.subscriptions.push(vscode.commands.registerCommand(Commands.SAVE_ICON, () => iconsView.saveIcon()));
