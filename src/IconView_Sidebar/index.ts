@@ -173,6 +173,8 @@ export class IconsView implements vscode.WebviewViewProvider {
     if (inserted) {
       this.addRecentIcon(payload.selectedIcon);
       vscode.window.setStatusBarMessage(`${payload.selectedIcon.label} icon - ${payload.copyType} inserted`, 3000);
+      // Moves the keyboard focus from the view back to the editor so typing continues where the snippet was inserted.
+      await vscode.window.showTextDocument(editor.document, { viewColumn: editor.viewColumn, preserveFocus: false });
     }
   }
 

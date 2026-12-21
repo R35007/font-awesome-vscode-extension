@@ -1,5 +1,9 @@
 ## Unreleased
 
+- Fixed - After an icon snippet is inserted, the keyboard focus moves back to the editor so you can keep typing at the cursor instead of staying in the icon view
+
+- Fixed - Snippet suggestions no longer contain spaces. The icon style is hyphenated, e.g. `fa:heart:font-awesome-7-solid:svg`, so typing a suggestion is no longer cut off at the first space
+
 - Changed - The compact (grid) view uses wider columns (at least 120px) when the view is wider than 600px
 
 - Fixed - Switching between **Show Only Favorites** and **Show All Icons** no longer re-reads every icon file from disk, quick switches are merged into one page build, and the view no longer rebuilds its whole page each time it is shown again. This stops the view from freezing and the window from closing

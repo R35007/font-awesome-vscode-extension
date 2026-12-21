@@ -161,10 +161,18 @@ export async function activate(context: vscode.ExtensionContext) {
     const snippetTypes = ["class", "html", "react", "vue", "svg", "base64"] as const;
     // The catalog holds tens of thousands of icons, so items are only created for the icons matching what was typed after `fa:`.
     const MAX_COMPLETION_ITEMS = 300;
-    let completionIndex: { source: typeof icons; entries: { icon: typeof icons[0]; key: string }[] } | undefined;
+    // Family names such as "Font Awesome 7 - solid" are turned into a single hyphenated word, e.g. "font-awesome-7-solid".
+    const slugify = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "");
+    let completionIndex: { source: typeof icons; entries: { icon: typeof icons[0]; family: string; key: string }[] } | undefined;
     const getCompletionEntries = () => {
         if (completionIndex?.source !== icons) {
-            completionIndex = { source: icons, entries: icons.map(icon => ({ icon, key: `${icon.name}:${icon.family}`.toLowerCase() })) };
+            completionIndex = {
+                source: icons,
+                entries: icons.map(icon => {
+                    const family = slugify(icon.family ?? "");
+                    return { icon, family, key: `${icon.name}:${family}`.toLowerCase() };
+                })
+            };
         }
         return completionIndex.entries;
     };
@@ -174,11 +182,11 @@ export async function activate(context: vscode.ExtensionContext) {
         const range = new vscode.Range(position.line, position.character - query.length - 3, position.line, position.character);
         const items: vscode.CompletionItem[] = [];
 
-        for (const { icon, key } of getCompletionEntries()) {
+        for (const { icon, family, key } of getCompletionEntries()) {
             // A query with a colon already names the snippet type, so it is matched against the full suggestion.
             const types = snippetTypes.filter(type => typeof icon[type] === "string" && (!text.includes(":") ? key.includes(text) : `${key}:${type}`.includes(text)));
             for (const type of types) {
-                const label = `fa:${icon.name}:${icon.family}:${type}`;
+                const label = `fa:${icon.name}:${family}:${type}`;
                 const completionItem = new vscode.CompletionItem(label, vscode.CompletionItemKind.Property);
                 completionItem.insertText = icon[type] as string;
                 completionItem.filterText = label.toLowerCase();

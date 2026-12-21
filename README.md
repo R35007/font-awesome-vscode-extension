@@ -51,7 +51,7 @@ Copy Font awesome Icons as HTML, React, Vue, SVG, Base64, Unicode code snippet e
 ### Snippet Suggestions
 
 - Type `fa:` and press `Ctrl+Space` to show list of font awesome icon code snippets.
-- `fa:<icon-name>:<icon-style>:<snippet-type>` - Format of the snippet suggestion.
+- `fa:<icon-name>:<icon-style>:<snippet-type>` - Format of the snippet suggestion. The icon style is hyphenated without spaces, e.g. `fa:heart:font-awesome-7-solid:svg`.
 - We can disable the snippet by setting `font-awesome.settings.showSnippetSuggestion: false`
 
 <img alt="FontAwesome-icon-snippet-suggestion" width="100%" src="https://github.com/R35007/font-awesome-vscode-extension/assets/23217228/d9506fff-7063-452d-98c9-12c8ce912716" />
