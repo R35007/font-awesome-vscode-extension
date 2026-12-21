@@ -79,30 +79,63 @@ export async function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_RECENT_ICONS, () => iconsView.showRecentIcons()));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.CLEAR_RECENT_ICONS, () => iconsView.clearRecentIcons()));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.ADD_CUSTOM_ICONS_FOLDER, async () => {
-        const folders = await vscode.window.showOpenDialog({
-            canSelectFiles: false,
-            canSelectFolders: true,
-            canSelectMany: false,
-            openLabel: "Add Icon Folder",
-            title: "Select a custom icons folder"
-        });
-        if (!folders?.length) return;
-
-        const folderPath = folders[0].fsPath;
         const configuration = Settings.iconsConfiguration;
         const paths = configuration.get<string[]>('customIconsFolderPaths', []);
         const normalize = (value: string) => {
             const resolved = path.resolve(value);
             return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
         };
-        if (paths.some(value => normalize(value) === normalize(folderPath))) {
-            vscode.window.showInformationMessage("This custom icons folder is already configured.");
-            return;
+
+        type FolderItem = vscode.QuickPickItem & { folderPath?: string };
+        const browseItem: FolderItem = { label: "$(folder-opened) Browse for a folder to add...", alwaysShow: true };
+        const items: FolderItem[] = paths.map((folderPath) => ({
+            label: path.basename(folderPath) || folderPath,
+            description: folderPath,
+            folderPath,
+        }));
+
+        const quickPick = vscode.window.createQuickPick<FolderItem>();
+        quickPick.title = "Custom Icons Folders";
+        quickPick.placeholder = "Uncheck folders to remove them, or choose Browse to add a new one";
+        quickPick.canSelectMany = true;
+        quickPick.matchOnDescription = true;
+        quickPick.items = items.length
+            ? [...items, { label: "", kind: vscode.QuickPickItemKind.Separator }, browseItem]
+            : [browseItem];
+        quickPick.selectedItems = items;
+
+        const selection = await new Promise<readonly FolderItem[] | undefined>((resolve) => {
+            quickPick.onDidAccept(() => resolve(quickPick.selectedItems));
+            quickPick.onDidHide(() => resolve(undefined));
+            quickPick.show();
+        });
+        quickPick.dispose();
+        if (!selection) return;
+
+        const kept = selection.flatMap((item) => (item.folderPath ? [item.folderPath] : []));
+        const next = [...kept];
+        if (selection.includes(browseItem)) {
+            const folders = await vscode.window.showOpenDialog({
+                canSelectFiles: false,
+                canSelectFolders: true,
+                canSelectMany: true,
+                openLabel: "Add Icon Folder",
+                title: "Select custom icons folders"
+            });
+            for (const folder of folders ?? []) {
+                if (next.some((value) => normalize(value) === normalize(folder.fsPath))) {
+                    vscode.window.showInformationMessage(`"${folder.fsPath}" is already configured.`);
+                } else {
+                    next.push(folder.fsPath);
+                }
+            }
         }
+
+        if (next.length === paths.length && next.every((value, index) => value === paths[index])) return;
 
         const target = configuration.inspect<string[]>('customIconsFolderPaths')?.workspaceValue !== undefined
             ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
-        await configuration.update('customIconsFolderPaths', [...paths, folderPath], target);
+        await configuration.update('customIconsFolderPaths', next, target);
         icons = await getIcons();
         await iconsView.refreshView(icons);
     }));

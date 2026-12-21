@@ -1,5 +1,7 @@
 ## Unreleased
 
+- Changed - **Add Custom Icons Folder** is now **Manage Custom Icons Folders**. It opens a multi-select list of the configured folders (all ticked) followed by a **Browse for a folder to add...** entry; unticked folders are removed and browsed folders are added
+
 - Added - After **Export Favorite Icons** or **Download Icon Archive** saves a file, a notification offers an **Open File** button. The archive is no longer opened automatically
 - Fixed - The suggestions entry in the view title menu now shows a check mark while it is on. It is renamed from `Snippet Suggestions` to `Show Suggestions`, and follows the `showSnippetSuggestion` setting even when it is changed in the Settings editor
 

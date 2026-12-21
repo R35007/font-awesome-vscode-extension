@@ -270,7 +270,7 @@
       },
       {
         "command": "font-awesome.addCustomIconsFolder",
-        "title": "Add Custom Icons Folder",
+        "title": "Manage Custom Icons Folders",
         "category": "Font Awesome"
       },
       {

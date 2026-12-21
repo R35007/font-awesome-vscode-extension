@@ -22,7 +22,7 @@ Copy Font awesome Icons as HTML, React, Vue, SVG, Base64, Unicode code snippet e
 - **Show Recent Icons** lists the last 20 icons you copied, inserted or saved. Pick one to copy or insert it again. **Clear Recent Icons** empties the list.
 - Keyboard access: `Tab` moves into the icon list once, then use the arrow keys, `Home` and `End` to move between icons. Press `Enter` to copy or insert, `F` to toggle favorite.
 - Add our own custom icons
-  - Select **Add Custom Icons Folder** from the Font Awesome view title menu to browse for a folder.
+  - Select **Manage Custom Icons Folders** from the Font Awesome view title menu to untick folders you no longer want, or to browse for new ones.
   - by adding custom icons folder paths in `font-awesome.settings.customIconsFolderPaths` vscode settings that contains the `.jpeg`, `.png` or `.svg` icons.
   - by adding custom icons archive paths in `font-awesome.settings.customIconsArchivePaths` vscode settings that contains the `archive.json`.
   - by giving custom icons object path in `font-awesome.settings.customIcons` vscode settings.
