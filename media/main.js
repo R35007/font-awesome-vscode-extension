@@ -1,17 +1,13 @@
-import { viewState, setViewState } from "./state.js";
-import { categoriesByFamily } from "./filter.js";
-import { dom, refresh, renderCategoryOptions, showSelected, updateSliderFill } from "./render.js";
-import { bindEvents } from "./events.js";
+import { startLoader } from "./loader.js";
 
-dom.list.style.setProperty("--icon-size", `${viewState.iconSize}px`);
-updateSliderFill();
+// Parsing the icon data and rendering the view is heavy, so the loader is painted before app.js is even requested.
+const nextPaint = () => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
 
-if (viewState.iconFamily !== "all" && !categoriesByFamily.get(viewState.iconFamily)?.includes(viewState.iconCategory)) {
-  setViewState("iconCategory", "all");
+const stopLoader = startLoader();
+try {
+  await nextPaint();
+  await import("./app.js");
+  await nextPaint();
+} finally {
+  stopLoader();
 }
-
-renderCategoryOptions();
-// Keep the saved selection visible when the current filters match nothing.
-if (!refresh(true)) showSelected();
-
-bindEvents();

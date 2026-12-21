@@ -17,8 +17,13 @@ export enum Commands {
     SHOW_ONLY_FAVORITE_ICONS = 'font-awesome.showOnlyFavoriteIcons',
     SHOW_ALL_ICONS = 'font-awesome.showAllIcons',
     ADD_CUSTOM_ICONS_FOLDER = 'font-awesome.addCustomIconsFolder',
-    TOGGLE_SNIPPET_SUGGESTION = 'font-awesome.toggleSnippetSuggestion',
+    SHOW_SNIPPET_SUGGESTION = 'font-awesome.showSnippetSuggestion',
+    HIDE_SNIPPET_SUGGESTION = 'font-awesome.hideSnippetSuggestion',
     OPEN_SETTINGS = 'font-awesome.openSettings',
+    EXPORT_FAVORITES = 'font-awesome.exportFavorites',
+    IMPORT_FAVORITES = 'font-awesome.importFavorites',
+    SHOW_RECENT_ICONS = 'font-awesome.showRecentIcons',
+    CLEAR_RECENT_ICONS = 'font-awesome.clearRecentIcons',
 }
 
 export interface PathDetails {

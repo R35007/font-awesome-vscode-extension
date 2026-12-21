@@ -1,5 +1,12 @@
 import * as vscode from 'vscode';
 
+/** Settings can hold anything the user typed, so lists are filtered to the expected item type. */
+const toStringArray = (value: unknown): string[] =>
+  (Array.isArray(value) ? value : [value]).filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
+
+const toObjectArray = (value: unknown): Record<string, any>[] =>
+  (Array.isArray(value) ? value : []).filter((item): item is Record<string, any> => !!item && typeof item === 'object' && !Array.isArray(item));
+
 export class Settings {
   static get iconsConfiguration() {
     return vscode.workspace.getConfiguration('font-awesome.settings');
@@ -20,13 +27,13 @@ export class Settings {
     return Settings.getSettings('pngIconColor') as string;
   }
   static get customIconsArchivePaths() {
-    return Settings.getSettings('customIconsArchivePaths') as string[];
+    return toStringArray(Settings.getSettings('customIconsArchivePaths'));
   }
   static get customIconsFolderPaths() {
-    return Settings.getSettings('customIconsFolderPaths') as string[];
+    return toStringArray(Settings.getSettings('customIconsFolderPaths'));
   }
   static get customIcons() {
-    return Settings.getSettings('customIcons') as string;
+    return toObjectArray(Settings.getSettings('customIcons'));
   }
   static get showSnippetSuggestion() {
     return Settings.getSettings('showSnippetSuggestion') as boolean;

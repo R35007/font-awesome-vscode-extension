@@ -1,13 +1,15 @@
 /* eslint-disable @typescript-eslint/naming-convention */
 import * as path from "path";
-import { TextEncoder } from "util";
+import { TextDecoder, TextEncoder } from "util";
 import * as vscode from "vscode";
 import LocalStorageService from "../LocalStorageService";
 import { Settings } from "../Settings";
 import { Action, ICONS_VIEW, IconSnippet, WebViewAPIMessage, WebViewAPIMessagePayload } from "../enum.constants.modal";
-import { getIcons, getJsxComponentSnippet, getTsxComponentSnippet, migrateFamily } from "../utilities";
+import { IconReference, getIcons, getJsxComponentSnippet, getTsxComponentSnippet, iconReferenceKey, migrateFamily, parseFavoritesFile, toIconReference } from "../utilities";
 
 import getWebView from "./WebView";
+
+const MAX_RECENT_ICONS = 20;
 
 let sharp: any;
 try {
@@ -44,7 +46,11 @@ export class IconsView implements vscode.WebviewViewProvider {
     isInverted: false,
   };
 
-  constructor(private readonly _extensionUri: vscode.Uri, private readonly _storage: LocalStorageService, private _icons: IconSnippet[]) { }
+  private _allIcons: IconSnippet[];
+
+  constructor(private readonly _extensionUri: vscode.Uri, private readonly _storage: LocalStorageService, private _icons: IconSnippet[]) {
+    this._allIcons = _icons;
+  }
 
   public get viewState() {
     const showOnlyFavoriteIcons = this._storage.getValue("showOnlyFavoriteIcons", this.defaultViewState.showOnlyFavoriteIcons);
@@ -135,6 +141,7 @@ export class IconsView implements vscode.WebviewViewProvider {
     if (!snippet) return;
     try {
       await vscode.env.clipboard.writeText(snippet);
+      this.addRecentIcon(payload.selectedIcon);
       vscode.window.showInformationMessage(`${payload.selectedIcon.label} icon - ${payload.copyType} copied to clipboard 📋`);
     } catch (error) {
       vscode.window.showErrorMessage(`Could not copy the icon snippet: ${error instanceof Error ? error.message : String(error)}`);
@@ -152,7 +159,125 @@ export class IconsView implements vscode.WebviewViewProvider {
     }
 
     const inserted = await editor.edit((builder) => editor.selections.forEach((selection) => builder.replace(selection, snippet)));
-    if (inserted) vscode.window.setStatusBarMessage(`${payload.selectedIcon.label} icon - ${payload.copyType} inserted`, 3000);
+    if (inserted) {
+      this.addRecentIcon(payload.selectedIcon);
+      vscode.window.setStatusBarMessage(`${payload.selectedIcon.label} icon - ${payload.copyType} inserted`, 3000);
+    }
+  }
+
+  private get recentIcons(): IconReference[] {
+    return this._storage.getValue<IconReference[]>("recentIcons", []).flatMap((icon) => toIconReference(icon) ?? []);
+  }
+
+  /** Keeps the most recently used icons first, without duplicates. */
+  private addRecentIcon(icon: IconSnippet | undefined) {
+    const reference = toIconReference(icon);
+    if (!reference) return;
+    const recent = [reference, ...this.recentIcons.filter((item) => iconReferenceKey(item) !== iconReferenceKey(reference))];
+    this._storage.setValue("recentIcons", recent.slice(0, MAX_RECENT_ICONS));
+  }
+
+  public async showRecentIcons() {
+    const catalog = new Map(this._allIcons.map((icon) => [iconReferenceKey(icon), icon]));
+    const items = this.recentIcons.flatMap((reference) => {
+      const icon = catalog.get(iconReferenceKey(reference));
+      return icon ? [{ label: icon.label, description: icon.family, detail: icon.name, icon }] : [];
+    });
+
+    if (!items.length) {
+      vscode.window.showInformationMessage("No recently used icons yet. Copy, insert or save an icon to see it here.");
+      return;
+    }
+
+    const { snippetMode, copySnippetAs } = this.viewState;
+    const picked = await vscode.window.showQuickPick(items, {
+      title: "Recently used icons",
+      placeHolder: `Pick an icon to ${snippetMode === "insert" ? "insert" : "copy"} as ${copySnippetAs}`,
+      matchOnDescription: true,
+      matchOnDetail: true,
+    });
+    if (!picked) return;
+
+    const payload = { selectedIcon: picked.icon, copyType: copySnippetAs, key: "", value: undefined };
+    await (snippetMode === "insert" ? this.insertIcon(payload) : this.copyIcon(payload));
+  }
+
+  public clearRecentIcons() {
+    this._storage.setValue("recentIcons", []);
+    vscode.window.showInformationMessage("Recently used icons cleared.");
+  }
+
+  /** Shows a notification with an "Open File" button; the notification is not awaited so callers don't wait for it to be dismissed. */
+  private offerToOpenFile(message: string, uri: vscode.Uri) {
+    const openFile = "Open File";
+    vscode.window.showInformationMessage(message, openFile).then((choice) => {
+      if (choice === openFile) return vscode.commands.executeCommand("vscode.open", uri);
+    });
+  }
+
+  public async exportFavorites() {
+    const favorites = this.viewState.favoriteIcons.flatMap((icon) => toIconReference(icon) ?? []);
+    if (!favorites.length) {
+      vscode.window.showInformationMessage("There are no favorite icons to export.");
+      return;
+    }
+
+    const savedPathUri = await vscode.window.showSaveDialog({
+      defaultUri: vscode.Uri.parse("./font-awesome-favorites.json"),
+      filters: { JSON: ["json"] },
+      title: "Export favorite icons",
+    });
+    if (!savedPathUri) return;
+
+    try {
+      await vscode.workspace.fs.writeFile(savedPathUri, new TextEncoder().encode(JSON.stringify({ version: 1, favorites }, null, 2)));
+      this.offerToOpenFile(`Exported ${favorites.length} favorite icon${favorites.length > 1 ? "s" : ""}.`, savedPathUri);
+    } catch (error) {
+      vscode.window.showErrorMessage(`Could not export the favorite icons: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  public async importFavorites() {
+    const files = await vscode.window.showOpenDialog({
+      canSelectMany: false,
+      filters: { JSON: ["json"] },
+      openLabel: "Import Favorites",
+      title: "Import favorite icons",
+    });
+    if (!files?.length) return;
+
+    let imported: IconReference[];
+    try {
+      imported = parseFavoritesFile(new TextDecoder().decode(await vscode.workspace.fs.readFile(files[0])));
+    } catch (error) {
+      vscode.window.showErrorMessage(`Could not import the favorite icons: ${error instanceof Error ? error.message : String(error)}`);
+      return;
+    }
+
+    const catalog = new Map(this._allIcons.map((icon) => [iconReferenceKey(icon), icon]));
+    const favorites = this.viewState.favoriteIcons;
+    const known = new Set(favorites.flatMap((icon) => toIconReference(icon) ?? []).map(iconReferenceKey));
+    const added: IconSnippet[] = [];
+    let missing = 0;
+
+    for (const reference of imported) {
+      const key = iconReferenceKey(reference);
+      const icon = catalog.get(key);
+      if (!icon) {
+        missing++;
+      } else if (!known.has(key)) {
+        known.add(key);
+        added.push(icon);
+      }
+    }
+
+    if (added.length) {
+      this.setViewState("favoriteIcons", [...favorites, ...added]);
+      await this.refreshView(this._allIcons);
+    }
+
+    const notFound = missing ? `, ${missing} not found in the current icon sets` : "";
+    vscode.window.showInformationMessage(`Imported ${added.length} new favorite icon${added.length === 1 ? "" : "s"}${notFound}.`);
   }
 
   public async saveIcon(selectedIcon: IconSnippet = this.viewState.selectedIcon) {
@@ -213,6 +338,7 @@ export class IconsView implements vscode.WebviewViewProvider {
       await vscode.workspace.fs.writeFile(savedPathUri, new TextEncoder().encode(getTsxComponentSnippet(selectedIcon.name, selectedIcon.svg)));
     }
 
+    this.addRecentIcon(selectedIcon);
     await vscode.commands.executeCommand("vscode.open", savedPathUri);
   }
 
@@ -251,20 +377,39 @@ export class IconsView implements vscode.WebviewViewProvider {
       .filter(icon => this.viewState.iconFamily === 'all' ? true : icon.family === this.viewState.iconFamily)
       .filter(icon => this.viewState.iconCategory === 'all' ? true : icon.categories.find(category => category.toLowerCase() === this.viewState.iconCategory.toLowerCase()));
 
-    await vscode.workspace.fs.writeFile(
-      savedPathUri,
-      new TextEncoder().encode(JSON.stringify(archive, null, vscode.window.activeTextEditor?.options.tabSize || 2))
-    );
-    await vscode.commands.executeCommand("vscode.open", savedPathUri);
+    try {
+      await vscode.workspace.fs.writeFile(
+        savedPathUri,
+        new TextEncoder().encode(JSON.stringify(archive, null, vscode.window.activeTextEditor?.options.tabSize || 2))
+      );
+      this.offerToOpenFile(`Saved ${archive.length} icon${archive.length === 1 ? "" : "s"} to ${path.basename(savedPathUri.fsPath)}.`, savedPathUri);
+    } catch (error) {
+      vscode.window.showErrorMessage(`Could not save the icon archive: ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
 
   public async refreshView(icons?: IconSnippet[]) {
-    this._icons = this.viewState.showOnlyFavoriteIcons ? this.viewState.favoriteIcons : icons ?? await getIcons();
+    // The current page keeps its loader up while the icons are read; the new page shows its own once it replaces this one.
+    this.menuAction("ShowLoader", true);
+    try {
+      this._allIcons = icons ?? await getIcons();
+    } catch (error) {
+      this.menuAction("HideLoader", true);
+      throw error;
+    }
+    this._icons = this.viewState.showOnlyFavoriteIcons ? this.viewState.favoriteIcons : this._allIcons;
     this._view && (this._view.webview.html = getWebView(this._view.webview, this._extensionUri, this._icons, this.viewState));
   }
 
   public async resetView() {
-    this._icons = await getIcons();
+    this.menuAction("ShowLoader", true);
+    try {
+      this._allIcons = await getIcons();
+    } catch (error) {
+      this.menuAction("HideLoader", true);
+      throw error;
+    }
+    this._icons = this._allIcons;
 
     this.setContext("showOnlyFavoriteIcons", false);
     this.setContext("showIconName", true);

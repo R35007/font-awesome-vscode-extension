@@ -18,9 +18,16 @@ export async function activate(context: vscode.ExtensionContext) {
         vscode.commands.executeCommand('setContext', key, value);
     };
 
-    setContext('showOnlyFavoriteIcons', false); // Show all icons by default
-    setContext('showIconName', true); // Show Icon name by default
-    setContext('showCategoryBadge', false); // Hide Category badges by default
+    // The setting is the source of truth, so the checkmark also follows edits made in the Settings editor.
+    const syncSnippetSuggestionContext = () => vscode.commands.executeCommand('setContext', 'showSnippetSuggestion', Settings.showSnippetSuggestion !== false);
+    syncSnippetSuggestionContext();
+    context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => {
+        if (event.affectsConfiguration('font-awesome.settings.showSnippetSuggestion')) syncSnippetSuggestionContext();
+    }));
+
+    setContext('showOnlyFavoriteIcons', false); // The favorites filter always starts off, because the view starts with every icon
+    setContext('showIconName', storage.getValue('showIconName', true)); // Show Icon name by default, keeping the saved choice
+    setContext('showCategoryBadge', storage.getValue('showCategoryBadge', false)); // Hide Category badges by default, keeping the saved choice
     setContext('sortByFeature', storage.getValue('sortByFeature', true)); // Sort by Features by default, keeping the saved choice
 
     context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_ONLY_FAVORITE_ICONS, () => {
@@ -67,6 +74,10 @@ export async function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(vscode.commands.registerCommand(Commands.REFRESH_VIEW, () => iconsView.refreshView()));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.RESET_VIEW, () => iconsView.resetView()));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.DOWNLOAD_ARCHIVE, () => iconsView.downloadIconArchive()));
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.EXPORT_FAVORITES, () => iconsView.exportFavorites()));
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.IMPORT_FAVORITES, () => iconsView.importFavorites()));
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_RECENT_ICONS, () => iconsView.showRecentIcons()));
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.CLEAR_RECENT_ICONS, () => iconsView.clearRecentIcons()));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.ADD_CUSTOM_ICONS_FOLDER, async () => {
         const folders = await vscode.window.showOpenDialog({
             canSelectFiles: false,
@@ -95,12 +106,14 @@ export async function activate(context: vscode.ExtensionContext) {
         icons = await getIcons();
         await iconsView.refreshView(icons);
     }));
-    context.subscriptions.push(vscode.commands.registerCommand(Commands.TOGGLE_SNIPPET_SUGGESTION, async () => {
+    const setSnippetSuggestion = async (value: boolean) => {
         const configuration = Settings.iconsConfiguration;
         const target = configuration.inspect<boolean>('showSnippetSuggestion')?.workspaceValue !== undefined
             ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
-        await configuration.update('showSnippetSuggestion', !Settings.showSnippetSuggestion, target);
-    }));
+        await configuration.update('showSnippetSuggestion', value, target);
+    };
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_SNIPPET_SUGGESTION, () => setSnippetSuggestion(true)));
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.HIDE_SNIPPET_SUGGESTION, () => setSnippetSuggestion(false)));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.OPEN_SETTINGS, () =>
         vscode.commands.executeCommand('workbench.action.openSettings', '@ext:Thinker.font-awesome')
     ));
@@ -111,29 +124,49 @@ export async function activate(context: vscode.ExtensionContext) {
     }
     context.subscriptions.push(vscode.window.registerWebviewViewProvider(IconsView.viewType, iconsView));
 
-    const snippetTypes: Array<keyof typeof icons[0]> = ["class", "html", "react", "vue", "svg", "base64"];
-    const getIconSnippets = (position: vscode.Position, linePrefix: string): vscode.CompletionItem[] => icons.map(icon => snippetTypes.map((type) => {
-        const completionItem = new vscode.CompletionItem(`fa:${icon.name}:${icon.family}:${type}`, vscode.CompletionItemKind.Property);
-        completionItem.insertText = icon[type] as string;
-        completionItem.range = new vscode.Range(
-            position.line,
-            linePrefix.length - 3,
-            position.line,
-            position.character
-        );
-        return completionItem;
-    })).flat();
+    const snippetTypes = ["class", "html", "react", "vue", "svg", "base64"] as const;
+    // The catalog holds tens of thousands of icons, so items are only created for the icons matching what was typed after `fa:`.
+    const MAX_COMPLETION_ITEMS = 300;
+    let completionIndex: { source: typeof icons; entries: { icon: typeof icons[0]; key: string }[] } | undefined;
+    const getCompletionEntries = () => {
+        if (completionIndex?.source !== icons) {
+            completionIndex = { source: icons, entries: icons.map(icon => ({ icon, key: `${icon.name}:${icon.family}`.toLowerCase() })) };
+        }
+        return completionIndex.entries;
+    };
+
+    const getIconSnippets = (position: vscode.Position, query: string): vscode.CompletionList => {
+        const text = query.toLowerCase();
+        const range = new vscode.Range(position.line, position.character - query.length - 3, position.line, position.character);
+        const items: vscode.CompletionItem[] = [];
+
+        for (const { icon, key } of getCompletionEntries()) {
+            // A query with a colon already names the snippet type, so it is matched against the full suggestion.
+            const types = snippetTypes.filter(type => typeof icon[type] === "string" && (!text.includes(":") ? key.includes(text) : `${key}:${type}`.includes(text)));
+            for (const type of types) {
+                const label = `fa:${icon.name}:${icon.family}:${type}`;
+                const completionItem = new vscode.CompletionItem(label, vscode.CompletionItemKind.Property);
+                completionItem.insertText = icon[type] as string;
+                completionItem.filterText = label.toLowerCase();
+                completionItem.sortText = String(items.length).padStart(5, "0");
+                completionItem.range = range;
+                items.push(completionItem);
+            }
+            if (items.length >= MAX_COMPLETION_ITEMS) break;
+        }
+
+        // The list is incomplete, so VS Code asks again while the user keeps typing.
+        return new vscode.CompletionList(items, true);
+    };
 
     const snipperLangs = ['javascript', 'javascriptreact', 'typescript', 'typescriptreact', 'svg', 'xml', 'html', 'less', 'scss', 'sass', 'css'];
     context.subscriptions.push(...snipperLangs.map(lang => vscode.languages.registerCompletionItemProvider(lang, {
         provideCompletionItems: (document, position) => {
-            // get all text until the `position` and check if it reads `fa:`
+            if (!Settings.showSnippetSuggestion) return [];
+            // get all text until the `position` and check if it ends with `fa:` followed by the text typed so far
             const linePrefix = document.lineAt(position).text.slice(0, position.character);
-            const completionItems: vscode.CompletionItem[] = [];
-            // return if snippet suggestion is set to false or if linePrefix is not fa:
-            if (!linePrefix.endsWith("fa:") || !Settings.showSnippetSuggestion) return completionItems;
-
-            return getIconSnippets(position, linePrefix);
+            const match = /(?<![\w-])fa:([\w:.-]*)$/.exec(linePrefix);
+            return match ? getIconSnippets(position, match[1]) : [];
         }
     })));
 }

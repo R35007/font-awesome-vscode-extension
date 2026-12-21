@@ -1,5 +1,6 @@
 import { viewState, setViewState, post, iconKey } from "./state.js";
-import { dom, refresh, renderCategoryOptions, showSelected, updateSliderFill, toggleFavorite, showTooltip, hideTooltip, isTooltipFor, setBadgesExpanded, isBadgeHidden, selectCard, findIcon, withTransition, canAnimate } from "./render.js";
+import { startLoader, stopLoader } from "./loader.js";
+import { dom, refresh, renderCategoryOptions, showSelected, updateSliderFill, toggleFavorite, showTooltip, hideTooltip, isTooltipFor, setBadgesExpanded, isBadgeHidden, selectCard, setTabStop, findIcon, withTransition, canAnimate } from "./render.js";
 
 const VIEWS = ["staggered", "list", "grid"];
 const VIEW_NAMES = { staggered: "staggered", list: "list", grid: "compact" };
@@ -195,6 +196,7 @@ const bindIconsList = () => {
   dom.list.addEventListener("focusin", (event) => {
     const card = cardOf(event);
     if (!card) return;
+    setTabStop(card);
     if (!event.target.closest(".fav-btn")) selectIcon(card);
     if (card.matches(":focus-visible")) scheduleTip(card, 100);
   });
@@ -228,6 +230,10 @@ const bindIconsList = () => {
     if (event.key.toLowerCase() === "f" && !event.ctrlKey && !event.metaKey && !event.altKey) return toggleFavorite(card);
     if (event.key === "ArrowRight") return focusSibling(card, "nextElementSibling");
     if (event.key === "ArrowLeft") return focusSibling(card, "previousElementSibling");
+    if (event.key === "Home" || event.key === "End") {
+      event.preventDefault();
+      return dom.list[event.key === "Home" ? "firstElementChild" : "lastElementChild"]?.focus();
+    }
 
     const direction = { ArrowUp: "previousElementSibling", ArrowDown: "nextElementSibling" }[event.key];
     if (!direction) return;
@@ -258,6 +264,12 @@ const bindExtensionMessages = () => {
         break;
       case "CopyIconSnippet":
         post("COPY", { selectedIcon: contextIcon, copyType: value });
+        break;
+      case "ShowLoader":
+        startLoader();
+        break;
+      case "HideLoader":
+        stopLoader();
         break;
     }
   });

@@ -54,6 +54,24 @@ const legacyFamilies: Record<string, string> = {
 /** Maps a stored family name to its current name, so saved favorites and filters keep working. */
 export const migrateFamily = (family: string = "") => legacyFamilies[family.toLowerCase()] ?? family;
 
+export interface IconReference {
+  name: string;
+  family: string;
+}
+
+export const toIconReference = (icon: Partial<IconReference> | undefined): IconReference | undefined =>
+  icon && typeof icon.name === "string" && icon.name && typeof icon.family === "string" ? { name: icon.name, family: migrateFamily(icon.family) } : undefined;
+
+export const iconReferenceKey = (icon: IconReference) => `${icon.family}\u0000${icon.name}`;
+
+/** Reads a favorites export: `{ favorites: [{ name, family }] }` or a plain list of icons. Throws when the content is not a favorites file. */
+export const parseFavoritesFile = (text: string): IconReference[] => {
+  const data = JSON.parse(text);
+  const list = Array.isArray(data) ? data : data?.favorites;
+  if (!Array.isArray(list)) throw new Error("The file does not contain a favorites list.");
+  return list.flatMap((entry) => toIconReference(entry) ?? []);
+};
+
 // ALPHANUMERIC CASE --> Keep only alphabets and numbers and remove all special characters
 /** @example "Foo--123-Bar-@-Qux-Baz" = "Foo 123 Bar Qux Baz" */
 const toAlphaNumericCase = (input: string = "") =>
@@ -159,32 +177,47 @@ const getSVGTextFromSVGFile = (filePath: string): string => {
   return fs.readFileSync(filePath, "utf8");
 };
 
+/** Traces a png / jpg into an svg. Throws a readable reason when the image cannot be converted. */
 const getSVGTextFromImageFile = async (filePath: string): Promise<string> => {
-  try {
-    // potrace@2 expects the Jimp 0.x API; jimp is overridden to a patched 1.x release, so decode here and pass the bitmap to potrace.
-    const image = await jimp.read(filePath);
-    const tracer = new potrace.Potrace({ color: Settings.fillColor });
-    tracer._processLoadedImage(image);
-    return tracer.getSVG() || "";
-  } catch {
-    return "";
-  }
+  if (!potrace || !jimp) throw new Error("image conversion is not available on this platform");
+  // potrace@2 expects the Jimp 0.x API; jimp is overridden to a patched 1.x release, so decode here and pass the bitmap to potrace.
+  const image = await jimp.read(filePath);
+  const tracer = new potrace.Potrace({ color: Settings.fillColor });
+  tracer._processLoadedImage(image);
+  const svg = tracer.getSVG();
+  if (!svg) throw new Error("no shape could be traced from the image");
+  return svg;
 };
 
-const getCustomIconSetsFromFolder = async (customIconsFolderPath: string = ""): Promise<IconSnippet[]> => {
+const errorMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+/** Custom icon problems are collected while loading and reported in one message, instead of being dropped silently. */
+const reportSkipped = (skipped: string[]) => {
+  if (!skipped.length) return;
+  const preview = skipped.slice(0, 5).join("; ");
+  const more = skipped.length > 5 ? ` and ${skipped.length - 5} more` : "";
+  vscode.window.showWarningMessage(`Skipped ${skipped.length} custom icon${skipped.length > 1 ? "s" : ""}: ${preview}${more}`);
+};
+
+const getCustomIconSetsFromFolder = async (customIconsFolderPath: string, skipped: string[]): Promise<IconSnippet[]> => {
+  const customIcons: IconSnippet[] = [];
+  if (!fs.existsSync(customIconsFolderPath)) {
+    skipped.push(`folder ${customIconsFolderPath} (not found)`);
+    return customIcons;
+  }
+  let svgIconPaths: PathDetails[];
   try {
-    if (!customIconsFolderPath) {
-      return [];
-    }
+    svgIconPaths = getAllSVGIcons(customIconsFolderPath);
+  } catch (err) {
+    skipped.push(`folder ${customIconsFolderPath} (${errorMessage(err)})`);
+    return customIcons;
+  }
 
-    const customIcons: IconSnippet[] = [];
-    const svgIconPaths = getAllSVGIcons(customIconsFolderPath);
-
-    for (const svgPathDetails of svgIconPaths) {
-      const { family, category, iconName, filePath, extension } = svgPathDetails;
-
-      const svg = extension !== ".svg" && potrace ? await getSVGTextFromImageFile(filePath) : getSVGTextFromSVGFile(filePath);
-      const base64 = svg ? "data:image/svg+xml;base64," + Buffer.from(svg).toString("base64") : "";
+  for (const { family, category, iconName, filePath, extension } of svgIconPaths) {
+    try {
+      const svg = extension === ".svg" ? getSVGTextFromSVGFile(filePath) : await getSVGTextFromImageFile(filePath);
+      if (!svg.trim()) throw new Error("the file is empty");
+      const base64 = "data:image/svg+xml;base64," + Buffer.from(svg).toString("base64");
 
       customIcons.push({
         name: iconName!.replace(/\s/g, "-").toLowerCase(),
@@ -195,33 +228,62 @@ const getCustomIconSetsFromFolder = async (customIconsFolderPath: string = ""): 
         keywords: [iconName, family, category].filter(Boolean).map((kw) => kw?.replace(/\s/g, "-").toLowerCase()) as string[],
         categories: [category || "others"].filter(Boolean).map((kw) => kw?.replace(/\s/g, "-").toLowerCase()) as string[],
       });
+    } catch (err) {
+      skipped.push(`${path.basename(filePath)} (${errorMessage(err)})`);
     }
-    return customIcons;
+  }
+  return customIcons;
+};
+
+const getCustomIconsFromArchive = (archivePath: string, skipped: string[]): Record<string, any>[] => {
+  try {
+    const archive = JSON.parse(fs.readFileSync(archivePath, "utf-8"));
+    if (!Array.isArray(archive)) throw new Error("expected a list of icons");
+    return archive;
   } catch (err) {
-    console.log(err);
+    skipped.push(`archive ${archivePath} (${errorMessage(err)})`);
     return [];
   }
 };
 
-const getCustomIconSets = async () => {
-  try {
-    const customIcons = Settings.customIcons;
-    const customIconsFromFolder = (await Promise.all(([] as string[]).concat(Settings.customIconsFolderPaths).map(getCustomIconSetsFromFolder))).flat();
-    const customIconsArchive = ([] as string[]).concat(Settings.customIconsArchivePaths).map((iconArchiveJsonPath) => JSON.parse(fs.readFileSync(iconArchiveJsonPath, "utf-8"))).flat();
+/** Fills the optional fields of a custom icon. Returns undefined when it has no usable name or svg. */
+const toCustomIcon = (icon: Record<string, any>): IconSnippet | undefined => {
+  const name = typeof icon?.name === "string" ? icon.name.trim() : "";
+  if (!name || typeof icon.svg !== "string" || !icon.svg.trim()) return undefined;
 
-    const customIconsList = [...customIcons, ...customIconsFromFolder, ...customIconsArchive];
-    return customIconsList.map(icon => ({
-      ...icon,
-      categories: icon.categories?.length ? icon.categories : ["others"],
-      keywords: icon.keywords?.length ? sanitizedKeywords([...icon.keywords, icon.name, icon.label, ...icon.categories]) : sanitizedKeywords([icon.name, icon.label, ...icon.categories, "others"]),
-      react: icon.react ?? `<${toComponentNameCase(icon.name)} />`,
-      tsx: icon.tsx ?? getTsxComponentSnippet(icon.name, icon.svg),
-      jsx: icon.jsx ?? getJsxComponentSnippet(icon.name, icon.svg),
-    }));
-  } catch (err: any) {
-    vscode.window.showErrorMessage(err.message);
-    return [] as IconSnippet[];
-  }
+  const label = typeof icon.label === "string" && icon.label ? icon.label : name;
+  const categories: string[] = Array.isArray(icon.categories) && icon.categories.length ? icon.categories.map(String) : ["others"];
+  const keywords = sanitizedKeywords([...(Array.isArray(icon.keywords) ? icon.keywords.map(String) : []), name, label, ...categories]);
+
+  return {
+    ...icon,
+    name,
+    label,
+    family: icon.family || "others",
+    svg: icon.svg,
+    categories,
+    keywords,
+    react: icon.react ?? `<${toComponentNameCase(name)} />`,
+    tsx: icon.tsx ?? getTsxComponentSnippet(name, icon.svg),
+    jsx: icon.jsx ?? getJsxComponentSnippet(name, icon.svg),
+  };
+};
+
+/** Each source (settings object, folders, archives) is loaded on its own, so one broken source never hides the others. */
+const getCustomIconSets = async (): Promise<IconSnippet[]> => {
+  const skipped: string[] = [];
+
+  const folderIcons = await Promise.all(Settings.customIconsFolderPaths.map((folder) => getCustomIconSetsFromFolder(folder, skipped)));
+  const archiveIcons = Settings.customIconsArchivePaths.map((archivePath) => getCustomIconsFromArchive(archivePath, skipped));
+
+  const icons = [Settings.customIcons, ...folderIcons, ...archiveIcons].flat().flatMap((icon) => {
+    const customIcon = toCustomIcon(icon);
+    if (!customIcon) skipped.push(`${typeof icon?.name === "string" && icon.name ? icon.name : "an icon"} (a name and an svg are required)`);
+    return customIcon ? [customIcon] : [];
+  });
+
+  reportSkipped(skipped);
+  return icons;
 };
 
 export const getIcons = async (): Promise<IconSnippet[]> => {

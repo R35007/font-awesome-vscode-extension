@@ -32,6 +32,26 @@ const getNonce = () => {
 
 const escapeHtml = (value: unknown) => `${value ?? ""}`.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
+const ICON_CHUNK_SIZE = 250;
+const LOADER_ICON_COUNT = 6;
+const LOADER_ICON_MAX_LENGTH = 3000;
+
+/** Picks a few small, random icons for the loader; the loader swaps between them while the view is loading. */
+const getLoaderIcons = (icons: IconSnippet[]): string[] => {
+    const picked: string[] = [];
+    const tried = new Set<number>();
+    while (picked.length < LOADER_ICON_COUNT && tried.size < Math.min(icons.length, 200)) {
+        const index = Math.floor(Math.random() * icons.length);
+        if (tried.has(index)) continue;
+        tried.add(index);
+        const markup = icons[index].svg;
+        if (typeof markup === "string" && markup.startsWith("<svg") && markup.length <= LOADER_ICON_MAX_LENGTH && !/<script|\son\w+\s*=/i.test(markup)) {
+            picked.push(markup);
+        }
+    }
+    return picked;
+};
+
 export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconSnippet[], viewState: any) => {
     const asUri = (file: string) => webview.asWebviewUri(vscode.Uri.joinPath(_extensionUri, "media", file));
     const {
@@ -60,8 +80,15 @@ export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconS
     const isInsertMode = snippetMode === "insert";
 
     const nonce = getNonce();
-    // Escape "<" so that icon markup can never close the JSON data block.
-    const appData = JSON.stringify({ icons, viewState }).replace(/</g, "\\u003c");
+    const loaderIcons = getLoaderIcons(icons)
+        .map((markup, index) => `<span class="loader-icon"${index ? " hidden" : ""} aria-hidden="true">${markup}</span>`)
+        .join("");
+    // The icons are split into small JSON blocks so the webview can parse them in slices and keep the loader animating.
+    // "<" is escaped so that icon markup can never close a JSON data block.
+    const toJson = (value: unknown) => JSON.stringify(value).replace(/</g, "\\u003c");
+    const iconChunks = Array.from({ length: Math.ceil(icons.length / ICON_CHUNK_SIZE) }, (_, index) =>
+        `<script type="application/json" class="app-icons">${toJson(icons.slice(index * ICON_CHUNK_SIZE, (index + 1) * ICON_CHUNK_SIZE))}</script>`
+    ).join("\n  ");
 
     return /* html */`<!DOCTYPE html>
 <html lang="en">
@@ -73,6 +100,7 @@ export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconS
   <title>Font Awesome</title>
 </head>
 <body>
+  <div id="loader" class="loader" role="progressbar" aria-label="Loading icons">${loaderIcons}</div>
   <main>
     <div class="info-container">
       <header class="icon-header">
@@ -122,7 +150,8 @@ export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconS
       <div>Please click <a href="https://fontawesome.com/search?m=free&amp;o=r">here</a> to search for more icons</div>
     </footer>
   </main>
-  <script type="application/json" id="app-data">${appData}</script>
+  <script type="application/json" id="app-view-state">${toJson(viewState)}</script>
+  ${iconChunks}
   <script type="module" nonce="${nonce}" src="${asUri("main.js")}"></script>
 </body>
 </html>`;

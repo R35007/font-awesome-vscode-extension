@@ -18,14 +18,16 @@ Copy Font awesome Icons as HTML, React, Vue, SVG, Base64, Unicode code snippet e
 - Right-click an icon to copy any snippet available for that icon.
 - Save icon as `.png`, `.svg`, `.jsx` or `.tsx`
 - Converts any `.png` or `.jpg` image to a `svg` and `base64` format.
-- Save favorite icons.
+- Save favorite icons, and share them with **Export Favorites** / **Import Favorites** in the view title menu. Imports are merged with your current favorites.
+- **Show Recent Icons** lists the last 20 icons you copied, inserted or saved. Pick one to copy or insert it again. **Clear Recent Icons** empties the list.
+- Keyboard access: `Tab` moves into the icon list once, then use the arrow keys, `Home` and `End` to move between icons. Press `Enter` to copy or insert, `F` to toggle favorite.
 - Add our own custom icons
   - Select **Add Custom Icons Folder** from the Font Awesome view title menu to browse for a folder.
   - by adding custom icons folder paths in `font-awesome.settings.customIconsFolderPaths` vscode settings that contains the `.jpeg`, `.png` or `.svg` icons.
   - by adding custom icons archive paths in `font-awesome.settings.customIconsArchivePaths` vscode settings that contains the `archive.json`.
   - by giving custom icons object path in `font-awesome.settings.customIcons` vscode settings.
 - Type `fa:` and press `Ctrl+Space` to show list of font awesome icon code snippets.
-  - Toggle **Snippet Suggestions** from the view title menu, or set `font-awesome.settings.showSnippetSuggestion` to `false`.
+  - Toggle **Show Suggestions** from the view title menu (a check mark shows when it is on), or set `font-awesome.settings.showSnippetSuggestion` to `false`.
 - Open the extension settings using **Settings** in the view title menu.
 
 ## Preview

@@ -1,5 +1,17 @@
 ## Unreleased
 
+- Added - After **Export Favorite Icons** or **Download Icon Archive** saves a file, a notification offers an **Open File** button. The archive is no longer opened automatically
+- Fixed - The suggestions entry in the view title menu now shows a check mark while it is on. It is renamed from `Snippet Suggestions` to `Show Suggestions`, and follows the `showSnippetSuggestion` setting even when it is changed in the Settings editor
+
+- Added - A loader with no text shows randomly switching icons, animated with the View Transitions API, until the view has fully loaded. The icon is large and changes every 0.75 seconds, and the loader also appears as soon as **Refresh** is pressed. The icon data is now parsed in small slices so the loader keeps animating
+- Added - `Export Favorites` and `Import Favorites` commands in the view title menu. Imported favorites are merged and icons that are no longer available are reported
+- Added - `Show Recent Icons` and `Clear Recent Icons` commands. The last 20 copied, inserted or saved icons are listed in a quick pick
+- Improved - The icon list is a single tab stop with arrow key, `Home` and `End` navigation. The favorite button of the active icon stays reachable with `Tab`, and icon cards announce their family and favorite state
+- Fixed - Custom icon loading no longer fails when settings are unset or the wrong type. A bad folder, archive or icon is skipped and one warning lists what was skipped
+- Fixed - Converting an image to SVG now reports a clear error instead of failing silently or adding a blank icon
+- Fixed - `Show icon name` and `Show category badge` are kept across restarts instead of being reset on activation
+- Improved - Typing `fa:` no longer builds every icon suggestion. Suggestions are filtered by what you type and limited to 300 items
+
 - Changed - Every dropdown label (family, category, category group, snippet type) now starts with a capital letter, including `All`. The label is built in the markup, so the selected value in the closed dropdown matches the open list. Family names such as `Font Awesome 7 - brand` keep their own spelling
 
 - Changed - Built-in icons are now loaded dynamically from every `*.json` file in the `icons` folder (for example `icons/bootstrap.json`). Each file's icons appear in the family list and category groups without any code change. A family missing in an icon falls back to the file name

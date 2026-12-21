@@ -100,6 +100,7 @@ const renderFavorite = (card, label, favorite) => {
   button.setAttribute("aria-pressed", favorite);
   button.setAttribute("aria-label", `${favorite ? "Remove" : "Add"} ${label} ${favorite ? "from" : "to"} favorites`);
   button.title = favorite ? "Remove from favorites" : "Add to favorites";
+  card.ariaLabel = `${label} (${card.dataset.iconFamily})${favorite ? ", favorite" : ""}`;
   card.classList.toggle("favorite", favorite);
 };
 
@@ -188,6 +189,27 @@ export const hideTooltip = () => {
 
 const cards = new Map();
 let selectedCard = null;
+let tabStopCard = null;
+
+const setCardTabStop = (card, active) => {
+  card.tabIndex = active ? 0 : -1;
+  card.querySelector(".fav-btn").tabIndex = active ? 0 : -1;
+};
+
+/** The list is a single tab stop (roving tabindex): arrow keys move inside it and the active card's favorite button follows it in the tab order. */
+export const setTabStop = (card) => {
+  if (tabStopCard === card) return;
+  if (tabStopCard) setCardTabStop(tabStopCard, false);
+  tabStopCard = card;
+  if (card) setCardTabStop(card, true);
+};
+
+const ensureTabStop = () => {
+  const stop = [selectedCard, tabStopCard].find((card) => card?.parentNode === dom.list) ?? dom.list.firstElementChild;
+  setTabStop(stop);
+};
+
+export const getListCards = () => [...dom.list.children];
 
 const getCard = (icon) => {
   const key = iconKey(icon);
@@ -195,15 +217,15 @@ const getCard = (icon) => {
   if (!card) {
     card = document.createElement("li");
     card.className = "icon-item";
-    card.tabIndex = 0;
     card.role = "option";
-    card.ariaLabel = `${icon.label} (${icon.family})`;
     card.dataset.iconName = icon.name;
     card.dataset.iconFamily = icon.family;
     card.innerHTML = `<div class="icon">${icon.svg}</div><div class="icon-name">${icon.label}</div><button type="button" class="fav-btn" tabindex="-1">${star}${starFilled}</button>`;
     setIconContext(card, icon);
     cards.set(key, card);
   }
+  // Cached cards may still carry the tab stop from an earlier render.
+  setCardTabStop(card, false);
   renderFavorite(card, icon.label, favoriteKeys.has(key));
   const selected = key === iconKey(viewState.selectedIcon);
   card.classList.toggle("selected", selected);
@@ -234,6 +256,7 @@ const appendChunk = () => {
   const fragment = document.createDocumentFragment();
   for (; cursor < end; cursor++) fragment.append(getCard(queue[cursor]));
   dom.list.append(fragment);
+  ensureTabStop();
   if (cursor < queue.length) observer.observe(dom.list.lastElementChild);
 };
 
@@ -285,6 +308,7 @@ export const refresh = (selectFirst) => {
     queue = result;
     cursor = 0;
     selectedCard = null;
+    tabStopCard = null;
     dom.list.replaceChildren();
     appendChunk();
     if (transitioning) nameVisibleCards();

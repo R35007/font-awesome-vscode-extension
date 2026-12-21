@@ -811,3 +811,70 @@ footer {
   animation-duration: 0.22s;
   animation-timing-function: ease-out;
 }
+
+/* Loader: covers the view until it is ready; the visible icon is swapped at random with a view transition. */
+.loader {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  background: var(--vscode-sideBar-background, var(--vscode-editor-background));
+  color: var(--vscode-foreground);
+}
+
+.loader[hidden] {
+  display: none;
+}
+
+.loader-icon {
+  display: block;
+  width: clamp(5rem, 45vw, 8rem);
+  height: clamp(5rem, 45vw, 8rem);
+  fill: currentColor;
+
+  & > svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  &:not([hidden]) {
+    view-transition-name: loader-icon;
+  }
+}
+
+::view-transition-group(loader-icon) {
+  animation-duration: 0.3s;
+}
+
+::view-transition-old(loader-icon),
+::view-transition-new(loader-icon) {
+  mix-blend-mode: normal;
+  animation-duration: 0.3s;
+  animation-fill-mode: both;
+}
+
+::view-transition-old(loader-icon) {
+  animation-name: loader-icon-out;
+  animation-timing-function: ease-in;
+}
+
+::view-transition-new(loader-icon) {
+  animation-name: loader-icon-in;
+  animation-timing-function: ease-out;
+}
+
+@keyframes loader-icon-out {
+  to {
+    opacity: 0;
+    transform: scale(0.4) rotate(-90deg);
+  }
+}
+
+@keyframes loader-icon-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4) rotate(90deg);
+  }
+}

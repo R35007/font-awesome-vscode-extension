@@ -101,6 +101,7 @@
         "font-awesome.settings.customIconsArchivePaths": {
           "order": 3,
           "type": "array",
+          "default": [],
           "items": {
             "type": "string"
           },
@@ -109,6 +110,7 @@
         "font-awesome.settings.customIconsFolderPaths": {
           "order": 4,
           "type": "array",
+          "default": [],
           "items": {
             "type": "string"
           },
@@ -117,6 +119,7 @@
         "font-awesome.settings.customIcons": {
           "order": 5,
           "type": "array",
+          "default": [],
           "additionalItems": true,
           "items": {
             "type": "object",
@@ -216,7 +219,7 @@
           "order": 6,
           "type": "boolean",
           "default": true,
-          "description": "Set to false to prevent font awesome icon snippet suggestions."
+          "description": "Set to false to prevent font awesome icon suggestions when typing `fa:`. Also available as **Show Suggestions** in the view title menu."
         }
       }
     },
@@ -271,10 +274,32 @@
         "category": "Font Awesome"
       },
       {
-        "command": "font-awesome.toggleSnippetSuggestion",
-        "title": "Snippet Suggestions",
-        "category": "Font Awesome",
-        "toggled": "config.font-awesome.settings.showSnippetSuggestion"
+        "command": "font-awesome.showRecentIcons",
+        "title": "Show Recently Used Icons",
+        "category": "Font Awesome"
+      },
+      {
+        "command": "font-awesome.clearRecentIcons",
+        "title": "Clear Recently Used Icons",
+        "category": "Font Awesome"
+      },
+      {
+        "command": "font-awesome.exportFavorites",
+        "title": "Export Favorite Icons",
+        "category": "Font Awesome"
+      },
+      {
+        "command": "font-awesome.importFavorites",
+        "title": "Import Favorite Icons",
+        "category": "Font Awesome"
+      },
+      {
+        "command": "font-awesome.showSnippetSuggestion",
+        "title": "⠀⠀Show Suggestions"
+      },
+      {
+        "command": "font-awesome.hideSnippetSuggestion",
+        "title": "✓⠀Show Suggestions"
       },
       {
         "command": "font-awesome.openSettings",
@@ -373,6 +398,14 @@
           "when": "false"
         },
         {
+          "command": "font-awesome.showSnippetSuggestion",
+          "when": "false"
+        },
+        {
+          "command": "font-awesome.hideSnippetSuggestion",
+          "when": "false"
+        },
+        {
           "command": "font-awesome.showSortByFeature",
           "when": "false"
         },
@@ -438,9 +471,34 @@
           "when": "view == font-awesome.icons-view"
         },
         {
-          "command": "font-awesome.toggleSnippetSuggestion",
-          "group": "a@3",
+          "command": "font-awesome.showRecentIcons",
+          "group": "d@1",
           "when": "view == font-awesome.icons-view"
+        },
+        {
+          "command": "font-awesome.clearRecentIcons",
+          "group": "d@2",
+          "when": "view == font-awesome.icons-view"
+        },
+        {
+          "command": "font-awesome.exportFavorites",
+          "group": "d@3",
+          "when": "view == font-awesome.icons-view"
+        },
+        {
+          "command": "font-awesome.importFavorites",
+          "group": "d@4",
+          "when": "view == font-awesome.icons-view"
+        },
+        {
+          "command": "font-awesome.showSnippetSuggestion",
+          "when": "view == font-awesome.icons-view && !showSnippetSuggestion",
+          "group": "a@3"
+        },
+        {
+          "command": "font-awesome.hideSnippetSuggestion",
+          "when": "view == font-awesome.icons-view && showSnippetSuggestion",
+          "group": "a@3"
         },
         {
           "command": "font-awesome.openSettings",
