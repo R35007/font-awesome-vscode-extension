@@ -1,12 +1,18 @@
 import { viewState, setViewState } from "./state.js";
-import { categoriesByFamily } from "./filter.js";
+import { categoriesByFamily, allCategories } from "./filter.js";
 import { dom, refresh, renderCategoryOptions, showSelected, updateSliderFill } from "./render.js";
 import { bindEvents } from "./events.js";
 
 dom.list.style.setProperty("--icon-size", `${viewState.iconSize}px`);
 updateSliderFill();
 
-if (viewState.iconFamily !== "all" && !categoriesByFamily.get(viewState.iconFamily)?.includes(viewState.iconCategory)) {
+// The saved filters may not exist in the icons shown now (e.g. when only the favorites are listed).
+if (viewState.iconFamily !== "all" && !categoriesByFamily.has(viewState.iconFamily)) {
+  setViewState("iconFamily", "all");
+  dom.family.value = "all";
+}
+const categories = viewState.iconFamily === "all" ? allCategories : categoriesByFamily.get(viewState.iconFamily);
+if (viewState.iconCategory !== "all" && !categories.includes(viewState.iconCategory.toLowerCase())) {
   setViewState("iconCategory", "all");
 }
 

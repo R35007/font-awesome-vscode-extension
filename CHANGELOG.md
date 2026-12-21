@@ -1,5 +1,8 @@
 ## Unreleased
 
+- Fixed - Switching between **Show Only Favorites** and **Show All Icons** no longer re-reads every icon file from disk, quick switches are merged into one page build, and the view no longer rebuilds its whole page each time it is shown again. This stops the view from freezing and the window from closing
+- Fixed - Saved family and category filters that do not exist in the favorites no longer leave the favorites view empty
+
 - Changed - **Add Custom Icons Folder** is now **Manage Custom Icons Folders**. It opens a multi-select list of the configured folders (all ticked) followed by a **Browse for a folder to add...** entry; unticked folders are removed and browsed folders are added
 
 - Added - After **Export Favorite Icons** or **Download Icon Archive** saves a file, a notification offers an **Open File** button. The archive is no longer opened automatically

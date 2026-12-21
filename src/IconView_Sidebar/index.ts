@@ -10,6 +10,7 @@ import { IconReference, getIcons, getJsxComponentSnippet, getTsxComponentSnippet
 import getWebView from "./WebView";
 
 const MAX_RECENT_ICONS = 20;
+const RENDER_DELAY_MS = 150;
 
 let sharp: any;
 try {
@@ -29,7 +30,7 @@ export class IconsView implements vscode.WebviewViewProvider {
   public static readonly viewType = ICONS_VIEW;
 
   private _view?: vscode.WebviewView;
-
+  private _renderTimer?: NodeJS.Timeout;
   defaultViewState = {
     showOnlyFavoriteIcons: false,
     showIconName: true,
@@ -121,13 +122,23 @@ export class IconsView implements vscode.WebviewViewProvider {
 
     this._view.webview.html = getWebView(this._view.webview, this._extensionUri, this._icons, this.viewState);
 
-    this._view.onDidChangeVisibility(() => {
-      if (this._view?.visible) {
-        this._view.webview.html = getWebView(this._view.webview, this._extensionUri, this._icons, this.viewState);
-      }
+    this._view.onDidDispose(() => {
+      clearTimeout(this._renderTimer);
+      this._view = undefined;
     });
 
     this._view.webview.onDidReceiveMessage(this.onDidReceiveMessage);
+  }
+
+  /**
+   * Replaces the page. Building and loading the page is expensive, so quick successive requests (e.g. toggling favorites)
+   * are merged into one build that uses the latest state.
+   */
+  private scheduleRender() {
+    clearTimeout(this._renderTimer);
+    this._renderTimer = setTimeout(() => {
+      if (this._view) this._view.webview.html = getWebView(this._view.webview, this._extensionUri, this._icons, this.viewState);
+    }, RENDER_DELAY_MS);
   }
 
   private getSnippet({ selectedIcon, copyType }: WebViewAPIMessagePayload) {
@@ -398,7 +409,14 @@ export class IconsView implements vscode.WebviewViewProvider {
       throw error;
     }
     this._icons = this.viewState.showOnlyFavoriteIcons ? this.viewState.favoriteIcons : this._allIcons;
-    this._view && (this._view.webview.html = getWebView(this._view.webview, this._extensionUri, this._icons, this.viewState));
+    this.scheduleRender();
+  }
+
+  /** Switches between all icons and the favorites using the icons that are already loaded, so nothing is read from disk again. */
+  public showFavoritesFilter() {
+    this.menuAction("ShowLoader", true);
+    this._icons = this.viewState.showOnlyFavoriteIcons ? this.viewState.favoriteIcons : this._allIcons;
+    this.scheduleRender();
   }
 
   public async resetView() {
@@ -418,7 +436,7 @@ export class IconsView implements vscode.WebviewViewProvider {
 
     Object.entries(this.defaultViewState).forEach(([key, val]) => this.setViewState(key, val));
 
-    this._view && (this._view.webview.html = getWebView(this._view.webview, this._extensionUri, this._icons, this.viewState));
+    this.scheduleRender();
   }
 
   public menuAction(key: string, value: any) {

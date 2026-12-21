@@ -32,11 +32,11 @@ export async function activate(context: vscode.ExtensionContext) {
 
     context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_ONLY_FAVORITE_ICONS, () => {
         setContext('showOnlyFavoriteIcons', true);
-        iconsView.refreshView();
+        iconsView.showFavoritesFilter();
     }));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_ALL_ICONS, () => {
         setContext('showOnlyFavoriteIcons', false);
-        iconsView.refreshView();
+        iconsView.showFavoritesFilter();
     }));
 
     context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_ICON_NAME, () => {
@@ -155,7 +155,8 @@ export async function activate(context: vscode.ExtensionContext) {
             iconsView.copyContextSnippet(type)
         ));
     }
-    context.subscriptions.push(vscode.window.registerWebviewViewProvider(IconsView.viewType, iconsView));
+    // Keeping the page alive while hidden avoids rebuilding and reloading the whole icon set every time the view is shown again.
+    context.subscriptions.push(vscode.window.registerWebviewViewProvider(IconsView.viewType, iconsView, { webviewOptions: { retainContextWhenHidden: true } }));
 
     const snippetTypes = ["class", "html", "react", "vue", "svg", "base64"] as const;
     // The catalog holds tens of thousands of icons, so items are only created for the icons matching what was typed after `fa:`.
