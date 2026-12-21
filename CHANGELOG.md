@@ -3,7 +3,7 @@
 - Added - After **Export Favorite Icons** or **Download Icon Archive** saves a file, a notification offers an **Open File** button. The archive is no longer opened automatically
 - Fixed - The suggestions entry in the view title menu now shows a check mark while it is on. It is renamed from `Snippet Suggestions` to `Show Suggestions`, and follows the `showSnippetSuggestion` setting even when it is changed in the Settings editor
 
-- Added - A loader with no text shows randomly switching icons, animated with the View Transitions API, until the view has fully loaded. The icon is large and changes every 0.75 seconds, and the loader also appears as soon as **Refresh** is pressed. The icon data is now parsed in small slices so the loader keeps animating
+- Added - A loader with no text shows a hand-picked set of solid icons, reshuffled on every refresh and switched randomly, animated with the View Transitions API, until the view has fully loaded. The icon is large and changes every 0.75 seconds, and the loader also appears as soon as **Refresh** is pressed. The icon data is now parsed in small slices so the loader keeps animating
 - Added - `Export Favorites` and `Import Favorites` commands in the view title menu. Imported favorites are merged and icons that are no longer available are reported
 - Added - `Show Recent Icons` and `Clear Recent Icons` commands. The last 20 copied, inserted or saved icons are listed in a quick pick
 - Improved - The icon list is a single tab stop with arrow key, `Home` and `End` navigation. The favorite button of the active icon stays reachable with `Tab`, and icon cards announce their family and favorite state

@@ -33,23 +33,40 @@ const getNonce = () => {
 const escapeHtml = (value: unknown) => `${value ?? ""}`.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
 const ICON_CHUNK_SIZE = 250;
-const LOADER_ICON_COUNT = 6;
+const LOADER_ICON_COUNT = 8;
 const LOADER_ICON_MAX_LENGTH = 3000;
 
-/** Picks a few small, random icons for the loader; the loader swaps between them while the view is loading. */
-const getLoaderIcons = (icons: IconSnippet[]): string[] => {
-    const picked: string[] = [];
-    const tried = new Set<number>();
-    while (picked.length < LOADER_ICON_COUNT && tried.size < Math.min(icons.length, 200)) {
-        const index = Math.floor(Math.random() * icons.length);
-        if (tried.has(index)) continue;
-        tried.add(index);
-        const markup = icons[index].svg;
-        if (typeof markup === "string" && markup.startsWith("<svg") && markup.length <= LOADER_ICON_MAX_LENGTH && !/<script|\son\w+\s*=/i.test(markup)) {
-            picked.push(markup);
-        }
+// Hand-picked solid icons that read well at a large size.
+const LOADER_ICON_NAMES = [
+    "heart", "star", "bolt", "rocket", "bell", "camera", "cloud", "gem", "fire", "leaf", "moon", "sun",
+    "music", "paper-plane", "crown", "wand-magic-sparkles", "face-smile", "ghost", "umbrella", "snowflake",
+    "feather", "palette", "lightbulb", "compass", "cube", "anchor", "dragon", "hat-wizard", "key",
+];
+
+const shuffle = <T>(items: T[]): T[] => {
+    const result = [...items];
+    for (let i = result.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [result[i], result[j]] = [result[j], result[i]];
     }
-    return picked;
+    return result;
+};
+
+const isLoaderSafe = (icon: IconSnippet) =>
+    typeof icon.svg === "string" && icon.svg.startsWith("<svg") && icon.svg.length <= LOADER_ICON_MAX_LENGTH && !/<script|\son\w+\s*=/i.test(icon.svg);
+
+/**
+ * Picks a fresh random selection of the hand-picked solid icons on every load, in a random order, for the loader to swap between.
+ * Falls back to random solid (or any) icons when the curated ones are not in the list, e.g. when only the favorites are shown.
+ */
+const getLoaderIcons = (icons: IconSnippet[]): string[] => {
+    const isSolid = (icon: IconSnippet) => /font awesome.*solid/i.test(icon.family ?? "");
+    const solid = icons.filter(isSolid);
+    const wanted = new Set(LOADER_ICON_NAMES);
+    const curated = solid.filter((icon) => wanted.has(icon.name) && isLoaderSafe(icon));
+
+    const pool = curated.length >= 2 ? curated : shuffle((solid.length >= 2 ? solid : icons).slice(0, 2000)).filter(isLoaderSafe);
+    return shuffle(pool).slice(0, LOADER_ICON_COUNT).map((icon) => icon.svg);
 };
 
 export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconSnippet[], viewState: any) => {
