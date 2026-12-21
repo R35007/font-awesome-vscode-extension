@@ -33,8 +33,13 @@ for (const { family, categories } of entries) {
   categories.forEach((category) => set.add(category));
 }
 
-export const categoriesByFamily = new Map([...categoriesOfFamily].map(([family, set]) => [family, [...set].sort()]));
-export const allCategories = [...new Set([...categoriesByFamily.values()].flat())].sort();
+// Case-insensitive, number-aware order, matching how the dropdown labels read.
+export const compareLabels = (a, b) => a.localeCompare(b, undefined, { sensitivity: "base", numeric: true }) || (a < b ? -1 : a > b ? 1 : 0);
+
+export const categoriesByFamily = new Map(
+  [...categoriesOfFamily].sort(([a], [b]) => compareLabels(a, b)).map(([family, set]) => [family, [...set].sort(compareLabels)])
+);
+export const allCategories = [...new Set([...categoriesByFamily.values()].flat())].sort(compareLabels);
 
 const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 

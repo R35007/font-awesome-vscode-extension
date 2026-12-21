@@ -47,7 +47,8 @@ export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconS
         showCategoryBadge
     } = viewState;
 
-    const families = [...new Set(icons.map((icon) => icon.family).filter(Boolean))].sort();
+    const families = [...new Set(icons.map((icon) => icon.family).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base", numeric: true }) || (a < b ? -1 : 1));
     const familyOptions = ["all", ...families]
         .map((family) => `<option value="${escapeHtml(family)}"${iconFamily === family ? " selected" : ""}>${escapeHtml(capitalize(family))}</option>`)
         .join("");

@@ -1,5 +1,5 @@
 import { icons, viewState, iconKey, setViewState } from "./state.js";
-import { allCategories, categoriesByFamily, filterAndSort } from "./filter.js";
+import { allCategories, categoriesByFamily, compareLabels, filterAndSort } from "./filter.js";
 
 const CHUNK_SIZE = 100;
 
@@ -293,7 +293,7 @@ export const refresh = (selectFirst) => {
 const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export const renderCategoryOptions = () => {
-  const families = viewState.iconFamily === "all" ? [...categoriesByFamily.keys()].sort() : [viewState.iconFamily];
+  const families = viewState.iconFamily === "all" ? [...categoriesByFamily.keys()].sort(compareLabels) : [viewState.iconFamily];
   const categories = categoriesByFamily.get(viewState.iconFamily) ?? allCategories;
   if (viewState.iconCategory !== "all" && !categories.includes(viewState.iconCategory)) setViewState("iconCategory", "all");
 
