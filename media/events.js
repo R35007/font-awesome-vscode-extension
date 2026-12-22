@@ -1,5 +1,6 @@
 import { viewState, setViewState, post, iconKey } from "./state.js";
 import { startLoader, stopLoader } from "./loader.js";
+import { reducedMotion } from "./motion.js";
 import { filterAndSort } from "./filter.js";
 import { dom, refresh, renderCategoryOptions, showSelected, updateSliderFill, toggleFavorite, showTooltip, hideTooltip, isTooltipFor, setBadgesExpanded, isBadgeHidden, selectCard, setTabStop, findIcon, withTransition, canAnimate, updateIconTitles } from "./render.js";
 
@@ -298,11 +299,51 @@ const bindExtensionMessages = () => {
   });
 };
 
+const bindScrollToTop = () => {
+  const hoverUnavailable = matchMedia("(hover: none)");
+  let pointerAtBottom = false;
+  let usingKeyboard = false;
+
+  const update = () => {
+    const scrolled = window.scrollY > 0;
+    const visible = scrolled && (pointerAtBottom || usingKeyboard || hoverUnavailable.matches || document.activeElement === dom.scrollToTop);
+    if (!scrolled && document.activeElement === dom.scrollToTop) dom.search.focus({ preventScroll: true });
+    dom.scrollToTop.hidden = !visible;
+  };
+
+  window.addEventListener("scroll", update, { passive: true });
+  window.addEventListener("pointermove", (event) => {
+    if (event.pointerType === "touch") return;
+    const atBottom = event.clientY >= window.innerHeight - 80;
+    if (atBottom === pointerAtBottom && !usingKeyboard) return;
+    pointerAtBottom = atBottom;
+    usingKeyboard = false;
+    update();
+  }, { passive: true });
+  document.addEventListener("pointerleave", () => {
+    pointerAtBottom = false;
+    update();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Tab" || usingKeyboard) return;
+    usingKeyboard = true;
+    update();
+  });
+  dom.scrollToTop.addEventListener("blur", update);
+  dom.scrollToTop.addEventListener("click", () => {
+    dom.search.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: reducedMotion() ? "instant" : "smooth" });
+  });
+  hoverUnavailable.addEventListener("change", update);
+  update();
+};
+
 export const bindEvents = () => {
   bindFilters();
   bindToolbar();
   bindSelectedIcon();
   bindIconsList();
   bindExtensionMessages();
+  bindScrollToTop();
   post("WEBVIEW_READY");
 };

@@ -78,11 +78,11 @@ Bring your own icons and they will show up automatically in the gallery.
 
 The extension adds a **Font Awesome Icons** MCP server, so AI chat can look up real icon snippets instead of guessing them. VS Code asks you to trust the server the first time it starts. Check it with **MCP: List Servers**.
 
-| Tool                                   | Description |
-| -------------------------------------- | ----------- |
-| `fa_search_icons`                      | Finds icons by `name` (required) and returns their snippets. Optional `family` and `category` (default `all`), `snippetType` (`svg`, `base64`, `react`, `tsx`, `jsx`, `class`, `html`, `vue`, `unicode`, `name`; default `svg`) and `offset` |
+| Tool                                   | Description                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fa_search_icons`                      | Finds icons by `name` (required) and returns their snippets. Optional `family` and `category` (default `all`), `snippetType` (`svg`, `base64`, `react`, `tsx`, `jsx`, `class`, `html`, `vue`, `unicode`, `name`; default `svg`) and `offset`                                                                                                                                                                                                 |
 | `fa_show_icons`                        | Shows the matching icons as a visual gallery in chat when you ask to see or preview an icon. Each icon has a **Copy SVG** button, and hovering (or focusing) it shows its name, family, categories, class, unicode, keywords and snippet types. Optional `family`, `category` (default `all`), `limit` (default 6, up to 48; the gallery says how many more matched) and `offset`. Hosts without MCP Apps support get the icon names as text |
-| `fa_list_icon_families_and_categories` | Lists the available families and their categories |
+| `fa_list_icon_families_and_categories` | Lists the available families and their categories                                                                                                                                                                                                                                                                                                                                                                                            |
 
 - The server tells the model when and how to use these tools, so asking for an icon in chat is enough.
 - Use the category `all` (the default) to search every category of a family. A category is only needed to search a specific one. The resource templates accept `all` too.
@@ -94,12 +94,12 @@ The extension adds a **Font Awesome Icons** MCP server, so AI chat can look up r
 
 MCP only lets clients autocomplete the arguments of **prompts** and **resource templates**, not of tool arguments. So the server also offers these, with autocomplete for the family, category, icon name and snippet type:
 
-| Item                                                              | Returns |
-| ----------------------------------------------------------------- | ------- |
-| Prompt `fa_find_icon` (`name`, `family`, `category`, `snippetType`) | Up to 5 matching snippets |
-| `fontawesome-icons:///{family}/{category}.json`                          | The icons of a category (without snippets) |
-| `fontawesome-icons:///{family}/{category}/{iconName}.json`               | One icon with all its details |
-| `fontawesome-icons:///{family}/{category}/{iconName}.{snippetType}`      | The exact snippet as a file, for example `heart.svg` or `heart.tsx` |
+| Item                                                                | Returns                                                             |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Prompt `fa_find_icon` (`name`, `family`, `category`, `snippetType`) | Up to 5 matching snippets                                           |
+| `fontawesome-icons:///{family}/{category}.json`                     | The icons of a category (without snippets)                          |
+| `fontawesome-icons:///{family}/{category}/{iconName}.json`          | One icon with all its details                                       |
+| `fontawesome-icons:///{family}/{category}/{iconName}.{snippetType}` | The exact snippet as a file, for example `heart.svg` or `heart.tsx` |
 
 The family comes after three slashes because family names contain spaces, which VS Code cannot keep in the part of a URL that follows `//`. Use the category `all` to search every category of a family.
 
@@ -109,19 +109,19 @@ To try the server with the MCP Inspector, run `npm run mcp:inspect`.
 
 ## Settings
 
-| Setting                                         | Description                                           |
-| ----------------------------------------------- | ----------------------------------------------------- |
-| `font-awesome.settings.showSnippetSuggestion`   | Show icon suggestions when typing `fa:`               |
-| `font-awesome.settings.showIconHover`           | Show icon details on hover or keyboard focus; when disabled, show the icon name in a native tooltip. Also toggle from the view title menu |
+| Setting                                         | Description                                                                                                                                                                        |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `font-awesome.settings.showSnippetSuggestion`   | Show icon suggestions when typing `fa:`                                                                                                                                            |
+| `font-awesome.settings.showIconHover`           | Show icon details on hover or keyboard focus; when disabled, show the icon name in a native tooltip. Also toggle from the view title menu                                          |
 | `font-awesome.settings.showAnimations`          | Show the view animations (gliding icons, loader icon swaps). When disabled, scroll progress and simple color and size changes remain visible. Also toggle from the view title menu |
-| `font-awesome.settings.disabledIconFamilies`    | Icon families to leave out of the view and the `fa:` suggestions. Also set from **Enable or Disable Icon Families** in the view title menu |
-| `font-awesome.settings.enableMcpServer`         | Let AI chat look up icon snippets through the **Font Awesome Icons** MCP server |
-| `font-awesome.settings.pngIconColor`            | Icon color used when saving an icon as `.png`         |
-| `font-awesome.settings.pngDimensions`           | Width and height of the saved `.png`                  |
-| `font-awesome.settings.fillColor`               | SVG fill color used when converting an image to `svg` |
-| `font-awesome.settings.customIconsFolderPaths`  | Folders that contain your custom icons                |
-| `font-awesome.settings.customIconsArchivePaths` | Archive `.json` files that contain your custom icons  |
-| `font-awesome.settings.customIcons`             | Custom icons object                                   |
+| `font-awesome.settings.disabledIconFamilies`    | Icon families to leave out of the view and the `fa:` suggestions. Also set from **Enable or Disable Icon Families** in the view title menu                                         |
+| `font-awesome.settings.enableMcpServer`         | Let AI chat look up icon snippets through the **Font Awesome Icons** MCP server                                                                                                    |
+| `font-awesome.settings.pngIconColor`            | Icon color used when saving an icon as `.png`                                                                                                                                      |
+| `font-awesome.settings.pngDimensions`           | Width and height of the saved `.png`                                                                                                                                               |
+| `font-awesome.settings.fillColor`               | SVG fill color used when converting an image to `svg`                                                                                                                              |
+| `font-awesome.settings.customIconsFolderPaths`  | Folders that contain your custom icons                                                                                                                                             |
+| `font-awesome.settings.customIconsArchivePaths` | Archive `.json` files that contain your custom icons                                                                                                                               |
+| `font-awesome.settings.customIcons`             | Custom icons object                                                                                                                                                                |
 
 ## Author
 

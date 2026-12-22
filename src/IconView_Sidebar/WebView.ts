@@ -174,6 +174,10 @@ export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconS
     <footer>
       <div>Please click <a href="https://fontawesome.com/search?m=free&amp;o=r">here</a> to search for more icons</div>
     </footer>
+    <button type="button" id="scroll-to-top" class="scroll-to-top" title="Scroll to top" aria-label="Scroll to top" hidden>
+      <svg aria-hidden="true" viewBox="0 0 16 16"><path d="M8 13V3M4 7l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Top
+    </button>
   </main>
   <script type="application/json" id="app-view-state">${toJson(viewState)}</script>
   ${iconChunks}

@@ -32,6 +32,7 @@ export const dom = {
   mode: $("snippet-mode"),
   snippetType: $("snippet-type"),
   search: $("search-icon-textbox"),
+  scrollToTop: $("scroll-to-top"),
   tooltip: $("icon-tooltip")
 };
 
