@@ -2,6 +2,8 @@ import { viewState, iconKey, icons, setViewState } from "./state.js";
 import { allCategories, categoriesByFamily, compareLabels, filterAndSort, findIconByKey } from "./filter.js";
 
 const CHUNK_SIZE = 100;
+// Every named card is captured as two textures and animated by the compositor; too many make the transition stall.
+const MAX_ANIMATED_CARDS = 60;
 
 const star = '<svg aria-hidden="true" data-prefix="fal" data-icon="star" role="img" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512" class="svg-inline--fa fa-star fa-w-18 fa-7x"><path fill="currentColor" d="M528.1 171.5L382 150.2 316.7 17.8c-11.7-23.6-45.6-23.9-57.4 0L194 150.2 47.9 171.5c-26.2 3.8-36.7 36.1-17.7 54.6l105.7 103-25 145.5c-4.5 26.3 23.2 46 46.4 33.7L288 439.6l130.7 68.7c23.2 12.2 50.9-7.4 46.4-33.7l-25-145.5 105.7-103c19-18.5 8.5-50.8-17.7-54.6zM405.8 317.9l27.8 162L288 403.5 142.5 480l27.8-162L52.5 203.1l162.7-23.6L288 32l72.8 147.5 162.7 23.6-117.7 114.8z" class=""></path></svg>';
 const starFilled = '<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><path d="M316.9 18C311.6 7 300.4 0 288.1 0s-23.4 7-28.8 18L195 150.3 51.4 171.5c-12 1.8-22 10.2-25.7 21.7s-.7 24.2 7.9 32.7L137.8 329 113.2 474.7c-2 12 3 24.2 12.9 31.3s23 8 33.8 2.3l128.3-68.5 128.3 68.5c10.8 5.7 23.9 4.9 33.8-2.3s14.9-19.3 12.9-31.3L438.5 329 542.7 225.9c8.6-8.5 11.7-21.2 7.9-32.7s-13.7-19.9-25.7-21.7L381.2 150.3 316.9 18z"/></svg>';
@@ -298,11 +300,13 @@ const appendChunk = () => {
 /** Gives the cards on screen a unique view-transition-name so they move to their new place instead of just fading. */
 const nameVisibleCards = () => {
   const viewport = window.innerHeight;
+  let named = 0;
   for (const card of dom.list.children) {
     const { top, bottom } = card.getBoundingClientRect();
     if (bottom < 0) continue;
-    if (top > viewport) break;
+    if (top > viewport || named === MAX_ANIMATED_CARDS) break;
     card.style.viewTransitionName = `icon-${card.dataset.transitionId ??= ++transitionIds}`;
+    named++;
   }
 };
 
@@ -322,8 +326,17 @@ export const withTransition = (update) => {
   const id = ++latestTransition;
   clearCardNames();
   nameVisibleCards();
+  // Suspends the per-card scroll animations, which are costly to keep in sync with every card while the layout changes.
+  dom.list.classList.add("icons-list--transitioning");
   // A newer transition owns the names once it has started.
-  document.startViewTransition(update).finished.catch(() => {}).finally(() => id === latestTransition && clearCardNames());
+  document
+    .startViewTransition(update)
+    .finished.catch(() => {})
+    .finally(() => {
+      if (id !== latestTransition) return;
+      clearCardNames();
+      dom.list.classList.remove("icons-list--transitioning");
+    });
 };
 
 /** Filters, sorts and renders the icons. `selectFirst` also selects the first match and scrolls to top. */

@@ -99,6 +99,11 @@ a:focus-visible,
     }
   }
 
+  &.icons-list--transitioning .icon-item {
+    animation: none;
+    transition: none;
+  }
+
 
   .icon {
     width: var(--icon-size);
@@ -916,6 +921,12 @@ footer {
 ::view-transition-group(*) {
   animation-duration: 0.22s;
   animation-timing-function: ease-out;
+}
+
+/* The default plus-lighter blend is costly with many cards; the opaque cards do not need it. */
+::view-transition-old(*),
+::view-transition-new(*) {
+  mix-blend-mode: normal;
 }
 
 /* The sticky panel is not animated: it only needs its own layer to stay above the cards. */
