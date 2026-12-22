@@ -2,7 +2,7 @@
   "name": "font-awesome",
   "displayName": "Font Awesome",
   "description": "Copy Font awesome Icons as HTML, React, Vue, SVG, Base64 or Unicode code snippet. Save icon as png, svg or react component. Crete new icons from image.",
-  "version": "6.0.0",
+  "version": "6.1.0",
   "icon": "images/logo.png",
   "publisher": "Thinker",
   "license": "MIT",
@@ -226,6 +226,15 @@
           "type": "boolean",
           "default": true,
           "description": "Show icon details when hovering over or focusing an icon. When disabled, the icon name appears in a native tooltip. Also available as **Icon Hover** in the view title menu."
+        },
+        "font-awesome.settings.disabledIconFamilies": {
+          "order": 8,
+          "type": "array",
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "description": "Icon families to leave out of the view and the `fa:` suggestions. Also available as **Enable or Disable Icon Families** in the view title menu."
         }
       }
     },
@@ -277,6 +286,11 @@
       {
         "command": "font-awesome.addCustomIconsFolder",
         "title": "Manage Custom Icons Folders",
+        "category": "Font Awesome"
+      },
+      {
+        "command": "font-awesome.manageIconFamilies",
+        "title": "Enable or Disable Icon Families",
         "category": "Font Awesome"
       },
       {
@@ -490,6 +504,11 @@
         {
           "command": "font-awesome.addCustomIconsFolder",
           "group": "c@3",
+          "when": "view == font-awesome.icons-view"
+        },
+        {
+          "command": "font-awesome.manageIconFamilies",
+          "group": "c@4",
           "when": "view == font-awesome.icons-view"
         },
         {

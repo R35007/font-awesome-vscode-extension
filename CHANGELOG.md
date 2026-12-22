@@ -1,3 +1,7 @@
+## v6.1.0
+
+- Added - `Enable or Disable Icon Families` view title command and `disabledIconFamilies` setting to remove icon families from the view and the snippet suggestions
+
 ## v6.0.0
 
 - Added - More icon libraries and Font Awesome 7, with a redesigned, faster and smoother view

@@ -17,6 +17,7 @@ export enum Commands {
     SHOW_ONLY_FAVORITE_ICONS = 'font-awesome.showOnlyFavoriteIcons',
     SHOW_ALL_ICONS = 'font-awesome.showAllIcons',
     ADD_CUSTOM_ICONS_FOLDER = 'font-awesome.addCustomIconsFolder',
+    MANAGE_ICON_FAMILIES = 'font-awesome.manageIconFamilies',
     SHOW_SNIPPET_SUGGESTION = 'font-awesome.showSnippetSuggestion',
     HIDE_SNIPPET_SUGGESTION = 'font-awesome.hideSnippetSuggestion',
     SHOW_ICON_HOVER = 'font-awesome.showIconHover',

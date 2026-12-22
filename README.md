@@ -29,6 +29,7 @@ It is also **scalable**. The extension automatically shows the appropriate icon 
 - ⭐ **Favorites**: Star the icons you love, then share them with **Export Favorites** and **Import Favorites**. Imports are merged with your current favorites.
 - 🕘 **Recent icons**: **Show Recent Icons** lists the last 20 icons you copied, inserted or saved. **Clear Recent Icons** empties the list.
 - 📂 **Custom icons**: Add your own icon folders, archives or objects. They are picked up automatically.
+- 🗂️ **Icon families**: **Enable or Disable Icon Families** in the view title menu lets you uncheck families to remove them from the view, the Family dropdown and the `fa:` suggestions.
 - ⚡ **Snippet suggestions**: Type `fa:` and press `Ctrl+Space` to get icon code right in your editor.
 - ⌨️ **Keyboard friendly**: `Tab` moves into the icon list once, then use the arrow keys, `Home` and `End` to move between icons. Press `Enter` to copy or insert, and `F` to toggle favorite.
 - 🔃 **Flexible sorting and labels**: Sort by feature or alphabetically, and show the icon name or a category badge.
@@ -78,6 +79,7 @@ Bring your own icons and they will show up automatically in the gallery.
 | ----------------------------------------------- | ----------------------------------------------------- |
 | `font-awesome.settings.showSnippetSuggestion`   | Show icon suggestions when typing `fa:`               |
 | `font-awesome.settings.showIconHover`           | Show icon details on hover or keyboard focus; when disabled, show the icon name in a native tooltip. Also toggle from the view title menu |
+| `font-awesome.settings.disabledIconFamilies`    | Icon families to leave out of the view and the `fa:` suggestions. Also set from **Enable or Disable Icon Families** in the view title menu |
 | `font-awesome.settings.pngIconColor`            | Icon color used when saving an icon as `.png`         |
 | `font-awesome.settings.pngDimensions`           | Width and height of the saved `.png`                  |
 | `font-awesome.settings.fillColor`               | SVG fill color used when converting an image to `svg` |

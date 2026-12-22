@@ -54,6 +54,27 @@ const legacyFamilies: Record<string, string> = {
 /** Maps a stored family name to its current name, so saved favorites and filters keep working. */
 export const migrateFamily = (family: string = "") => legacyFamilies[family.toLowerCase()] ?? family;
 
+/** Whether the family is switched off in the settings. */
+export const isFamilyDisabled = (family: string | undefined) => {
+  const disabled = Settings.disabledIconFamilies.map(migrateFamily);
+  return disabled.includes(migrateFamily(family));
+};
+
+/** Drops the icons of the disabled families. */
+export const filterEnabledIcons = <T extends { family?: string }>(icons: T[]): T[] => {
+  const disabled = new Set(Settings.disabledIconFamilies.map(migrateFamily));
+  return disabled.size ? icons.filter((icon) => !disabled.has(migrateFamily(icon.family))) : [...icons];
+};
+
+/** Lists every family of the icons with its icon count, in the order of the family dropdown. */
+export const getIconFamilies = (icons: IconSnippet[]) => {
+  const counts = new Map<string, number>();
+  for (const { family } of icons) if (family) counts.set(family, (counts.get(family) ?? 0) + 1);
+  return [...counts]
+    .map(([family, count]) => ({ family, count }))
+    .sort((a, b) => a.family.localeCompare(b.family, undefined, { sensitivity: "base", numeric: true }) || (a.family < b.family ? -1 : 1));
+};
+
 export interface IconReference {
   name: string;
   family: string;

@@ -35,6 +35,9 @@ export class Settings {
   static get customIcons() {
     return toObjectArray(Settings.getSettings('customIcons'));
   }
+  static get disabledIconFamilies() {
+    return toStringArray(Settings.getSettings('disabledIconFamilies'));
+  }
   static get showSnippetSuggestion() {
     return Settings.getSettings('showSnippetSuggestion') as boolean;
   }

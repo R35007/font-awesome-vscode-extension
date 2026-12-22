@@ -4,11 +4,11 @@ import { IconsView } from './IconView_Sidebar';
 import LocalStorageService from './LocalStorageService';
 import { Settings } from './Settings';
 import { Commands } from './enum.constants.modal';
-import { getIcons } from './utilities';
+import { getIconFamilies, getIcons, isFamilyDisabled } from './utilities';
 
 export async function activate(context: vscode.ExtensionContext) {
 
-    let icons = await getIcons();
+    const icons = await getIcons();
 
     const storage = new LocalStorageService(context.workspaceState);
     const iconsView = new IconsView(context.extensionUri, storage, icons);
@@ -30,6 +30,7 @@ export async function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => {
         if (event.affectsConfiguration('font-awesome.settings.showSnippetSuggestion')) syncSnippetSuggestionContext();
         if (event.affectsConfiguration('font-awesome.settings.showIconHover')) syncIconHover();
+        if (event.affectsConfiguration('font-awesome.settings.disabledIconFamilies')) iconsView.applyIconFamilies();
     }));
 
     setContext('showOnlyFavoriteIcons', false); // The favorites filter always starts off, because the view starts with every icon
@@ -143,8 +144,55 @@ export async function activate(context: vscode.ExtensionContext) {
         const target = configuration.inspect<string[]>('customIconsFolderPaths')?.workspaceValue !== undefined
             ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
         await configuration.update('customIconsFolderPaths', next, target);
-        icons = await getIcons();
-        await iconsView.refreshView(icons);
+        await iconsView.refreshView();
+    }));
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.MANAGE_ICON_FAMILIES, async () => {
+        const families = getIconFamilies(iconsView.catalog);
+        if (!families.length) {
+            vscode.window.showInformationMessage("There are no icon families to manage.");
+            return;
+        }
+
+        type FamilyItem = vscode.QuickPickItem & { family: string };
+        const items: FamilyItem[] = families.map(({ family, count }) => ({
+            label: family,
+            description: `${count} icon${count === 1 ? "" : "s"}`,
+            family,
+        }));
+
+        const quickPick = vscode.window.createQuickPick<FamilyItem>();
+        quickPick.title = "Icon Families";
+        quickPick.placeholder = "Uncheck the icon families to hide from the view and the `fa:` suggestions";
+        quickPick.canSelectMany = true;
+        quickPick.items = items;
+        quickPick.selectedItems = items.filter((item) => !isFamilyDisabled(item.family));
+
+        const selection = await new Promise<readonly FamilyItem[] | undefined>((resolve) => {
+            quickPick.onDidAccept(() => resolve(quickPick.selectedItems));
+            quickPick.onDidHide(() => resolve(undefined));
+            quickPick.show();
+        });
+        quickPick.dispose();
+        if (!selection) return;
+
+        if (!selection.length) {
+            vscode.window.showWarningMessage("Keep at least one icon family enabled.");
+            return;
+        }
+
+        const enabled = new Set(selection.map((item) => item.family));
+        // Disabled families that are not loaded right now (e.g. a removed custom folder) stay in the setting.
+        const known = new Set(families.map(({ family }) => family));
+        const disabled = [
+            ...Settings.disabledIconFamilies.filter((family) => !known.has(family)),
+            ...families.map(({ family }) => family).filter((family) => !enabled.has(family)),
+        ];
+
+        const configuration = Settings.iconsConfiguration;
+        const target = configuration.inspect<string[]>('disabledIconFamilies')?.workspaceValue !== undefined
+            ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
+        // The configuration listener refreshes the view and the suggestions.
+        await configuration.update('disabledIconFamilies', disabled, target);
     }));
     const setSnippetSuggestion = async (value: boolean) => {
         const configuration = Settings.iconsConfiguration;
@@ -180,10 +228,11 @@ export async function activate(context: vscode.ExtensionContext) {
     const slugify = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "");
     let completionIndex: { source: typeof icons; entries: { icon: typeof icons[0]; family: string; key: string }[] } | undefined;
     const getCompletionEntries = () => {
-        if (completionIndex?.source !== icons) {
+        const enabledIcons = iconsView.allIcons;
+        if (completionIndex?.source !== enabledIcons) {
             completionIndex = {
-                source: icons,
-                entries: icons.map(icon => {
+                source: enabledIcons,
+                entries: enabledIcons.map(icon => {
                     const family = slugify(icon.family ?? "");
                     return { icon, family, key: `${icon.name}:${family}`.toLowerCase() };
                 })

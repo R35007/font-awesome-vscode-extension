@@ -5,7 +5,7 @@ import * as vscode from "vscode";
 import LocalStorageService from "../LocalStorageService";
 import { Settings } from "../Settings";
 import { Action, ICONS_VIEW, IconSnippet, WebViewAPIMessage, WebViewAPIMessagePayload } from "../enum.constants.modal";
-import { IconReference, getIcons, getJsxComponentSnippet, getTsxComponentSnippet, iconReferenceKey, migrateFamily, parseFavoritesFile, toIconReference } from "../utilities";
+import { IconReference, filterEnabledIcons, getIcons, getJsxComponentSnippet, getTsxComponentSnippet, iconReferenceKey, isFamilyDisabled, migrateFamily, parseFavoritesFile, toIconReference } from "../utilities";
 
 import getWebView from "./WebView";
 
@@ -48,9 +48,29 @@ export class IconsView implements vscode.WebviewViewProvider {
   };
 
   private _allIcons: IconSnippet[];
+  private _catalog: IconSnippet[];
 
   constructor(private readonly _extensionUri: vscode.Uri, private readonly _storage: LocalStorageService, private _icons: IconSnippet[]) {
-    this._allIcons = _icons;
+    this._catalog = _icons;
+    this._allIcons = this._icons = filterEnabledIcons(_icons);
+  }
+
+  /** Every loaded icon, including the ones of disabled families. */
+  public get catalog() {
+    return this._catalog;
+  }
+
+  /** The icons of the enabled families. */
+  public get allIcons() {
+    return this._allIcons;
+  }
+
+  private get favoriteIcons() {
+    return filterEnabledIcons(this.viewState.favoriteIcons);
+  }
+
+  private get shownIcons() {
+    return this.viewState.showOnlyFavoriteIcons ? this.favoriteIcons : this._allIcons;
   }
 
   public get viewState() {
@@ -76,9 +96,13 @@ export class IconsView implements vscode.WebviewViewProvider {
     const favoriteIcons = this._storage.getValue<IconSnippet[]>("favoriteIcons", []).map(withCurrentFamily);
     const searchText = this._storage.getValue("searchText", this.defaultViewState.searchText);
 
-    const selectedIcon = withCurrentFamily(
+    const storedIcon = withCurrentFamily(
       this._storage.getValue("selectedIcon", showOnlyFavoriteIcons ? favoriteIcons[0] || {} : this._icons[0] || {}) as IconSnippet
     );
+    // An icon of a disabled family can't stay selected.
+    const selectedIcon = isFamilyDisabled(storedIcon?.family)
+      ? (showOnlyFavoriteIcons ? filterEnabledIcons(favoriteIcons)[0] : this._icons[0]) || ({} as IconSnippet)
+      : storedIcon;
 
     return {
       showOnlyFavoriteIcons,
@@ -268,7 +292,8 @@ export class IconsView implements vscode.WebviewViewProvider {
       return;
     }
 
-    const catalog = new Map(this._allIcons.map((icon) => [iconReferenceKey(icon), icon]));
+    // Favorites of disabled families are still imported, so they come back when the family is enabled again.
+    const catalog = new Map(this._catalog.map((icon) => [iconReferenceKey(icon), icon]));
     const favorites = this.viewState.favoriteIcons;
     const known = new Set(favorites.flatMap((icon) => toIconReference(icon) ?? []).map(iconReferenceKey));
     const added: IconSnippet[] = [];
@@ -287,7 +312,7 @@ export class IconsView implements vscode.WebviewViewProvider {
 
     if (added.length) {
       this.setViewState("favoriteIcons", [...favorites, ...added]);
-      await this.refreshView(this._allIcons);
+      await this.refreshView(this._catalog);
     }
 
     const notFound = missing ? `, ${missing} not found in the current icon sets` : "";
@@ -410,30 +435,40 @@ export class IconsView implements vscode.WebviewViewProvider {
     // The current page keeps its loader up while the icons are read; the new page shows its own once it replaces this one.
     this.menuAction("ShowLoader", true);
     try {
-      this._allIcons = icons ?? await getIcons();
+      this._catalog = icons ?? await getIcons();
     } catch (error) {
       this.menuAction("HideLoader", true);
       throw error;
     }
-    this._icons = this.viewState.showOnlyFavoriteIcons ? this.viewState.favoriteIcons : this._allIcons;
+    this._allIcons = filterEnabledIcons(this._catalog);
+    this._icons = this.shownIcons;
+    this.scheduleRender();
+  }
+
+  /** Applies the enabled icon families, using the icons that are already loaded. */
+  public applyIconFamilies() {
+    this.menuAction("ShowLoader", true);
+    this._allIcons = filterEnabledIcons(this._catalog);
+    this._icons = this.shownIcons;
     this.scheduleRender();
   }
 
   /** Switches between all icons and the favorites using the icons that are already loaded, so nothing is read from disk again. */
   public showFavoritesFilter() {
     this.menuAction("ShowLoader", true);
-    this._icons = this.viewState.showOnlyFavoriteIcons ? this.viewState.favoriteIcons : this._allIcons;
+    this._icons = this.shownIcons;
     this.scheduleRender();
   }
 
   public async resetView() {
     this.menuAction("ShowLoader", true);
     try {
-      this._allIcons = await getIcons();
+      this._catalog = await getIcons();
     } catch (error) {
       this.menuAction("HideLoader", true);
       throw error;
     }
+    this._allIcons = filterEnabledIcons(this._catalog);
     this._icons = this._allIcons;
 
     this.setContext("showOnlyFavoriteIcons", false);
