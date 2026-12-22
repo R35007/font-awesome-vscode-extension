@@ -121,38 +121,40 @@ export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconS
   <div id="loader" class="loader" role="progressbar" aria-label="Loading icons">${loaderIcons}</div>
   <main>
     <div class="info-container">
-      <header class="icon-header">
-        <button type="button" id="selected-icon-image" class="selected-icon-image${isInverted ? " selected-icon-image--inverted" : ""}" title="click here to save icon" aria-label="Save icon"></button>
-        <div class="header-controls">
-          <div class="row filters">
-            <div class="filter">
-              <label for="icon-family">Family<span id="style-count" aria-hidden="true">${families.length}</span></label>
-              <select id="icon-family">${selectButton}${familyOptions}</select>
+      <div id="icon-options">
+        <header class="icon-header">
+          <button type="button" id="selected-icon-image" class="selected-icon-image${isInverted ? " selected-icon-image--inverted" : ""}" title="click here to save icon" aria-label="Save icon"></button>
+          <div class="header-controls">
+            <div class="row filters">
+              <div class="filter">
+                <label for="icon-family">Family<span id="style-count" aria-hidden="true">${families.length}</span></label>
+                <select id="icon-family">${selectButton}${familyOptions}</select>
+              </div>
+              <div class="filter">
+                <label for="icon-category">Category<span id="category-count" aria-hidden="true"></span></label>
+                <select id="icon-category">${selectButton}</select>
+              </div>
             </div>
-            <div class="filter">
-              <label for="icon-category">Category<span id="category-count" aria-hidden="true"></span></label>
-              <select id="icon-category">${selectButton}</select>
+            <div class="row compact-options">
+              <div id="snippet-mode" class="segmented" role="group" aria-label="Mode" title="Mode: what happens when an icon is clicked">
+                <button type="button" data-mode="copy" aria-pressed="${!isInsertMode}">Copy</button>
+                <button type="button" data-mode="insert" aria-pressed="${isInsertMode}">Insert</button>
+              </div>
+              <select id="snippet-type" title="Snippet type" aria-label="Snippet type">${selectButton}${snippetTypeOptions}</select>
+              <div class="size-control">
+                <label class="key" for="icon-size-slider">Size: <span id="icon-size">${escapeHtml(iconSize)}px</span></label>
+                <input type="range" min="16" max="100" step="1" value="${escapeHtml(iconSize)}" id="icon-size-slider">
+                <span class="size-buttons segmented" role="group" aria-label="Icon size">
+                  <button type="button" id="icon-size-decrease" title="Decrease icon size" aria-label="Decrease icon size">A<sup aria-hidden="true">−</sup></button>
+                  <button type="button" id="icon-size-increase" title="Increase icon size" aria-label="Increase icon size">A<sup aria-hidden="true">+</sup></button>
+                </span>
+              </div>
             </div>
           </div>
-          <div class="row compact-options">
-            <div id="snippet-mode" class="segmented" role="group" aria-label="Mode" title="Mode: what happens when an icon is clicked">
-              <button type="button" data-mode="copy" aria-pressed="${!isInsertMode}">Copy</button>
-              <button type="button" data-mode="insert" aria-pressed="${isInsertMode}">Insert</button>
-            </div>
-            <select id="snippet-type" title="Snippet type" aria-label="Snippet type">${selectButton}${snippetTypeOptions}</select>
-            <div class="size-control">
-              <label class="key" for="icon-size-slider">Size: <span id="icon-size">${escapeHtml(iconSize)}px</span></label>
-              <input type="range" min="16" max="100" step="1" value="${escapeHtml(iconSize)}" id="icon-size-slider">
-              <span class="size-buttons segmented" role="group" aria-label="Icon size">
-                <button type="button" id="icon-size-decrease" title="Decrease icon size" aria-label="Decrease icon size">A<sup aria-hidden="true">−</sup></button>
-                <button type="button" id="icon-size-increase" title="Increase icon size" aria-label="Increase icon size">A<sup aria-hidden="true">+</sup></button>
-              </span>
-            </div>
-          </div>
+        </header>
+        <div id="selected-icon-category-badges" class="row"${showCategoryBadge ? "" : " hidden"}>
+          <button type="button" id="category-badges-toggle" class="badge-toggle" hidden aria-expanded="false">•••</button>
         </div>
-      </header>
-      <div id="selected-icon-category-badges" class="row"${showCategoryBadge ? "" : " hidden"}>
-        <button type="button" id="category-badges-toggle" class="badge-toggle" hidden aria-expanded="false">•••</button>
       </div>
       <div class="row search-container">
         <div class="search">
@@ -162,6 +164,7 @@ export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconS
         <button type="button" id="match-whole-word-btn" class="match-whole-word-btn" title="Match Whole Word" aria-label="Match whole word" aria-pressed="${!!matchWholeWord}">${WholeWordIcon}</button>
         <button type="button" id="view-toggle-btn" class="view-toggle-btn" data-current-view="${escapeHtml(viewType || ViewType.Staggered)}" title="Switch view" aria-label="Switch view"${showIconName ? "" : " hidden"}>${ViewTypeIcons}</button>
         <button type="button" id="invert-bg-btn" class="invert-bg-btn" title="Invert Color" aria-label="Invert color" aria-pressed="${!!isInverted}">${InvertIcon}</button>
+        <button type="button" id="icon-options-toggle" class="icon-options-toggle" aria-controls="icon-options" aria-expanded="true" aria-label="Collapse options" title="Collapse options"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M4 10l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </div>
     </div>
     <ul id="icons-list" class="icons-list icons-list--${escapeHtml(viewType || ViewType.Staggered)}${isInverted ? " icons-list--inverted" : ""}${showIconName ? "" : " icons-list--icon-only"}" role="listbox" aria-label="Icons"></ul>

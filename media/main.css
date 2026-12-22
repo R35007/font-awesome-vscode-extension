@@ -285,6 +285,10 @@ main:has(.icons-list--transitioning) {
   background: var(--vscode-sideBar-background);
   font-size: 0.7rem;
 
+  &:has(#icon-options[hidden]) {
+    padding-top: 0.5rem;
+  }
+
   @media (prefers-reduced-motion: no-preference) {
     @supports (animation-timeline: scroll(root block)) {
       /* Shadow under the panel that fades in over the first pixels of scrolling, i.e. only once content passes beneath it. */
@@ -713,7 +717,7 @@ input[type="range"] {
   position: relative;
   display: flex;
   align-items: center;
-  flex: 1;
+  flex: 1 1 7rem;
   min-width: 0;
   margin-bottom: 0;
 }
@@ -741,7 +745,9 @@ input[type="range"] {
 
 .view-toggle-btn,
 .invert-bg-btn,
-.match-whole-word-btn {
+.match-whole-word-btn,
+.icon-options-toggle {
+  min-height: 26px;
   border: 1px solid var(--vscode-button-border, transparent);
   border-radius: 2px;
   background: var(--vscode-button-background);
@@ -754,6 +760,22 @@ input[type="range"] {
   svg {
     fill: currentColor;
     pointer-events: none;
+  }
+}
+
+.icon-options-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 8px;
+
+  svg {
+    width: 1rem;
+    height: 1rem;
+    fill: none;
+  }
+
+  &[aria-expanded="false"] svg {
+    transform: rotate(180deg);
   }
 }
 

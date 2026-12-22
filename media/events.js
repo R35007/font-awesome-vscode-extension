@@ -75,6 +75,15 @@ const bindFilters = () => {
 };
 
 const bindToolbar = () => {
+  dom.optionsToggle.addEventListener("click", () => {
+    const expanded = dom.optionsToggle.getAttribute("aria-expanded") === "true";
+    dom.options.hidden = expanded;
+    dom.optionsToggle.setAttribute("aria-expanded", String(!expanded));
+    const label = expanded ? "Expand options" : "Collapse options";
+    dom.optionsToggle.setAttribute("aria-label", label);
+    dom.optionsToggle.title = label;
+  });
+
   dom.slider.addEventListener("input", () => {
     const size = Number(dom.slider.value);
     dom.iconSize.textContent = `${size}px`;
