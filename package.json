@@ -343,6 +343,16 @@
         "title": "Settings",
         "category": "Font Awesome"
       },
+      { "command": "font-awesome.copyIconSnippet.name", "title": "Copy Name" },
+      { "command": "font-awesome.copyIconSnippet.svg", "title": "Copy SVG" },
+      { "command": "font-awesome.copyIconSnippet.base64", "title": "Copy Base64" },
+      { "command": "font-awesome.copyIconSnippet.react", "title": "Copy React" },
+      { "command": "font-awesome.copyIconSnippet.tsx", "title": "Copy TSX" },
+      { "command": "font-awesome.copyIconSnippet.jsx", "title": "Copy JSX" },
+      { "command": "font-awesome.copyIconSnippet.class", "title": "Copy Class" },
+      { "command": "font-awesome.copyIconSnippet.html", "title": "Copy HTML" },
+      { "command": "font-awesome.copyIconSnippet.vue", "title": "Copy Vue" },
+      { "command": "font-awesome.copyIconSnippet.unicode", "title": "Copy Unicode" },
       {
         "command": "font-awesome.showOnlyFavoriteIcons",
         "title": "Show Only Favorite Icons",
@@ -390,6 +400,16 @@
     ],
     "menus": {
       "commandPalette": [
+        { "command": "font-awesome.copyIconSnippet.name", "when": "false" },
+        { "command": "font-awesome.copyIconSnippet.svg", "when": "false" },
+        { "command": "font-awesome.copyIconSnippet.base64", "when": "false" },
+        { "command": "font-awesome.copyIconSnippet.react", "when": "false" },
+        { "command": "font-awesome.copyIconSnippet.tsx", "when": "false" },
+        { "command": "font-awesome.copyIconSnippet.jsx", "when": "false" },
+        { "command": "font-awesome.copyIconSnippet.class", "when": "false" },
+        { "command": "font-awesome.copyIconSnippet.html", "when": "false" },
+        { "command": "font-awesome.copyIconSnippet.vue", "when": "false" },
+        { "command": "font-awesome.copyIconSnippet.unicode", "when": "false" },
         {
           "command": "font-awesome.showOnlyFavoriteIcons",
           "when": "false"
@@ -454,6 +474,18 @@
           "command": "font-awesome.hideSortByAlphabetical",
           "when": "false"
         }
+      ],
+      "webview/context": [
+        { "command": "font-awesome.copyIconSnippet.name", "when": "webviewId == 'font-awesome.icons-view' && webviewSection == 'icon' && hasIconSnippet_name", "group": "copy@1" },
+        { "command": "font-awesome.copyIconSnippet.svg", "when": "webviewId == 'font-awesome.icons-view' && webviewSection == 'icon' && hasIconSnippet_svg", "group": "copy@2" },
+        { "command": "font-awesome.copyIconSnippet.base64", "when": "webviewId == 'font-awesome.icons-view' && webviewSection == 'icon' && hasIconSnippet_base64", "group": "copy@3" },
+        { "command": "font-awesome.copyIconSnippet.react", "when": "webviewId == 'font-awesome.icons-view' && webviewSection == 'icon' && hasIconSnippet_react", "group": "copy@4" },
+        { "command": "font-awesome.copyIconSnippet.tsx", "when": "webviewId == 'font-awesome.icons-view' && webviewSection == 'icon' && hasIconSnippet_tsx", "group": "copy@5" },
+        { "command": "font-awesome.copyIconSnippet.jsx", "when": "webviewId == 'font-awesome.icons-view' && webviewSection == 'icon' && hasIconSnippet_jsx", "group": "copy@6" },
+        { "command": "font-awesome.copyIconSnippet.class", "when": "webviewId == 'font-awesome.icons-view' && webviewSection == 'icon' && hasIconSnippet_class", "group": "copy@7" },
+        { "command": "font-awesome.copyIconSnippet.html", "when": "webviewId == 'font-awesome.icons-view' && webviewSection == 'icon' && hasIconSnippet_html", "group": "copy@8" },
+        { "command": "font-awesome.copyIconSnippet.vue", "when": "webviewId == 'font-awesome.icons-view' && webviewSection == 'icon' && hasIconSnippet_vue", "group": "copy@9" },
+        { "command": "font-awesome.copyIconSnippet.unicode", "when": "webviewId == 'font-awesome.icons-view' && webviewSection == 'icon' && hasIconSnippet_unicode", "group": "copy@10" }
       ],
       "view/title": [
         {

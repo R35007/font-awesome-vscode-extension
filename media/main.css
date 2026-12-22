@@ -348,9 +348,19 @@ main:has(.icons-list--transitioning) {
 
 .icon-header {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   gap: 0.75rem;
   margin-bottom: 10px;
+}
+
+/* Family and category on top, mode, snippet type and size below; the big icon spans both rows. */
+.header-controls {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
 }
 
 .selected-icon-image {
@@ -358,8 +368,9 @@ main:has(.icons-list--transitioning) {
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 4rem;
-  height: 4rem;
+  align-self: stretch;
+  width: 5.5rem;
+  min-height: 5.5rem;
   border: 1px solid var(--vscode-menu-background);
   border-radius: 4px;
   background: var(--vscode-menu-background);
@@ -397,7 +408,7 @@ main:has(.icons-list--transitioning) {
 .compact-options {
   flex-wrap: wrap;
   gap: 8px;
-  margin: 0 0 10px;
+  margin: 0;
 
   /* The type dropdown stays compact so the size control fits on the same row. */
   select {

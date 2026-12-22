@@ -234,6 +234,11 @@ export async function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(vscode.commands.registerCommand(Commands.OPEN_SETTINGS, () =>
         vscode.commands.executeCommand('workbench.action.openSettings', '@ext:Thinker.font-awesome')
     ));
+    for (const type of ["name", "svg", "base64", "react", "tsx", "jsx", "class", "html", "vue", "unicode"]) {
+        context.subscriptions.push(vscode.commands.registerCommand(`font-awesome.copyIconSnippet.${type}`, () =>
+            iconsView.copyContextSnippet(type)
+        ));
+    }
     // Keeping the page alive while hidden avoids rebuilding and reloading the whole icon set every time the view is shown again.
     context.subscriptions.push(vscode.window.registerWebviewViewProvider(IconsView.viewType, iconsView, { webviewOptions: { retainContextWhenHidden: true } }));
 

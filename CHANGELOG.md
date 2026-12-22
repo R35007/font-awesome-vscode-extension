@@ -1,7 +1,7 @@
 ## v6.1.0
 
 - Added - `Animations` view title toggle and `showAnimations` setting to turn off the heavy view animations (gliding icons, scroll progress bar, loader icon swaps) and keep only simple color and size transitions, like reduced motion
-- Removed - `Reset` view title command and the right-click `Copy` menu on icons (use the snippet type dropdown to pick the format)
+- Removed - `Reset` view title command
 - Improved - No scrollbar is shown while the loading indicator is visible
 - Added - `Enable or Disable Icon Families` view title command and `disabledIconFamilies` setting to remove icon families from the view and the snippet suggestions
 - Added - `Download Icons as ZIP` view title command that saves the icons shown by the current filters (family, category, search, favorites) as `<Family>/<category>/<icon>.svg`, or every icon when nothing is filtered; a dialog first shows the icon, category and family counts and offers three layouts (`All Categories`, `Unique Only`, `Flat`), and afterwards shows the saved icon counts per family and category with a `Show in File Explorer` button

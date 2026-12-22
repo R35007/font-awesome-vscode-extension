@@ -538,4 +538,10 @@ export class IconsView implements vscode.WebviewViewProvider {
   public showFavoritesFilter(value: boolean) {
     this.menuAction("ToggleFavorites", value);
   }
+
+  public async copyContextSnippet(type: string) {
+    if (!this._view || !await this._view.webview.postMessage({ type: "CopyIconSnippet", value: type })) {
+      vscode.window.showErrorMessage("Could not copy the icon snippet because the icon view is unavailable.");
+    }
+  }
 }
