@@ -113,7 +113,7 @@ To try the server with the MCP Inspector, run `npm run mcp:inspect`.
 | ----------------------------------------------- | ----------------------------------------------------- |
 | `font-awesome.settings.showSnippetSuggestion`   | Show icon suggestions when typing `fa:`               |
 | `font-awesome.settings.showIconHover`           | Show icon details on hover or keyboard focus; when disabled, show the icon name in a native tooltip. Also toggle from the view title menu |
-| `font-awesome.settings.showAnimations`          | Show the view animations (gliding icons, scroll progress bar, loader icon swaps). When disabled, only simple color and size changes remain, like reduced motion. Also toggle from the view title menu |
+| `font-awesome.settings.showAnimations`          | Show the view animations (gliding icons, loader icon swaps). When disabled, scroll progress and simple color and size changes remain visible. Also toggle from the view title menu |
 | `font-awesome.settings.disabledIconFamilies`    | Icon families to leave out of the view and the `fa:` suggestions. Also set from **Enable or Disable Icon Families** in the view title menu |
 | `font-awesome.settings.enableMcpServer`         | Let AI chat look up icon snippets through the **Font Awesome Icons** MCP server |
 | `font-awesome.settings.pngIconColor`            | Icon color used when saving an icon as `.png`         |

@@ -300,19 +300,21 @@ main:has(.icons-list--transitioning) {
         animation-timeline: scroll(root block);
         animation-range: 0 48px;
       }
+    }
+  }
 
-      &::after {
-        content: "";
-        position: absolute;
-        inset: auto 0 0;
-        height: 2px;
-        background: var(--vscode-progressBar-background);
-        transform: scaleX(0);
-        transform-origin: left;
-        pointer-events: none;
-        animation: scroll-progress linear both;
-        animation-timeline: scroll(root block);
-      }
+  @supports (animation-timeline: scroll(root block)) {
+    &::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 0;
+      height: 2px;
+      background: var(--vscode-progressBar-background);
+      transform: scaleX(0);
+      transform-origin: left;
+      pointer-events: none;
+      animation: scroll-progress linear both;
+      animation-timeline: scroll(root block);
     }
   }
 }
@@ -996,8 +998,8 @@ footer {
 }
 
 /*
- * Animations turned off in the extension (like prefers-reduced-motion): drop the scroll-driven and
- * view transition motion, and keep the light color, background and size transitions.
+ * Animations turned off in the extension (like prefers-reduced-motion): drop decorative scroll-driven
+ * and view transition motion, while keeping scroll progress and light color, background and size transitions.
  */
 html.reduce-motion {
   scroll-behavior: auto;
@@ -1013,8 +1015,7 @@ html.reduce-motion {
     }
   }
 
-  .info-container::before,
-  .info-container::after {
+  .info-container::before {
     display: none;
   }
 }

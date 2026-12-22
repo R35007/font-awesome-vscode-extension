@@ -240,7 +240,7 @@
           "order": 9,
           "type": "boolean",
           "default": true,
-          "description": "Show the view animations (icons gliding when filtering or switching views, the scroll progress bar and the swapping loader icons). When disabled, the view behaves as if reduced motion is preferred and keeps only simple color and size changes. Also available as **Animations** in the view title menu."
+          "description": "Show the view animations (icons gliding when filtering or switching views and the swapping loader icons). When disabled, scroll progress and simple color and size changes remain visible. Also available as **Animations** in the view title menu."
         },
         "font-awesome.settings.enableMcpServer": {
           "order": 10,
