@@ -335,7 +335,8 @@ export const refresh = (selectFirst) => {
     dom.totalIcons.textContent = result.length;
 
     if (selectFirst && result[0]) {
-      document.documentElement.scrollTop = 0;
+      // Instant, so the jump to the top does not fight the view transition.
+      document.documentElement.scrollTo({ top: 0, behavior: "instant" });
       setViewState("selectedIcon", result[0]);
       showSelected();
     }

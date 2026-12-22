@@ -9,6 +9,12 @@ body {
   margin: 0;
 }
 
+html {
+  @media (prefers-reduced-motion: no-preference) {
+    scroll-behavior: smooth;
+  }
+}
+
 [hidden] {
   display: none !important;
 }
@@ -674,6 +680,43 @@ input[type="range"] {
   &[data-current-view="list"] .grid-icon,
   &[data-current-view="grid"] .staggered-list-icon {
     display: block;
+    view-transition-name: view-toggle-icon;
+  }
+}
+
+/* View switch button: the old icon turns away and the new one turns in. */
+::view-transition-group(view-toggle-icon) {
+  animation-duration: 0.25s;
+}
+
+::view-transition-old(view-toggle-icon),
+::view-transition-new(view-toggle-icon) {
+  mix-blend-mode: normal;
+  animation-duration: 0.25s;
+  animation-fill-mode: both;
+}
+
+::view-transition-old(view-toggle-icon) {
+  animation-name: view-toggle-icon-out;
+  animation-timing-function: ease-in;
+}
+
+::view-transition-new(view-toggle-icon) {
+  animation-name: view-toggle-icon-in;
+  animation-timing-function: ease-out;
+}
+
+@keyframes view-toggle-icon-out {
+  to {
+    opacity: 0;
+    transform: scale(0.5) rotate(-90deg);
+  }
+}
+
+@keyframes view-toggle-icon-in {
+  from {
+    opacity: 0;
+    transform: scale(0.5) rotate(90deg);
   }
 }
 
