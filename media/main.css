@@ -241,6 +241,29 @@ a:focus-visible,
   padding-top: 0;
   background: var(--vscode-sideBar-background);
   font-size: 0.7rem;
+
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: scroll(root block)) {
+      &::after {
+        content: "";
+        position: absolute;
+        inset: auto 0 0;
+        height: 2px;
+        background: var(--vscode-progressBar-background);
+        transform: scaleX(0);
+        transform-origin: left;
+        pointer-events: none;
+        animation: scroll-progress linear both;
+        animation-timeline: scroll(root block);
+      }
+    }
+  }
+}
+
+@keyframes scroll-progress {
+  to {
+    transform: scaleX(1);
+  }
 }
 
 .filters {
