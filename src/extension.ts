@@ -89,8 +89,8 @@ export async function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(vscode.commands.registerCommand(Commands.REFRESH_VIEW, () => iconsView.refreshView()));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.RESET_VIEW, () => iconsView.resetView()));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.DOWNLOAD_ARCHIVE, () => iconsView.downloadIconArchive()));
-    context.subscriptions.push(vscode.commands.registerCommand(Commands.EXPORT_FAVORITES, () => iconsView.exportFavorites()));
-    context.subscriptions.push(vscode.commands.registerCommand(Commands.IMPORT_FAVORITES, () => iconsView.importFavorites()));
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.DOWNLOAD_ZIP, () => iconsView.downloadZip()));
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.CLEAR_FAVORITES, () => iconsView.clearFavorites()));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_RECENT_ICONS, () => iconsView.showRecentIcons()));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.CLEAR_RECENT_ICONS, () => iconsView.clearRecentIcons()));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.ADD_CUSTOM_ICONS_FOLDER, async () => {

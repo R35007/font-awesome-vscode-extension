@@ -6,12 +6,14 @@ import LocalStorageService from "../LocalStorageService";
 import { Settings } from "../Settings";
 import { Action, ICONS_VIEW, IconSnippet, WebViewAPIMessage, WebViewAPIMessagePayload } from "../enum.constants.modal";
 import FavoritesStore from "../FavoritesStore";
-import { IconReference, filterEnabledIcons, getIcons, getJsxComponentSnippet, getTsxComponentSnippet, iconReferenceKey, isFamilyDisabled, migrateFamily, parseFavoritesFile, toIconReference } from "../utilities";
+import { IconReference, filterEnabledIcons, getIcons, getJsxComponentSnippet, getTsxComponentSnippet, iconReferenceKey, isFamilyDisabled, migrateFamily, toIconReference } from "../utilities";
 
+import { ZipEntry, ZipLayout, countZipTargets, createIconsZip, formatZipSummary, getZipEntries, summarizeZipEntries, toSafeFileName } from "../iconZip";
 import getWebView from "./WebView";
 
 const MAX_RECENT_ICONS = 20;
 const RENDER_DELAY_MS = 150;
+const FILTERED_ICONS_TIMEOUT_MS = 3000;
 
 let sharp: any;
 try {
@@ -50,6 +52,8 @@ export class IconsView implements vscode.WebviewViewProvider {
 
   private _allIcons: IconSnippet[];
   private _catalog: IconSnippet[];
+  private _filterRequests = new Map<number, (icons: IconReference[]) => void>();
+  private _lastRequestId = 0;
 
   constructor(
     private readonly _extensionUri: vscode.Uri,
@@ -249,72 +253,6 @@ export class IconsView implements vscode.WebviewViewProvider {
     });
   }
 
-  public async exportFavorites() {
-    const favorites = this.viewState.favoriteIcons.flatMap((icon) => toIconReference(icon) ?? []);
-    if (!favorites.length) {
-      vscode.window.showInformationMessage("There are no favorite icons to export.");
-      return;
-    }
-
-    const savedPathUri = await vscode.window.showSaveDialog({
-      defaultUri: vscode.Uri.parse("./font-awesome-favorites.json"),
-      filters: { JSON: ["json"] },
-      title: "Export favorite icons",
-    });
-    if (!savedPathUri) return;
-
-    try {
-      await vscode.workspace.fs.writeFile(savedPathUri, new TextEncoder().encode(JSON.stringify({ version: 1, favorites }, null, 2)));
-      this.offerToOpenFile(`Exported ${favorites.length} favorite icon${favorites.length > 1 ? "s" : ""}.`, savedPathUri);
-    } catch (error) {
-      vscode.window.showErrorMessage(`Could not export the favorite icons: ${error instanceof Error ? error.message : String(error)}`);
-    }
-  }
-
-  public async importFavorites() {
-    const files = await vscode.window.showOpenDialog({
-      canSelectMany: false,
-      filters: { JSON: ["json"] },
-      openLabel: "Import Favorites",
-      title: "Import favorite icons",
-    });
-    if (!files?.length) return;
-
-    let imported: IconReference[];
-    try {
-      imported = parseFavoritesFile(new TextDecoder().decode(await vscode.workspace.fs.readFile(files[0])));
-    } catch (error) {
-      vscode.window.showErrorMessage(`Could not import the favorite icons: ${error instanceof Error ? error.message : String(error)}`);
-      return;
-    }
-
-    // Favorites of disabled families are still imported, so they come back when the family is enabled again.
-    const catalog = new Map(this._catalog.map((icon) => [iconReferenceKey(icon), icon]));
-    const favorites = this.viewState.favoriteIcons;
-    const known = new Set(favorites.flatMap((icon) => toIconReference(icon) ?? []).map(iconReferenceKey));
-    const added: IconSnippet[] = [];
-    let missing = 0;
-
-    for (const reference of imported) {
-      const key = iconReferenceKey(reference);
-      const icon = catalog.get(key);
-      if (!icon) {
-        missing++;
-      } else if (!known.has(key)) {
-        known.add(key);
-        added.push(icon);
-      }
-    }
-
-    if (added.length) {
-      this.setViewState("favoriteIcons", [...favorites, ...added]);
-      await this.refreshView(this._catalog);
-    }
-
-    const notFound = missing ? `, ${missing} not found in the current icon sets` : "";
-    vscode.window.showInformationMessage(`Imported ${added.length} new favorite icon${added.length === 1 ? "" : "s"}${notFound}.`);
-  }
-
   public async saveIcon(selectedIcon: IconSnippet = this.viewState.selectedIcon) {
     const savedPathUri = await vscode.window.showSaveDialog({
       defaultUri: vscode.Uri.parse(`./${selectedIcon.name}`),
@@ -400,6 +338,11 @@ export class IconsView implements vscode.WebviewViewProvider {
         this.saveIcon(data.payload.selectedIcon);
         break;
       }
+      case Action.FILTERED_ICONS: {
+        const { requestId, icons } = data.payload as unknown as { requestId: number; icons: IconReference[] };
+        this._filterRequests.get(requestId)?.(icons);
+        break;
+      }
     }
   };
 
@@ -425,6 +368,139 @@ export class IconsView implements vscode.WebviewViewProvider {
     } catch (error) {
       vscode.window.showErrorMessage(`Could not save the icon archive: ${error instanceof Error ? error.message : String(error)}`);
     }
+  }
+
+  /** Asks the page for the icons it shows right now. Resolves to undefined when the page is not available or does not answer. */
+  private requestFilteredIcons(): Promise<IconReference[] | undefined> {
+    const webview = this._view?.webview;
+    if (!webview) return Promise.resolve(undefined);
+
+    const requestId = ++this._lastRequestId;
+    return new Promise((resolve) => {
+      const finish = (icons?: IconReference[]) => {
+        clearTimeout(timer);
+        this._filterRequests.delete(requestId);
+        resolve(icons);
+      };
+      const timer = setTimeout(finish, FILTERED_ICONS_TIMEOUT_MS);
+      this._filterRequests.set(requestId, finish);
+      webview.postMessage({ type: "GetFilteredIcons", value: requestId }).then((delivered) => delivered || finish(), () => finish());
+    });
+  }
+
+  /** The icons shown in the view: the page's answer, or the stored family, category and favorites filters when the page can't answer. */
+  private async getVisibleIcons(): Promise<IconSnippet[]> {
+    const { iconFamily, iconCategory, favoriteIcons } = this.viewState;
+    const favorites = this.favoritesOnly ? new Set(favoriteIcons.map(iconReferenceKey)) : undefined;
+
+    const shown = await this.requestFilteredIcons();
+    if (shown) {
+      const catalog = new Map(this._allIcons.map((icon) => [iconReferenceKey(icon), icon]));
+      return shown.flatMap((reference) => (!favorites || favorites.has(iconReferenceKey(reference)) ? catalog.get(iconReferenceKey(reference)) : undefined) ?? []);
+    }
+
+    return this._allIcons.filter((icon) =>
+      (iconFamily === "all" || icon.family === iconFamily) &&
+      (iconCategory === "all" || icon.categories.some((category) => category.toLowerCase() === iconCategory.toLowerCase())) &&
+      (!favorites || favorites.has(iconReferenceKey(icon)))
+    );
+  }
+
+  private get favoritesOnly() {
+    return this._storage.getValue("showOnlyFavoriteIcons", false);
+  }
+
+  /** Asks for the ZIP layout in a modal; native dialogs have no checkboxes, so each layout is a button. Returns undefined when cancelled. */
+  private async askZipLayout(icons: IconSnippet[], onlyCategory?: string): Promise<{ layout: ZipLayout; entries: ZipEntry[] } | undefined> {
+    const nested = getZipEntries(icons, { onlyCategory, layout: "nested" });
+    if (!nested.length) return undefined;
+    const unique = getZipEntries(icons, { onlyCategory, layout: "unique" });
+    const flat = getZipEntries(icons, { onlyCategory, layout: "flat" });
+    const totals = countZipTargets(nested);
+    const plural = (count: number, word: string, many = `${word}s`) => `${count} ${count === 1 ? word : many}`;
+
+    // Without icons in several categories "Unique Only" would give the same files as "All Categories".
+    const hasCopies = nested.length > unique.length;
+    const labels = { nested: "All Categories", unique: "Unique Only", flat: "Flat" };
+    const detail = [
+      `${plural(totals.icons, "icon")} in ${plural(totals.categories, "category", "categories")} and ${plural(totals.families, "family", "families")}.`,
+      "",
+      `${labels.nested} - ${plural(nested.length, "file")}: ${hasCopies ? "an icon is copied into every category folder." : "icons are saved in their category folder."}`,
+      ...(hasCopies ? [`${labels.unique} - ${plural(unique.length, "file")}: each icon is saved once, in its first category.`] : []),
+      `${labels.flat} - ${plural(flat.length, "file")}: icons go straight into the family folder, with no category folders.`,
+    ].join("\n");
+
+    const choice = await vscode.window.showInformationMessage(
+      `Download ${plural(totals.icons, "icon")} as a ZIP?`,
+      { modal: true, detail },
+      labels.nested,
+      ...(hasCopies ? [labels.unique] : []),
+      labels.flat
+    );
+    if (choice === labels.nested) return { layout: "nested", entries: nested };
+    if (choice === labels.unique) return { layout: "unique", entries: unique };
+    if (choice === labels.flat) return { layout: "flat", entries: flat };
+    return undefined;
+  }
+
+  public async downloadZip() {
+    const icons = await this.getVisibleIcons();
+    if (!icons.length) {
+      vscode.window.showInformationMessage("There are no icons to download for the current filters.");
+      return;
+    }
+
+    const { iconFamily, iconCategory } = this.viewState;
+    const chosen = await this.askZipLayout(icons, iconCategory === "all" ? undefined : iconCategory);
+    if (!chosen) return;
+    const { layout, entries } = chosen;
+
+    const fileName = [this.favoritesOnly ? "favorites" : "all", iconFamily, iconCategory, layout === "flat" ? "flat" : "all"].filter((value) => value !== "all").map((value) => toSafeFileName(value)).join("-") || "font-awesome-icons";
+    const savedPathUri = await vscode.window.showSaveDialog({
+      defaultUri: vscode.Uri.parse(`./${fileName}.zip`),
+      filters: { ZIP: ["zip"] },
+      title: `Save ${icons.length} icon${icons.length === 1 ? "" : "s"} as ZIP`,
+    });
+    if (!savedPathUri) return;
+
+    const iconCount = new Set(entries.map(({ icon }) => icon)).size;
+    const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+    try {
+      await vscode.window.withProgress(
+        { location: vscode.ProgressLocation.Notification, title: `Creating ZIP with ${plural(iconCount, "icon")}...` },
+        async () => vscode.workspace.fs.writeFile(savedPathUri, await createIconsZip(entries))
+      );
+    } catch (error) {
+      vscode.window.showErrorMessage(`Could not save the icons ZIP: ${error instanceof Error ? error.message : String(error)}`);
+      return;
+    }
+
+    const showInExplorer = "Show in File Explorer";
+    // An icon is saved once in each of its categories, so the file count can be higher than the icon count.
+    const copies = entries.length > iconCount ? ` (${plural(entries.length, "file")}, one per category)` : "";
+    const choice = await vscode.window.showInformationMessage(
+      `Saved ${plural(iconCount, "SVG icon")}${copies} to ${path.basename(savedPathUri.fsPath)}.`,
+      { modal: true, detail: formatZipSummary(summarizeZipEntries(entries)) },
+      showInExplorer
+    );
+    if (choice === showInExplorer) await vscode.commands.executeCommand("revealFileInOS", savedPathUri);
+  }
+
+  public async clearFavorites() {
+    const count = this._favorites.items.length;
+    if (!count) {
+      vscode.window.showInformationMessage("There are no favorite icons to remove.");
+      return;
+    }
+
+    const remove = "Remove All";
+    const choice = await vscode.window.showWarningMessage(`Remove all ${count} favorite icon${count === 1 ? "" : "s"}? This cannot be undone.`, { modal: true }, remove);
+    if (choice !== remove) return;
+
+    this.setViewState("favoriteIcons", []);
+    await this._favorites.flush();
+    await this.refreshView(this._catalog);
+    vscode.window.showInformationMessage("All favorite icons removed.");
   }
 
   public async refreshView(icons?: IconSnippet[]) {

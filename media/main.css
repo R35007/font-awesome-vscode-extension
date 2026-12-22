@@ -714,6 +714,41 @@ footer {
   margin: 1rem;
 }
 
+/* ---------- Empty state (no icons match the filters) ---------- */
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 1.5rem 1rem;
+  text-align: center;
+  color: var(--vscode-descriptionForeground);
+
+  p {
+    margin: 0;
+  }
+
+  .empty-state-hint {
+    opacity: 0.8;
+  }
+}
+
+.empty-state-icon {
+  display: block;
+  width: min(80%, 260px);
+  aspect-ratio: 1;
+  margin-bottom: 0.5rem;
+  color: var(--vscode-foreground);
+  opacity: 0.2;
+  pointer-events: none;
+
+  svg {
+    width: 100%;
+    height: 100%;
+  }
+}
+
 /* ---------- Icon tooltip (anchored to the hovered card via CSS anchor positioning) ---------- */
 
 #icon-tooltip {
@@ -814,6 +849,44 @@ footer {
 ::view-transition-group(*) {
   animation-duration: 0.22s;
   animation-timing-function: ease-out;
+}
+
+/* Empty state: the watermark fades in and out with the filtering transition. */
+.empty-state:not([hidden]) {
+  view-transition-name: empty-state;
+}
+
+::view-transition-group(empty-state) {
+  animation-duration: 0.3s;
+}
+
+::view-transition-old(empty-state),
+::view-transition-new(empty-state) {
+  mix-blend-mode: normal;
+  animation-duration: 0.3s;
+  animation-fill-mode: both;
+}
+
+::view-transition-old(empty-state) {
+  animation-name: empty-state-out;
+  animation-timing-function: ease-in;
+}
+
+::view-transition-new(empty-state) {
+  animation-name: empty-state-in;
+  animation-timing-function: ease-out;
+}
+
+@keyframes empty-state-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes empty-state-in {
+  from {
+    opacity: 0;
+  }
 }
 
 /* Loader: covers the view until it is ready; the visible icon is swapped at random with a view transition. */

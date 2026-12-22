@@ -162,6 +162,11 @@ export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconS
       </div>
     </div>
     <ul id="icons-list" class="icons-list icons-list--${escapeHtml(viewType || ViewType.Staggered)}${isInverted ? " icons-list--inverted" : ""}${showIconName ? "" : " icons-list--icon-only"}" role="listbox" aria-label="Icons"></ul>
+    <div id="empty-state" class="empty-state" role="status" hidden>
+      <span id="empty-state-icon" class="empty-state-icon" aria-hidden="true"></span>
+      <p>No icons found</p>
+      <p class="empty-state-hint">Try a different search or change the filters.</p>
+    </div>
     <div id="icon-tooltip" popover="manual" role="tooltip"></div>
     <footer>
       <div>Please click <a href="https://fontawesome.com/search?m=free&amp;o=r">here</a> to search for more icons</div>

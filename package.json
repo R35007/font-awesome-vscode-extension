@@ -272,6 +272,12 @@
         "category": "Font Awesome"
       },
       {
+        "command": "font-awesome.downloadZip",
+        "title": "Download Icons as ZIP",
+        "icon": "$(file-zip)",
+        "category": "Font Awesome"
+      },
+      {
         "command": "font-awesome.refreshView",
         "title": "Refresh",
         "icon": "$(sync)",
@@ -304,13 +310,8 @@
         "category": "Font Awesome"
       },
       {
-        "command": "font-awesome.exportFavorites",
-        "title": "Export Favorite Icons",
-        "category": "Font Awesome"
-      },
-      {
-        "command": "font-awesome.importFavorites",
-        "title": "Import Favorite Icons",
+        "command": "font-awesome.clearFavorites",
+        "title": "Remove All Favorite Icons",
         "category": "Font Awesome"
       },
       {
@@ -487,6 +488,11 @@
           "when": "view == font-awesome.icons-view"
         },
         {
+          "command": "font-awesome.downloadZip",
+          "group": "c@1",
+          "when": "view == font-awesome.icons-view"
+        },
+        {
           "command": "font-awesome.saveIcon",
           "group": "navigation@1",
           "when": "view == font-awesome.icons-view"
@@ -517,18 +523,8 @@
           "when": "view == font-awesome.icons-view"
         },
         {
-          "command": "font-awesome.clearRecentIcons",
+          "command": "font-awesome.clearFavorites",
           "group": "d@2",
-          "when": "view == font-awesome.icons-view"
-        },
-        {
-          "command": "font-awesome.exportFavorites",
-          "group": "d@3",
-          "when": "view == font-awesome.icons-view"
-        },
-        {
-          "command": "font-awesome.importFavorites",
-          "group": "d@4",
           "when": "view == font-awesome.icons-view"
         },
         {

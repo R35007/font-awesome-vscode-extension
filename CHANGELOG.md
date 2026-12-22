@@ -1,6 +1,11 @@
 ## v6.1.0
 
 - Added - `Enable or Disable Icon Families` view title command and `disabledIconFamilies` setting to remove icon families from the view and the snippet suggestions
+- Added - `Download Icons as ZIP` view title command that saves the icons shown by the current filters (family, category, search, favorites) as `<Family>/<category>/<icon>.svg`, or every icon when nothing is filtered; a dialog first shows the icon, category and family counts and offers three layouts (`All Categories`, `Unique Only`, `Flat`), and afterwards shows the saved icon counts per family and category with a `Show in File Explorer` button
+- Added - `Remove All Favorite Icons` view title command
+- Removed - `Export Favorite Icons` and `Import Favorite Icons` commands
+- Changed - `Clear Recently Used Icons` is no longer in the view title menu; it is still available from the Command Palette
+- Improved - When the filters match no icons, a large faint watermark icon (a different random one each time) and a short message are shown instead of an empty view
 - Improved - Switching between all icons and the favorites is instant, because it filters the loaded icons like the family and category filters instead of rebuilding the view
 - Changed - Favorites are stored as a small `favorites.json` in the extension's global storage, so they are shared by all workspaces (existing favorites are migrated)
 

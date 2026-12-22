@@ -1,5 +1,6 @@
 import { viewState, setViewState, post, iconKey } from "./state.js";
 import { startLoader, stopLoader } from "./loader.js";
+import { filterAndSort } from "./filter.js";
 import { dom, refresh, renderCategoryOptions, showSelected, updateSliderFill, toggleFavorite, showTooltip, hideTooltip, isTooltipFor, setBadgesExpanded, isBadgeHidden, selectCard, setTabStop, findIcon, withTransition, canAnimate, updateIconTitles } from "./render.js";
 
 const VIEWS = ["staggered", "list", "grid"];
@@ -275,6 +276,10 @@ const bindExtensionMessages = () => {
         // The extension has already saved the choice; the page filters the icons it already holds.
         viewState.showOnlyFavoriteIcons = value;
         refresh(true);
+        break;
+      case "GetFilteredIcons":
+        // `value` is the request id, so the extension can match the answer to its request.
+        post("FILTERED_ICONS", { requestId: value, icons: filterAndSort().map(({ name, family }) => ({ name, family })) });
         break;
       case "CopyIconSnippet":
         post("COPY", { selectedIcon: contextIcon, copyType: value });

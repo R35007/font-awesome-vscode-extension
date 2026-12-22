@@ -1,4 +1,4 @@
-import { viewState, iconKey, setViewState } from "./state.js";
+import { viewState, iconKey, icons, setViewState } from "./state.js";
 import { allCategories, categoriesByFamily, compareLabels, filterAndSort, findIconByKey } from "./filter.js";
 
 const CHUNK_SIZE = 100;
@@ -10,6 +10,8 @@ const $ = (id) => document.getElementById(id);
 
 export const dom = {
   list: $("icons-list"),
+  emptyState: $("empty-state"),
+  emptyIcon: $("empty-state-icon"),
   family: $("icon-family"),
   category: $("icon-category"),
   categoryCount: $("category-count"),
@@ -256,6 +258,28 @@ export const selectCard = (card) => {
 
 let queue = [];
 let cursor = 0;
+let lastEmptyIcon;
+
+// Only small icons that follow the text color are used, so the watermark matches the theme.
+const isWatermarkSafe = (icon) =>
+  typeof icon.svg === "string" && icon.svg.startsWith("<svg") && icon.svg.length <= 6000 && icon.svg.includes("currentColor") && !/<script|\son\w+\s*=/i.test(icon.svg);
+
+const pickWatermarkIcon = () => {
+  for (let attempt = 0; attempt < 200; attempt++) {
+    const icon = icons[Math.floor(Math.random() * icons.length)];
+    if (icon && icon !== lastEmptyIcon && isWatermarkSafe(icon)) return icon;
+  }
+  return icons.find(isWatermarkSafe);
+};
+
+/** Shows a large watermark icon instead of an empty list. A new random icon is picked each time the empty state appears. */
+const showEmptyState = (empty) => {
+  if (empty && dom.emptyState.hidden) {
+    lastEmptyIcon = pickWatermarkIcon();
+    dom.emptyIcon.innerHTML = lastEmptyIcon?.svg ?? "";
+  }
+  dom.emptyState.hidden = !empty;
+};
 
 const observer = new IntersectionObserver((entries) => entries.some((entry) => entry.isIntersecting) && appendChunk(), {
   rootMargin: "200px"
@@ -322,6 +346,7 @@ export const refresh = (selectFirst) => {
     tabStopCard = null;
     dom.list.replaceChildren();
     appendChunk();
+    showEmptyState(!result.length);
     if (transitioning) nameVisibleCards();
   };
 

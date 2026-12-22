@@ -25,9 +25,10 @@ It is also **scalable**. The extension automatically shows the appropriate icon 
 - 📋 **Copy in any format**: `name`, `class`, `HTML`, `React`, `TSX`, `JSX`, `Vue`, `SVG`, `Base64` and `Unicode`.
 - 🖱️ **Right-click to copy**: Right-click an icon to pick any snippet available for it.
 - 💾 **Save icons**: Save as `.png`, `.svg`, `.jsx` or `.tsx`, or download a whole icon archive.
+- 🗜️ **Download as ZIP**: **Download Icons as ZIP** in the view title menu saves the icons you are looking at (family, category, search and favorites filters apply) as `<Family>/<category>/<icon>.svg`. With no filters, every icon is downloaded. Before saving, a dialog shows how many icons, categories and families are included and lets you choose the layout: **All Categories** (an icon is copied into every category folder), **Unique Only** (each icon once, in its first category) or **Flat** (icons straight into the family folder, no category folders). A dialog afterwards lists how many SVG icons were saved per family and category, with a **Show in File Explorer** button.
 - 🖼️ **Image to SVG**: Convert any `.png` or `.jpg` image to `svg` and `base64`.
-- ⭐ **Favorites**: Star the icons you love and switch to them instantly, combined with the family and category filters. Favorites are saved globally, and you can share them with **Export Favorites** and **Import Favorites**. Imports are merged with your current favorites.
-- 🕘 **Recent icons**: **Show Recent Icons** lists the last 20 icons you copied, inserted or saved. **Clear Recent Icons** empties the list.
+- ⭐ **Favorites**: Star the icons you love and switch to them instantly, combined with the family and category filters. Favorites are saved globally. **Remove All Favorite Icons** clears the list after a confirmation.
+- 🕘 **Recent icons**: **Show Recent Icons** lists the last 20 icons you copied, inserted or saved. **Clear Recently Used Icons** (Command Palette) empties the list.
 - 📂 **Custom icons**: Add your own icon folders, archives or objects. They are picked up automatically.
 - 🗂️ **Icon families**: **Enable or Disable Icon Families** in the view title menu lets you uncheck families to remove them from the view, the Family dropdown and the `fa:` suggestions.
 - ⚡ **Snippet suggestions**: Type `fa:` and press `Ctrl+Space` to get icon code right in your editor.

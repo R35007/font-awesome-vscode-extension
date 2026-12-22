@@ -23,10 +23,10 @@ export enum Commands {
     SHOW_ICON_HOVER = 'font-awesome.showIconHover',
     HIDE_ICON_HOVER = 'font-awesome.hideIconHover',
     OPEN_SETTINGS = 'font-awesome.openSettings',
-    EXPORT_FAVORITES = 'font-awesome.exportFavorites',
-    IMPORT_FAVORITES = 'font-awesome.importFavorites',
     SHOW_RECENT_ICONS = 'font-awesome.showRecentIcons',
     CLEAR_RECENT_ICONS = 'font-awesome.clearRecentIcons',
+    CLEAR_FAVORITES = 'font-awesome.clearFavorites',
+    DOWNLOAD_ZIP = 'font-awesome.downloadZip',
 }
 
 export interface PathDetails {
@@ -45,6 +45,7 @@ export enum Action {
     SET_VIEW_STATE = "SET_VIEW_STATE",
     SET_FAVORITES = "SET_FAVORITES",
     WEBVIEW_READY = "WEBVIEW_READY",
+    FILTERED_ICONS = "FILTERED_ICONS",
 }
 
 export interface WebViewAPIMessagePayload {
