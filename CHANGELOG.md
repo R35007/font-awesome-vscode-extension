@@ -1,4 +1,4 @@
-## v6.1.0
+## v7.0.0
 
 - Added - `Animations` view title toggle and `showAnimations` setting to turn off the heavy view animations (gliding icons, scroll progress bar, loader icon swaps) and keep only simple color and size transitions, like reduced motion
 - Removed - `Reset` view title command
