@@ -528,27 +528,6 @@ export class IconsView implements vscode.WebviewViewProvider {
     return this._favorites.flush();
   }
 
-  public async resetView() {
-    this.menuAction("ShowLoader", true);
-    try {
-      this._catalog = await getIcons();
-    } catch (error) {
-      this.menuAction("HideLoader", true);
-      throw error;
-    }
-    this._allIcons = filterEnabledIcons(this._catalog);
-    this._icons = this._allIcons;
-
-    this.setContext("showOnlyFavoriteIcons", false);
-    this.setContext("showIconName", true);
-    this.setContext("showCategoryBadge", false);
-    this.setContext("sortByFeature", true);
-
-    Object.entries(this.defaultViewState).forEach(([key, val]) => this.setViewState(key, val));
-
-    this.scheduleRender();
-  }
-
   public menuAction(key: string, value: any) {
     this?._view?.webview.postMessage({ type: key, value });
   }
@@ -556,11 +535,5 @@ export class IconsView implements vscode.WebviewViewProvider {
   /** Switches between all icons and the favorites inside the page, which already holds every icon, so nothing is rebuilt or reloaded. */
   public showFavoritesFilter(value: boolean) {
     this.menuAction("ToggleFavorites", value);
-  }
-
-  public async copyContextSnippet(type: string) {
-    if (!this._view || !await this._view.webview.postMessage({ type: "CopyIconSnippet", value: type })) {
-      vscode.window.showErrorMessage("Could not copy the icon snippet because the icon view is unavailable.");
-    }
   }
 }

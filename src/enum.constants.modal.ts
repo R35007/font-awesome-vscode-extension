@@ -5,7 +5,6 @@ export enum Commands {
     SAVE_ICON = "font-awesome.saveIcon",
     DOWNLOAD_ARCHIVE = "font-awesome.download",
     REFRESH_VIEW = "font-awesome.refreshView",
-    RESET_VIEW = "font-awesome.resetView",
     SHOW_ICON_NAME = 'font-awesome.showIconName',
     HIDE_ICON_NAME = 'font-awesome.hideIconName',
     SHOW_CATEGORY_BADGE = 'font-awesome.showCategoryBadge',

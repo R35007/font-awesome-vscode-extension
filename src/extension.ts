@@ -87,7 +87,6 @@ export async function activate(context: vscode.ExtensionContext) {
 
     context.subscriptions.push(vscode.commands.registerCommand(Commands.SAVE_ICON, () => iconsView.saveIcon()));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.REFRESH_VIEW, () => iconsView.refreshView()));
-    context.subscriptions.push(vscode.commands.registerCommand(Commands.RESET_VIEW, () => iconsView.resetView()));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.DOWNLOAD_ARCHIVE, () => iconsView.downloadIconArchive()));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.DOWNLOAD_ZIP, () => iconsView.downloadZip()));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.CLEAR_FAVORITES, () => iconsView.clearFavorites()));
@@ -220,11 +219,6 @@ export async function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(vscode.commands.registerCommand(Commands.OPEN_SETTINGS, () =>
         vscode.commands.executeCommand('workbench.action.openSettings', '@ext:Thinker.font-awesome')
     ));
-    for (const type of ["name", "svg", "base64", "react", "tsx", "jsx", "class", "html", "vue", "unicode"]) {
-        context.subscriptions.push(vscode.commands.registerCommand(`font-awesome.copyIconSnippet.${type}`, () =>
-            iconsView.copyContextSnippet(type)
-        ));
-    }
     // Keeping the page alive while hidden avoids rebuilding and reloading the whole icon set every time the view is shown again.
     context.subscriptions.push(vscode.window.registerWebviewViewProvider(IconsView.viewType, iconsView, { webviewOptions: { retainContextWhenHidden: true } }));
 

@@ -23,7 +23,6 @@ It is also **scalable**. The extension automatically shows the appropriate icon 
 - 🎨 **50,000+ icons**: Font Awesome 5, 6 and 7, Bootstrap, Ant Design, Material Design, Feather, Lucide, Heroicons, Phosphor, Tabler, Remix, Ionicons, Octicons, Simple Icons, Game Icons, Devicons and many more.
 - 🔎 **Instant search**: Find any icon by name or keyword and filter by library or category.
 - 📋 **Copy in any format**: `name`, `class`, `HTML`, `React`, `TSX`, `JSX`, `Vue`, `SVG`, `Base64` and `Unicode`.
-- 🖱️ **Right-click to copy**: Right-click an icon to pick any snippet available for it.
 - 💾 **Save icons**: Save as `.png`, `.svg`, `.jsx` or `.tsx`, or download a whole icon archive.
 - 🗜️ **Download as ZIP**: **Download Icons as ZIP** in the view title menu saves the icons you are looking at (family, category, search and favorites filters apply) as `<Family>/<category>/<icon>.svg`. With no filters, every icon is downloaded. Before saving, a dialog shows how many icons, categories and families are included and lets you choose the layout: **All Categories** (an icon is copied into every category folder), **Unique Only** (each icon once, in its first category) or **Flat** (icons straight into the family folder, no category folders). A dialog afterwards lists how many SVG icons were saved per family and category, with a **Show in File Explorer** button.
 - 🖼️ **Image to SVG**: Convert any `.png` or `.jpg` image to `svg` and `base64`.
@@ -60,8 +59,6 @@ Here is what you get for the **heart** icon from **Font Awesome 7 - solid**:
 | `base64` | `fa:heart:font-awesome-7-solid:base64` | `data:image/svg+xml;base64,...`                    |
 
 The same snippets work for every library. Try `fa:0-circle:bootstrap:svg` or `fa:fill-alert:ant-design:svg`.
-
-The right-click menu on an icon also offers `name`, `TSX`, `JSX` and `Unicode` (for example `f004`).
 
 > Tip: Turn suggestions off with **Show Suggestions** in the view title menu, or set `font-awesome.settings.showSnippetSuggestion` to `false`.
 
