@@ -34,6 +34,9 @@ export class IconsView implements vscode.WebviewViewProvider {
 
   private _view?: vscode.WebviewView;
   private _renderTimer?: NodeJS.Timeout;
+  private readonly _onDidChangeCatalog = new vscode.EventEmitter<void>();
+  /** Fires after the icons were loaded again, e.g. when custom icon sources changed. */
+  public readonly onDidChangeCatalog = this._onDidChangeCatalog.event;
   defaultViewState = {
     showOnlyFavoriteIcons: false,
     showIconName: true,
@@ -516,6 +519,7 @@ export class IconsView implements vscode.WebviewViewProvider {
     }
     this._icons = this._allIcons = filterEnabledIcons(this._catalog);
     this.scheduleRender();
+    this._onDidChangeCatalog.fire();
   }
 
   /** Applies the enabled icon families, using the icons that are already loaded. */

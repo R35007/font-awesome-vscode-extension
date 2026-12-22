@@ -241,9 +241,21 @@
           "type": "boolean",
           "default": true,
           "description": "Show the view animations (icons gliding when filtering or switching views, the scroll progress bar and the swapping loader icons). When disabled, the view behaves as if reduced motion is preferred and keeps only simple color and size changes. Also available as **Animations** in the view title menu."
+        },
+        "font-awesome.settings.enableMcpServer": {
+          "order": 10,
+          "type": "boolean",
+          "default": true,
+          "description": "Let AI chat look up icon snippets through the **Font Awesome Icons** MCP server (`fa_search_icons` and `fa_list_icon_families_and_categories` tools). Icons from disabled icon families are never returned."
         }
       }
     },
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "font-awesome.iconsMcpServer",
+        "label": "Font Awesome Icons"
+      }
+    ],
     "viewsContainers": {
       "secondarySidebar": [
         {
@@ -734,6 +746,7 @@
     "vscode:prepublish": "npm run compile",
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
+    "mcp:inspect": "npm run compile && npx --yes @modelcontextprotocol/inspector@latest --catalog .mcp/inspector-catalog.json",
     "pretest": "npm run compile && npm run lint",
     "lint": "eslint src",
     "test": "node ./out/test/runTest.js"

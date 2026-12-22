@@ -47,6 +47,9 @@ export class Settings {
   static get showAnimations() {
     return Settings.getSettings('showAnimations') as boolean;
   }
+  static get enableMcpServer() {
+    return Settings.getSettings('enableMcpServer') !== false;
+  }
 
   static get showIconName() {
     return Settings.getSettings('showIconName') as boolean;

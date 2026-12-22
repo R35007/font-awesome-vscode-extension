@@ -6,6 +6,7 @@ import LocalStorageService from './LocalStorageService';
 import { Settings } from './Settings';
 import { Commands } from './enum.constants.modal';
 import { getIconFamilies, getIcons, isFamilyDisabled } from './utilities';
+import { registerIconsMcpServer } from './mcp/IconsMcpServer';
 
 // Lets deactivate() save a favorites change that is still waiting for its delay.
 let pendingFlush: (() => Promise<void>) | undefined;
@@ -241,6 +242,13 @@ export async function activate(context: vscode.ExtensionContext) {
     }
     // Keeping the page alive while hidden avoids rebuilding and reloading the whole icon set every time the view is shown again.
     context.subscriptions.push(vscode.window.registerWebviewViewProvider(IconsView.viewType, iconsView, { webviewOptions: { retainContextWhenHidden: true } }));
+
+    // The icon tools for AI chat are optional, so a problem there must never stop the extension from starting.
+    try {
+        registerIconsMcpServer(context, iconsView);
+    } catch (error) {
+        console.error("Could not register the icon tools:", error);
+    }
 
     const snippetTypes = ["class", "html", "react", "vue", "svg", "base64"] as const;
     // The catalog holds tens of thousands of icons, so items are only created for the icons matching what was typed after `fa:`.

@@ -18,6 +18,11 @@ try {
 
 const iconsFolder = path.join(__dirname, "..", "icons");
 
+const builtInIcons = new WeakSet<object>();
+
+/** Whether the icon comes from the icons folder of the extension (not from the custom icon sources). */
+export const isBuiltInIcon = (icon: object) => builtInIcons.has(icon);
+
 /** Reads every `*.json` icon set in the icons folder, so adding a file there is enough to list its icons. */
 const getBuiltInIcons = async (): Promise<IconSnippet[]> => {
   const files = (await fs.promises.readdir(iconsFolder)).filter((file) => file.toLowerCase().endsWith(".json")).sort();
@@ -28,12 +33,16 @@ const getBuiltInIcons = async (): Promise<IconSnippet[]> => {
         const icons = JSON.parse(await fs.promises.readFile(path.join(iconsFolder, file), "utf-8"));
         if (!Array.isArray(icons)) throw new Error("expected a list of icons");
         const fallbackFamily = path.basename(file, ".json");
-        return icons.map((icon: IconSnippet) => ({
-          ...icon,
-          family: icon.family || fallbackFamily,
-          categories: icon.categories?.length ? icon.categories : ["others"],
-          keywords: icon.keywords ?? [],
-        }));
+        return icons.map((icon: IconSnippet) => {
+          const builtIn = {
+            ...icon,
+            family: icon.family || fallbackFamily,
+            categories: icon.categories?.length ? icon.categories : ["others"],
+            keywords: icon.keywords ?? [],
+          };
+          builtInIcons.add(builtIn);
+          return builtIn;
+        });
       } catch (err: any) {
         vscode.window.showErrorMessage(`Could not load icons/${file}: ${err.message}`);
         return [];

@@ -14,27 +14,27 @@
 
 ## What is this?
 
-Despite the name, this extension is **not only for Font Awesome icons**. It is a universal icon gallery that puts **more than 50,000 icons** from many popular libraries, such as **Font Awesome**, **Bootstrap**, **Ant Design**, **Material Design**, **Feather**, **Lucide**, **Heroicons**, **Phosphor**, **Tabler**, **Remix**, **Ionicons**, **GitHub Octicons**, **Simple Icons** and more, right inside your sidebar.
-
-It is also **scalable**. The extension automatically shows the appropriate icon based on the given path, so you can plug in your own icon folders, archives or objects and they will appear in the gallery alongside the built-in libraries. Pick an icon, copy it in the format your project needs, and keep coding.
+Browse **50,000+ icons** from Font Awesome and other popular libraries right inside VS Code.
+MCP tools let AI find and use these icons while building your pages.
+Search, copy and save icons in your preferred format, or add your own folders, archives and icon objects.
 
 ## Features
 
-- 🎨 **50,000+ icons**: Font Awesome 5, 6 and 7, Bootstrap, Ant Design, Material Design, Feather, Lucide, Heroicons, Phosphor, Tabler, Remix, Ionicons, Octicons, Simple Icons, Game Icons, Devicons and many more.
-- 🔎 **Instant search**: Find any icon by name or keyword and filter by library or category.
-- 📋 **Copy in any format**: `name`, `class`, `HTML`, `React`, `TSX`, `JSX`, `Vue`, `SVG`, `Base64` and `Unicode`.
-- 🖱️ **Right-click to copy**: Right-click an icon to pick any snippet available for it.
-- 💾 **Save icons**: Save as `.png`, `.svg`, `.jsx` or `.tsx`, or download a whole icon archive.
-- 🗜️ **Download as ZIP**: **Download Icons as ZIP** in the view title menu saves the icons you are looking at (family, category, search and favorites filters apply) as `<Family>/<category>/<icon>.svg`. With no filters, every icon is downloaded. Before saving, a dialog shows how many icons, categories and families are included and lets you choose the layout: **All Categories** (an icon is copied into every category folder), **Unique Only** (each icon once, in its first category) or **Flat** (icons straight into the family folder, no category folders). A dialog afterwards lists how many SVG icons were saved per family and category, with a **Show in File Explorer** button.
-- 🖼️ **Image to SVG**: Convert any `.png` or `.jpg` image to `svg` and `base64`.
-- ⭐ **Favorites**: Star the icons you love and switch to them instantly, combined with the family and category filters. Favorites are saved globally. **Remove All Favorite Icons** clears the list after a confirmation.
-- 🕘 **Recent icons**: **Show Recent Icons** lists the last 20 icons you copied, inserted or saved. **Clear Recently Used Icons** (Command Palette) empties the list.
-- 📂 **Custom icons**: Add your own icon folders, archives or objects. They are picked up automatically.
-- 🗂️ **Icon families**: **Enable or Disable Icon Families** in the view title menu lets you uncheck families to remove them from the view, the Family dropdown and the `fa:` suggestions.
-- ⚡ **Snippet suggestions**: Type `fa:` and press `Ctrl+Space` to get icon code right in your editor.
-- ⌨️ **Keyboard friendly**: `Tab` moves into the icon list once, then use the arrow keys, `Home` and `End` to move between icons. Press `Enter` to copy or insert, and `F` to toggle favorite.
-- 🔃 **Flexible sorting and labels**: Sort by feature or alphabetically, and show the icon name or a category badge.
-- ⚙️ **Easy settings**: Open the extension settings from the **Settings** item in the view title menu.
+- 🎨 **50,000+ icons**: Browse Font Awesome 5–7 and many popular icon libraries.
+- 🔎 **Instant search**: Search by name or keyword, then filter by library or category.
+- 🤖 **AI icon tools**: MCP tools help AI find and use icons while building pages.
+- 🖼️ **In-chat previews**: MCP Apps show icon galleries directly in AI chat.
+- 📋 **Copy snippets**: Copy icons as HTML, React, TSX, JSX, SVG, Base64 and more.
+- 🖱️ **Quick copy**: Right-click an icon to choose an available snippet.
+- 💾 **Save icons**: Export icons as PNG, SVG, JSX, TSX or ZIP.
+- 🖼️ **Image to SVG**: Convert PNG and JPG images to SVG or Base64.
+- ⭐ **Favorites and recents**: Save favorites and quickly revisit recently used icons.
+- 📂 **Custom icons**: Add icons from your own folders, archives or objects.
+- 🗂️ **Icon families**: Enable or disable families in the gallery and suggestions.
+- ⚡ **Editor suggestions**: Type `fa:` and press `Ctrl+Space` to insert icon snippets.
+- ⌨️ **Keyboard friendly**: Navigate, copy, insert and favorite icons using the keyboard.
+- 🔃 **Sorting and labels**: Sort by featured or name, and show names or category badges.
+- ⚙️ **Easy settings**: Adjust extension options from the view title menu.
 
 ## Snippets
 
@@ -74,6 +74,39 @@ Bring your own icons and they will show up automatically in the gallery.
 - Add archive paths in `font-awesome.settings.customIconsArchivePaths`. The archives are `.json` files such as `archive.json`.
 - Provide an icon object in `font-awesome.settings.customIcons`.
 
+## AI chat tools
+
+The extension adds a **Font Awesome Icons** MCP server, so AI chat can look up real icon snippets instead of guessing them. VS Code asks you to trust the server the first time it starts. Check it with **MCP: List Servers**.
+
+| Tool                                   | Description |
+| -------------------------------------- | ----------- |
+| `fa_search_icons`                      | Finds icons by `name` (required) and returns their snippets. Optional `family` and `category` (default `all`), `snippetType` (`svg`, `base64`, `react`, `tsx`, `jsx`, `class`, `html`, `vue`, `unicode`, `name`; default `svg`) and `offset` |
+| `fa_show_icons`                        | Shows the matching icons as a visual gallery in chat when you ask to see or preview an icon. Each icon has a **Copy SVG** button, and hovering (or focusing) it shows its name, family, categories, class, unicode, keywords and snippet types. Optional `family`, `category` (default `all`), `limit` (default 6, up to 48; the gallery says how many more matched) and `offset`. Hosts without MCP Apps support get the icon names as text |
+| `fa_list_icon_families_and_categories` | Lists the available families and their categories |
+
+- The server tells the model when and how to use these tools, so asking for an icon in chat is enough.
+- Use the category `all` (the default) to search every category of a family. A category is only needed to search a specific one. The resource templates accept `all` too.
+- At most 5 icons are returned per call. The reply says how many more matched, and `offset` pages through them.
+- Icons from the families in `font-awesome.settings.disabledIconFamilies` are never returned. Your custom icons are included.
+- Set `font-awesome.settings.enableMcpServer` to `false` to turn the tools off.
+
+### Autocomplete in MCP clients
+
+MCP only lets clients autocomplete the arguments of **prompts** and **resource templates**, not of tool arguments. So the server also offers these, with autocomplete for the family, category, icon name and snippet type:
+
+| Item                                                              | Returns |
+| ----------------------------------------------------------------- | ------- |
+| Prompt `fa_find_icon` (`name`, `family`, `category`, `snippetType`) | Up to 5 matching snippets |
+| `fontawesome-icons:///{family}/{category}.json`                          | The icons of a category (without snippets) |
+| `fontawesome-icons:///{family}/{category}/{iconName}.json`               | One icon with all its details |
+| `fontawesome-icons:///{family}/{category}/{iconName}.{snippetType}`      | The exact snippet as a file, for example `heart.svg` or `heart.tsx` |
+
+The family comes after three slashes because family names contain spaces, which VS Code cannot keep in the part of a URL that follows `//`. Use the category `all` to search every category of a family.
+
+Disabled icon families are left out here too. Copilot chat in VS Code does not show MCP prompts and resources, but it uses the tools.
+
+To try the server with the MCP Inspector, run `npm run mcp:inspect`.
+
 ## Settings
 
 | Setting                                         | Description                                           |
@@ -82,6 +115,7 @@ Bring your own icons and they will show up automatically in the gallery.
 | `font-awesome.settings.showIconHover`           | Show icon details on hover or keyboard focus; when disabled, show the icon name in a native tooltip. Also toggle from the view title menu |
 | `font-awesome.settings.showAnimations`          | Show the view animations (gliding icons, scroll progress bar, loader icon swaps). When disabled, only simple color and size changes remain, like reduced motion. Also toggle from the view title menu |
 | `font-awesome.settings.disabledIconFamilies`    | Icon families to leave out of the view and the `fa:` suggestions. Also set from **Enable or Disable Icon Families** in the view title menu |
+| `font-awesome.settings.enableMcpServer`         | Let AI chat look up icon snippets through the **Font Awesome Icons** MCP server |
 | `font-awesome.settings.pngIconColor`            | Icon color used when saving an icon as `.png`         |
 | `font-awesome.settings.pngDimensions`           | Width and height of the saved `.png`                  |
 | `font-awesome.settings.fillColor`               | SVG fill color used when converting an image to `svg` |
