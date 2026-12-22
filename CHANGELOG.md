@@ -1,6 +1,8 @@
 ## v6.1.0
 
 - Added - `Enable or Disable Icon Families` view title command and `disabledIconFamilies` setting to remove icon families from the view and the snippet suggestions
+- Improved - Switching between all icons and the favorites is instant, because it filters the loaded icons like the family and category filters instead of rebuilding the view
+- Changed - Favorites are stored as a small `favorites.json` in the extension's global storage, so they are shared by all workspaces (existing favorites are migrated)
 
 ## v6.0.0
 

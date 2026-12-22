@@ -271,6 +271,11 @@ const bindExtensionMessages = () => {
         viewState.sortByFeature = value;
         refresh(false);
         break;
+      case "ToggleFavorites":
+        // The extension has already saved the choice; the page filters the icons it already holds.
+        viewState.showOnlyFavoriteIcons = value;
+        refresh(true);
+        break;
       case "CopyIconSnippet":
         post("COPY", { selectedIcon: contextIcon, copyType: value });
         break;

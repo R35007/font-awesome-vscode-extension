@@ -1,5 +1,5 @@
-import { icons, viewState, iconKey, setViewState } from "./state.js";
-import { allCategories, categoriesByFamily, compareLabels, filterAndSort } from "./filter.js";
+import { viewState, iconKey, setViewState } from "./state.js";
+import { allCategories, categoriesByFamily, compareLabels, filterAndSort, findIconByKey } from "./filter.js";
 
 const CHUNK_SIZE = 100;
 
@@ -112,7 +112,8 @@ export const toggleFavorite = (card) => {
   const favorite = !favoriteKeys.has(key);
   if (favorite) {
     favoriteKeys.add(key);
-    viewState.favoriteIcons.push(icon);
+    // Only a reference is kept; the icon itself is found again through the icons of the page.
+    viewState.favoriteIcons.push({ name: icon.name, family: icon.family });
   } else {
     favoriteKeys.delete(key);
     viewState.favoriteIcons = viewState.favoriteIcons.filter((item) => iconKey(item) !== key);
@@ -360,4 +361,4 @@ export const renderCategoryOptions = () => {
   dom.categoryCount.textContent = categories.length;
 };
 
-export const findIcon = (name, family) => icons.find((icon) => icon.name === name && icon.family === family);
+export const findIcon = (name, family) => findIconByKey(iconKey({ name, family }));

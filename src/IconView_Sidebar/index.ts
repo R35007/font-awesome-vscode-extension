@@ -5,6 +5,7 @@ import * as vscode from "vscode";
 import LocalStorageService from "../LocalStorageService";
 import { Settings } from "../Settings";
 import { Action, ICONS_VIEW, IconSnippet, WebViewAPIMessage, WebViewAPIMessagePayload } from "../enum.constants.modal";
+import FavoritesStore from "../FavoritesStore";
 import { IconReference, filterEnabledIcons, getIcons, getJsxComponentSnippet, getTsxComponentSnippet, iconReferenceKey, isFamilyDisabled, migrateFamily, parseFavoritesFile, toIconReference } from "../utilities";
 
 import getWebView from "./WebView";
@@ -50,7 +51,12 @@ export class IconsView implements vscode.WebviewViewProvider {
   private _allIcons: IconSnippet[];
   private _catalog: IconSnippet[];
 
-  constructor(private readonly _extensionUri: vscode.Uri, private readonly _storage: LocalStorageService, private _icons: IconSnippet[]) {
+  constructor(
+    private readonly _extensionUri: vscode.Uri,
+    private readonly _storage: LocalStorageService,
+    private readonly _favorites: FavoritesStore,
+    private _icons: IconSnippet[]
+  ) {
     this._catalog = _icons;
     this._allIcons = this._icons = filterEnabledIcons(_icons);
   }
@@ -63,14 +69,6 @@ export class IconsView implements vscode.WebviewViewProvider {
   /** The icons of the enabled families. */
   public get allIcons() {
     return this._allIcons;
-  }
-
-  private get favoriteIcons() {
-    return filterEnabledIcons(this.viewState.favoriteIcons);
-  }
-
-  private get shownIcons() {
-    return this.viewState.showOnlyFavoriteIcons ? this.favoriteIcons : this._allIcons;
   }
 
   public get viewState() {
@@ -92,17 +90,14 @@ export class IconsView implements vscode.WebviewViewProvider {
     const isInverted = this._storage.getValue("isInverted", this.defaultViewState.isInverted);
 
 
-    const withCurrentFamily = (icon: IconSnippet) => (icon?.family ? { ...icon, family: migrateFamily(icon.family) } : icon);
-    const favoriteIcons = this._storage.getValue<IconSnippet[]>("favoriteIcons", []).map(withCurrentFamily);
+    // The favorites are only references; the webview looks them up in the icons it already has.
+    const favoriteIcons = this._favorites.items;
     const searchText = this._storage.getValue("searchText", this.defaultViewState.searchText);
 
-    const storedIcon = withCurrentFamily(
-      this._storage.getValue("selectedIcon", showOnlyFavoriteIcons ? favoriteIcons[0] || {} : this._icons[0] || {}) as IconSnippet
-    );
+    const stored = this._storage.getValue("selectedIcon", this._icons[0] || {}) as IconSnippet;
+    const storedIcon = stored?.family ? { ...stored, family: migrateFamily(stored.family) } : stored;
     // An icon of a disabled family can't stay selected.
-    const selectedIcon = isFamilyDisabled(storedIcon?.family)
-      ? (showOnlyFavoriteIcons ? filterEnabledIcons(favoriteIcons)[0] : this._icons[0]) || ({} as IconSnippet)
-      : storedIcon;
+    const selectedIcon = isFamilyDisabled(storedIcon?.family) ? this._icons[0] || ({} as IconSnippet) : storedIcon;
 
     return {
       showOnlyFavoriteIcons,
@@ -125,7 +120,8 @@ export class IconsView implements vscode.WebviewViewProvider {
   }
 
   public setViewState(key: string, value: any) {
-    this._storage.setValue(key, value)
+    if (key === "favoriteIcons") this._favorites.set(value);
+    else this._storage.setValue(key, value);
   }
 
   public setContext(key: string, value: any) {
@@ -440,24 +436,20 @@ export class IconsView implements vscode.WebviewViewProvider {
       this.menuAction("HideLoader", true);
       throw error;
     }
-    this._allIcons = filterEnabledIcons(this._catalog);
-    this._icons = this.shownIcons;
+    this._icons = this._allIcons = filterEnabledIcons(this._catalog);
     this.scheduleRender();
   }
 
   /** Applies the enabled icon families, using the icons that are already loaded. */
   public applyIconFamilies() {
     this.menuAction("ShowLoader", true);
-    this._allIcons = filterEnabledIcons(this._catalog);
-    this._icons = this.shownIcons;
+    this._icons = this._allIcons = filterEnabledIcons(this._catalog);
     this.scheduleRender();
   }
 
-  /** Switches between all icons and the favorites using the icons that are already loaded, so nothing is read from disk again. */
-  public showFavoritesFilter() {
-    this.menuAction("ShowLoader", true);
-    this._icons = this.shownIcons;
-    this.scheduleRender();
+  /** Writes any favorite change that is still waiting to be saved. */
+  public flushFavorites() {
+    return this._favorites.flush();
   }
 
   public async resetView() {
@@ -483,6 +475,11 @@ export class IconsView implements vscode.WebviewViewProvider {
 
   public menuAction(key: string, value: any) {
     this?._view?.webview.postMessage({ type: key, value });
+  }
+
+  /** Switches between all icons and the favorites inside the page, which already holds every icon, so nothing is rebuilt or reloaded. */
+  public showFavoritesFilter(value: boolean) {
+    this.menuAction("ToggleFavorites", value);
   }
 
   public async copyContextSnippet(type: string) {

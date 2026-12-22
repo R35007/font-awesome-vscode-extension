@@ -26,7 +26,7 @@ It is also **scalable**. The extension automatically shows the appropriate icon 
 - 🖱️ **Right-click to copy**: Right-click an icon to pick any snippet available for it.
 - 💾 **Save icons**: Save as `.png`, `.svg`, `.jsx` or `.tsx`, or download a whole icon archive.
 - 🖼️ **Image to SVG**: Convert any `.png` or `.jpg` image to `svg` and `base64`.
-- ⭐ **Favorites**: Star the icons you love, then share them with **Export Favorites** and **Import Favorites**. Imports are merged with your current favorites.
+- ⭐ **Favorites**: Star the icons you love and switch to them instantly, combined with the family and category filters. Favorites are saved globally, and you can share them with **Export Favorites** and **Import Favorites**. Imports are merged with your current favorites.
 - 🕘 **Recent icons**: **Show Recent Icons** lists the last 20 icons you copied, inserted or saved. **Clear Recent Icons** empties the list.
 - 📂 **Custom icons**: Add your own icon folders, archives or objects. They are picked up automatically.
 - 🗂️ **Icon families**: **Enable or Disable Icon Families** in the view title menu lets you uncheck families to remove them from the view, the Family dropdown and the `fa:` suggestions.

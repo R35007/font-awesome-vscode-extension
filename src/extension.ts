@@ -1,17 +1,24 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import { IconsView } from './IconView_Sidebar';
+import FavoritesStore from './FavoritesStore';
 import LocalStorageService from './LocalStorageService';
 import { Settings } from './Settings';
 import { Commands } from './enum.constants.modal';
 import { getIconFamilies, getIcons, isFamilyDisabled } from './utilities';
+
+// Lets deactivate() save a favorites change that is still waiting for its delay.
+let pendingFlush: (() => Promise<void>) | undefined;
 
 export async function activate(context: vscode.ExtensionContext) {
 
     const icons = await getIcons();
 
     const storage = new LocalStorageService(context.workspaceState);
-    const iconsView = new IconsView(context.extensionUri, storage, icons);
+    const favorites = new FavoritesStore(context.globalStorageUri, storage);
+    await favorites.init();
+    const iconsView = new IconsView(context.extensionUri, storage, favorites, icons);
+    pendingFlush = () => iconsView.flushFavorites();
 
     const setContext = (key: string, value: any) => {
         storage.setValue(key, value);
@@ -40,11 +47,11 @@ export async function activate(context: vscode.ExtensionContext) {
 
     context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_ONLY_FAVORITE_ICONS, () => {
         setContext('showOnlyFavoriteIcons', true);
-        iconsView.showFavoritesFilter();
+        iconsView.showFavoritesFilter(true);
     }));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_ALL_ICONS, () => {
         setContext('showOnlyFavoriteIcons', false);
-        iconsView.showFavoritesFilter();
+        iconsView.showFavoritesFilter(false);
     }));
 
     context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_ICON_NAME, () => {
@@ -278,4 +285,6 @@ export async function activate(context: vscode.ExtensionContext) {
 }
 
 // this method is called when your extension is deactivated
-export function deactivate() { }
+export function deactivate() {
+    return pendingFlush?.();
+}

@@ -1,4 +1,4 @@
-import { icons, viewState } from "./state.js";
+import { icons, viewState, iconKey } from "./state.js";
 
 const sanitize = (str = "") => `${str}`.replace(/-/g, "").replace(/\s/g, "").toLowerCase();
 const normalize = (str = "") => `${str}`.replace(/\s+/g, " ").trim().toLowerCase();
@@ -26,6 +26,16 @@ const entries = icons.map((icon) => ({
   ].filter(Boolean).map(sanitize),
   rank: 0
 }));
+
+// Icons are looked up by key (hover, click, favorites) instead of searching the whole list each time.
+const entryByKey = new Map(entries.map((entry) => [iconKey(entry.icon), entry]));
+export const findIconByKey = (key) => entryByKey.get(key)?.icon;
+
+// The favorites are references; the ones whose icon is not loaded (e.g. a disabled family) are skipped.
+const favoriteEntries = () => viewState.favoriteIcons.flatMap((reference) => entryByKey.get(iconKey(reference)) ?? []);
+
+const MAX_CACHED_RESULTS = 12;
+const resultCache = new Map();
 
 const categoriesOfFamily = new Map();
 for (const { family, categories } of entries) {
@@ -79,16 +89,29 @@ const sort = (list) => {
 };
 
 export const filterAndSort = () => {
-  const { iconFamily, iconCategory, searchText = "", matchWholeWord } = viewState;
+  const { iconFamily, iconCategory, searchText = "", matchWholeWord, showOnlyFavoriteIcons } = viewState;
   const category = iconCategory.toLowerCase();
   const query = sanitize(searchText);
   const wholeWord = matchWholeWord && searchText.trim().length > 0;
 
-  const matches = entries.filter((entry) =>
+  // Without a search the result only depends on the three filters and the sort, so it is kept for the next switch.
+  const cacheKey = searchText.trim() || showOnlyFavoriteIcons ? "" : `${iconFamily}\u0000${iconCategory}\u0000${viewState.sortByFeature}`;
+  const cached = cacheKey && resultCache.get(cacheKey);
+  if (cached) return cached;
+
+  // The favorites are looked up directly, so showing them never loops through the whole icon set.
+  const source = showOnlyFavoriteIcons ? favoriteEntries() : entries;
+
+  const matches = source.filter((entry) =>
     (iconFamily === "all" || iconFamily === entry.family) &&
     (iconCategory === "all" || entry.categories.includes(category)) &&
     (wholeWord ? query === entry.name || query === entry.label : entry.haystack.some((text) => text.includes(query)))
   );
 
-  return sort(matches).map((entry) => entry.icon);
+  const result = sort(matches).map((entry) => entry.icon);
+  if (cacheKey) {
+    if (resultCache.size >= MAX_CACHED_RESULTS) resultCache.delete(resultCache.keys().next().value);
+    resultCache.set(cacheKey, result);
+  }
+  return result;
 };

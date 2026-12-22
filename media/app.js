@@ -6,7 +6,7 @@ import { bindEvents } from "./events.js";
 dom.list.style.setProperty("--icon-size", `${viewState.iconSize}px`);
 updateSliderFill();
 
-// The saved filters may not exist in the icons shown now (e.g. when only the favorites are listed).
+// The saved filters may not exist in the icons shown now (e.g. a family that was disabled).
 if (viewState.iconFamily !== "all" && !categoriesByFamily.has(viewState.iconFamily)) {
   setViewState("iconFamily", "all");
   dom.family.value = "all";
