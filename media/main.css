@@ -238,6 +238,21 @@ a:focus-visible,
 
 /* ---------- Sticky info panel ---------- */
 
+/*
+ * Named elements are drawn above everything else (even the fixed loader) while a view transition runs,
+ * so the sticky panel and the view button icon are only named during the card transitions.
+ * The panel gets its own layer there because groups are stacked in paint order, which keeps it above the gliding cards.
+ */
+main:has(.icons-list--transitioning) {
+  .info-container {
+    view-transition-name: info-container;
+  }
+
+  .view-toggle-btn svg {
+    view-transition-name: view-toggle-icon;
+  }
+}
+
 .info-container {
   position: sticky;
   top: 0;
@@ -246,11 +261,23 @@ a:focus-visible,
   padding-top: 0;
   background: var(--vscode-sideBar-background);
   font-size: 0.7rem;
-  /* Own transition layer: view transition groups are stacked in paint order, so the panel stays above the gliding cards. */
-  view-transition-name: info-container;
 
   @media (prefers-reduced-motion: no-preference) {
     @supports (animation-timeline: scroll(root block)) {
+      /* Shadow under the panel that fades in over the first pixels of scrolling, i.e. only once content passes beneath it. */
+      &::before {
+        content: "";
+        position: absolute;
+        inset: 100% 0 auto;
+        height: 10px;
+        background: linear-gradient(to bottom, #00000059, transparent);
+        pointer-events: none;
+        opacity: 0;
+        animation: scroll-shadow linear both;
+        animation-timeline: scroll(root block);
+        animation-range: 0 48px;
+      }
+
       &::after {
         content: "";
         position: absolute;
@@ -264,6 +291,12 @@ a:focus-visible,
         animation-timeline: scroll(root block);
       }
     }
+  }
+}
+
+@keyframes scroll-shadow {
+  to {
+    opacity: 1;
   }
 }
 
@@ -709,7 +742,6 @@ input[type="range"] {
   &[data-current-view="list"] .grid-icon,
   &[data-current-view="grid"] .staggered-list-icon {
     display: block;
-    view-transition-name: view-toggle-icon;
   }
 }
 
