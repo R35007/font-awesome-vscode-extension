@@ -21,6 +21,8 @@ export enum Commands {
     HIDE_SNIPPET_SUGGESTION = 'font-awesome.hideSnippetSuggestion',
     SHOW_ICON_HOVER = 'font-awesome.showIconHover',
     HIDE_ICON_HOVER = 'font-awesome.hideIconHover',
+    SHOW_ANIMATIONS = 'font-awesome.showAnimations',
+    HIDE_ANIMATIONS = 'font-awesome.hideAnimations',
     OPEN_SETTINGS = 'font-awesome.openSettings',
     SHOW_RECENT_ICONS = 'font-awesome.showRecentIcons',
     CLEAR_RECENT_ICONS = 'font-awesome.clearRecentIcons',

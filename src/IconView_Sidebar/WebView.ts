@@ -81,7 +81,8 @@ export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconS
         viewType,
         isInverted,
         showIconName,
-        showCategoryBadge
+        showCategoryBadge,
+        showAnimations
     } = viewState;
 
     const families = [...new Set(icons.map((icon) => icon.family).filter(Boolean))]
@@ -108,7 +109,7 @@ export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconS
     ).join("\n  ");
 
     return /* html */`<!DOCTYPE html>
-<html lang="en">
+<html lang="en"${showAnimations === false ? ' class="reduce-motion"' : ""}>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -133,9 +134,6 @@ export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconS
           </div>
         </div>
       </header>
-      <div id="selected-icon-category-badges" class="row"${showCategoryBadge ? "" : " hidden"}>
-        <button type="button" id="category-badges-toggle" class="badge-toggle" hidden aria-expanded="false">•••</button>
-      </div>
       <div class="row compact-options">
         <div id="snippet-mode" class="segmented" role="group" aria-label="Mode" title="Mode: what happens when an icon is clicked">
           <button type="button" data-mode="copy" aria-pressed="${!isInsertMode}">Copy</button>
@@ -150,6 +148,9 @@ export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconS
             <button type="button" id="icon-size-increase" title="Increase icon size" aria-label="Increase icon size">A<sup aria-hidden="true">+</sup></button>
           </span>
         </div>
+      </div>
+      <div id="selected-icon-category-badges" class="row"${showCategoryBadge ? "" : " hidden"}>
+        <button type="button" id="category-badges-toggle" class="badge-toggle" hidden aria-expanded="false">•••</button>
       </div>
       <div class="row search-container">
         <div class="search">

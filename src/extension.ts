@@ -32,11 +32,18 @@ export async function activate(context: vscode.ExtensionContext) {
         vscode.commands.executeCommand('setContext', 'showIconHover', value);
         iconsView.menuAction("ToggleIconHover", value);
     };
+    const syncAnimations = () => {
+        const value = Settings.showAnimations !== false;
+        vscode.commands.executeCommand('setContext', 'showAnimations', value);
+        iconsView.menuAction("ToggleAnimations", value);
+    };
     syncSnippetSuggestionContext();
     syncIconHover();
+    syncAnimations();
     context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => {
         if (event.affectsConfiguration('font-awesome.settings.showSnippetSuggestion')) syncSnippetSuggestionContext();
         if (event.affectsConfiguration('font-awesome.settings.showIconHover')) syncIconHover();
+        if (event.affectsConfiguration('font-awesome.settings.showAnimations')) syncAnimations();
         if (event.affectsConfiguration('font-awesome.settings.disabledIconFamilies')) iconsView.applyIconFamilies();
     }));
 
@@ -216,6 +223,14 @@ export async function activate(context: vscode.ExtensionContext) {
     };
     context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_ICON_HOVER, () => setIconHover(true)));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.HIDE_ICON_HOVER, () => setIconHover(false)));
+    const setAnimations = async (value: boolean) => {
+        const configuration = Settings.iconsConfiguration;
+        const target = configuration.inspect<boolean>('showAnimations')?.workspaceValue !== undefined
+            ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
+        await configuration.update('showAnimations', value, target);
+    };
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_ANIMATIONS, () => setAnimations(true)));
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.HIDE_ANIMATIONS, () => setAnimations(false)));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.OPEN_SETTINGS, () =>
         vscode.commands.executeCommand('workbench.action.openSettings', '@ext:Thinker.font-awesome')
     ));

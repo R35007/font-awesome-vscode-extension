@@ -235,6 +235,12 @@
             "type": "string"
           },
           "description": "Icon families to leave out of the view and the `fa:` suggestions. Also available as **Enable or Disable Icon Families** in the view title menu."
+        },
+        "font-awesome.settings.showAnimations": {
+          "order": 9,
+          "type": "boolean",
+          "default": true,
+          "description": "Show the view animations (icons gliding when filtering or switching views, the scroll progress bar and the swapping loader icons). When disabled, the view behaves as if reduced motion is preferred and keeps only simple color and size changes. Also available as **Animations** in the view title menu."
         }
       }
     },
@@ -323,6 +329,14 @@
       {
         "command": "font-awesome.hideIconHover",
         "title": "✓⠀Icon Hover"
+      },
+      {
+        "command": "font-awesome.showAnimations",
+        "title": "⠀⠀Animations"
+      },
+      {
+        "command": "font-awesome.hideAnimations",
+        "title": "✓⠀Animations"
       },
       {
         "command": "font-awesome.openSettings",
@@ -417,6 +431,14 @@
           "when": "false"
         },
         {
+          "command": "font-awesome.showAnimations",
+          "when": "false"
+        },
+        {
+          "command": "font-awesome.hideAnimations",
+          "when": "false"
+        },
+        {
           "command": "font-awesome.showSortByFeature",
           "when": "false"
         },
@@ -503,6 +525,16 @@
           "command": "font-awesome.hideIconHover",
           "when": "view == font-awesome.icons-view && showIconHover",
           "group": "a@4"
+        },
+        {
+          "command": "font-awesome.showAnimations",
+          "when": "view == font-awesome.icons-view && !showAnimations",
+          "group": "a@5"
+        },
+        {
+          "command": "font-awesome.hideAnimations",
+          "when": "view == font-awesome.icons-view && showAnimations",
+          "group": "a@5"
         },
         {
           "command": "font-awesome.openSettings",

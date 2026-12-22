@@ -1,7 +1,7 @@
+import { reducedMotion } from "./motion.js";
+
 const SWITCH_INTERVAL = 750;
 const FADE_OUT = 150;
-
-const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 let stop = null;
 

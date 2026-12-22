@@ -984,6 +984,30 @@ footer {
   mix-blend-mode: normal;
 }
 
+/*
+ * Animations turned off in the extension (like prefers-reduced-motion): drop the scroll-driven and
+ * view transition motion, and keep the light color, background and size transitions.
+ */
+html.reduce-motion {
+  scroll-behavior: auto;
+
+  .icons-list .icon-item {
+    animation: none;
+    translate: none;
+    box-shadow: none;
+
+    .icon,
+    .icon-name {
+      scale: none;
+    }
+  }
+
+  .info-container::before,
+  .info-container::after {
+    display: none;
+  }
+}
+
 /* The sticky panel is not animated: it only needs its own layer to stay above the cards. */
 ::view-transition-group(info-container) {
   animation: none;

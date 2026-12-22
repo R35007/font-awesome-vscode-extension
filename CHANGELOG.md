@@ -1,5 +1,6 @@
 ## v6.1.0
 
+- Added - `Animations` view title toggle and `showAnimations` setting to turn off the heavy view animations (gliding icons, scroll progress bar, loader icon swaps) and keep only simple color and size transitions, like reduced motion
 - Removed - `Reset` view title command and the right-click `Copy` menu on icons (use the snippet type dropdown to pick the format)
 - Improved - No scrollbar is shown while the loading indicator is visible
 - Added - `Enable or Disable Icon Families` view title command and `disabledIconFamilies` setting to remove icon families from the view and the snippet suggestions

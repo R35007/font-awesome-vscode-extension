@@ -172,6 +172,10 @@ const bindIconsList = () => {
   };
 
   window.addEventListener("message", ({ data: { type, value } }) => {
+    if (type === "ToggleAnimations") {
+      document.documentElement.classList.toggle("reduce-motion", value === false);
+      return;
+    }
     if (type !== "ToggleIconHover") return;
     viewState.showIconHover = value;
     updateIconTitles();

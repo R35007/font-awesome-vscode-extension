@@ -44,6 +44,9 @@ export class Settings {
   static get showIconHover() {
     return Settings.getSettings('showIconHover') as boolean;
   }
+  static get showAnimations() {
+    return Settings.getSettings('showAnimations') as boolean;
+  }
 
   static get showIconName() {
     return Settings.getSettings('showIconName') as boolean;

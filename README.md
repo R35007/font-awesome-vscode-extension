@@ -77,6 +77,7 @@ Bring your own icons and they will show up automatically in the gallery.
 | ----------------------------------------------- | ----------------------------------------------------- |
 | `font-awesome.settings.showSnippetSuggestion`   | Show icon suggestions when typing `fa:`               |
 | `font-awesome.settings.showIconHover`           | Show icon details on hover or keyboard focus; when disabled, show the icon name in a native tooltip. Also toggle from the view title menu |
+| `font-awesome.settings.showAnimations`          | Show the view animations (gliding icons, scroll progress bar, loader icon swaps). When disabled, only simple color and size changes remain, like reduced motion. Also toggle from the view title menu |
 | `font-awesome.settings.disabledIconFamilies`    | Icon families to leave out of the view and the `fa:` suggestions. Also set from **Enable or Disable Icon Families** in the view title menu |
 | `font-awesome.settings.pngIconColor`            | Icon color used when saving an icon as `.png`         |
 | `font-awesome.settings.pngDimensions`           | Width and height of the saved `.png`                  |

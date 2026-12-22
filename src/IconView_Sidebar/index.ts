@@ -108,6 +108,7 @@ export class IconsView implements vscode.WebviewViewProvider {
       showIconName,
       showCategoryBadge,
       showIconHover: Settings.showIconHover !== false,
+      showAnimations: Settings.showAnimations !== false,
       sortByFeature,
       copySnippetAs,
       snippetMode,
@@ -320,6 +321,7 @@ export class IconsView implements vscode.WebviewViewProvider {
     switch (data.type) {
       case Action.WEBVIEW_READY: {
         this.menuAction("ToggleIconHover", Settings.showIconHover !== false);
+        this.menuAction("ToggleAnimations", Settings.showAnimations !== false);
         break;
       }
       case Action.SET_VIEW_STATE: {

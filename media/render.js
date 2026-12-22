@@ -1,5 +1,6 @@
 import { viewState, iconKey, icons, setViewState } from "./state.js";
 import { allCategories, categoriesByFamily, compareLabels, filterAndSort, findIconByKey } from "./filter.js";
+import { reducedMotion } from "./motion.js";
 
 const CHUNK_SIZE = 100;
 // Every named card is captured as two textures and animated by the compositor; too many make the transition stall.
@@ -304,8 +305,7 @@ const clearCardNames = () => {
   for (const card of dom.list.children) card.style.viewTransitionName = "";
 };
 
-export const canAnimate = () =>
-  "startViewTransition" in document && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+export const canAnimate = () => "startViewTransition" in document && !reducedMotion();
 
 let transitionIds = 0;
 let latestTransition = 0;
