@@ -241,6 +241,8 @@ a:focus-visible,
   padding-top: 0;
   background: var(--vscode-sideBar-background);
   font-size: 0.7rem;
+  /* Own transition layer: view transition groups are stacked in paint order, so the panel stays above the gliding cards. */
+  view-transition-name: info-container;
 
   @media (prefers-reduced-motion: no-preference) {
     @supports (animation-timeline: scroll(root block)) {
@@ -914,6 +916,20 @@ footer {
 ::view-transition-group(*) {
   animation-duration: 0.22s;
   animation-timing-function: ease-out;
+}
+
+/* The sticky panel is not animated: it only needs its own layer to stay above the cards. */
+::view-transition-group(info-container) {
+  animation: none;
+}
+
+::view-transition-old(info-container) {
+  display: none;
+}
+
+::view-transition-new(info-container) {
+  animation: none;
+  mix-blend-mode: normal;
 }
 
 /* Empty state: the watermark fades in and out with the filtering transition. */
