@@ -239,7 +239,7 @@ a:focus-visible,
 
   &.icons-list--grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(max(90px, calc(var(--icon-size) + 40px)), 100%), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(max(80px, calc(var(--icon-size) + 40px)), 100%), 1fr));
 
     /* Wider views (above the mobile breakpoint) get roomier columns. */
     @media (min-width: 601px) {
