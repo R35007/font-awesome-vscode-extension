@@ -1,6 +1,7 @@
 import { viewState, iconKey, icons, setViewState, getSnippet, hasSnippet, loadSvg, peekSvg } from "./state.js";
 import { allCategories, categoriesByFamily, compareLabels, filterAndSort, findIconByKey } from "./filter.js";
 import { reducedMotion } from "./motion.js";
+import { setSvg } from "./sanitize.js";
 
 const CHUNK_SIZE = 100;
 // Every named card is captured as two textures and animated by the compositor; too many make the transition stall.
@@ -90,7 +91,7 @@ export const showSelected = (animate = false) => {
 
   setIconContext(dom.image, icon);
   const updateImage = (svg) => {
-    if (revision === previewRevision) dom.image.innerHTML = svg ?? "";
+    if (revision === previewRevision) setSvg(dom.image, svg);
   };
 
   previewTransition?.skipTransition();
@@ -347,14 +348,15 @@ const getCard = (icon) => {
     card.role = "option";
     card.dataset.iconName = icon.name;
     card.dataset.iconFamily = icon.family;
-    card.innerHTML = `<div class="icon"></div><div class="icon-name">${icon.label}</div><button type="button" class="fav-btn" tabindex="-1">${star}${starFilled}</button>`;
+    card.innerHTML = `<div class="icon"></div><div class="icon-name"></div><button type="button" class="fav-btn" tabindex="-1">${star}${starFilled}</button>`;
+    card.querySelector(".icon-name").textContent = icon.label;
     const image = card.firstElementChild;
     const svg = peekSvg(icon);
-    if (svg !== undefined) image.innerHTML = svg;
+    if (svg !== undefined) setSvg(image, svg);
     else {
       image.classList.add("icon--loading");
       loadSvg(icon).then((loaded) => {
-        image.innerHTML = loaded;
+        setSvg(image, loaded);
         image.classList.replace("icon--loading", "icon--reveal");
       });
     }
@@ -387,7 +389,7 @@ let lastEmptyIcon;
 
 // Only small icons that follow the text color are used, so the watermark matches the theme.
 const isWatermarkSafe = (svg) =>
-  typeof svg === "string" && svg.startsWith("<svg") && svg.length <= 6000 && svg.includes("currentColor") && !/<script|\son\w+\s*=/i.test(svg);
+  typeof svg === "string" && svg.startsWith("<svg") && svg.length <= 6000 && svg.includes("currentColor") && !/<script|<foreignObject|<iframe|<object|<embed|\son\w+\s*=|javascript:/i.test(svg);
 
 // The svg of the icons is loaded on demand, so a few random icons are asked at once and the first suitable one is used.
 const WATERMARK_CANDIDATES = 12;
@@ -407,11 +409,11 @@ const pickWatermarkIcon = async () => {
 const showEmptyState = (empty) => {
   if (empty && dom.emptyState.hidden) {
     const request = ++watermarkRequest;
-    dom.emptyIcon.innerHTML = "";
+    dom.emptyIcon.replaceChildren();
     pickWatermarkIcon().then((picked) => {
       if (request !== watermarkRequest || dom.emptyState.hidden) return;
       lastEmptyIcon = picked?.icon;
-      dom.emptyIcon.innerHTML = picked?.svg ?? "";
+      setSvg(dom.emptyIcon, picked?.svg);
     });
   }
   dom.emptyState.hidden = !empty;

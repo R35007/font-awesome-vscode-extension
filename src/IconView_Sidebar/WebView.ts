@@ -53,7 +53,7 @@ const shuffle = <T>(items: T[]): T[] => {
     return result;
 };
 
-const isLoaderSafe = (svg: string) => svg.startsWith("<svg") && svg.length <= LOADER_ICON_MAX_LENGTH && !/<script|\son\w+\s*=/i.test(svg);
+const isLoaderSafe = (svg: string) => svg.startsWith("<svg") && svg.length <= LOADER_ICON_MAX_LENGTH && !/<script|<foreignObject|<iframe|<object|<embed|\son\w+\s*=|javascript:/i.test(svg);
 
 /**
  * Picks a fresh random selection of the hand-picked solid icons on every load, in a random order, for the loader to swap between.
