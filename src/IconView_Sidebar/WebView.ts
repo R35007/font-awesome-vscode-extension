@@ -34,6 +34,8 @@ const escapeHtml = (value: unknown) => `${value ?? ""}`.replace(/[&<>"']/g, (cha
 const ICON_CHUNK_SIZE = 250;
 const LOADER_ICON_COUNT = 8;
 const LOADER_ICON_MAX_LENGTH = 3000;
+/** The family the loader icons are read from while the icons of the view are not loaded yet. */
+const LOADER_FAMILY = "Font Awesome 7 - solid";
 
 // Hand-picked solid icons that read well at a large size.
 const LOADER_ICON_NAMES = [
@@ -64,7 +66,10 @@ const getLoaderIcons = (icons: IconSnippet[]): string[] => {
     const wanted = new Set(LOADER_ICON_NAMES);
     const curated = solid.filter((icon) => wanted.has(icon.name));
 
-    const pool = shuffle(curated.length >= 2 ? curated : (solid.length >= 2 ? solid : icons).slice(0, 2000));
+    return readLoaderMarkups(shuffle(curated.length >= 2 ? curated : (solid.length >= 2 ? solid : icons).slice(0, 2000)));
+};
+
+const readLoaderMarkups = (pool: IconSnippet[] | { family: string; name: string }[]): string[] => {
     const markups: string[] = [];
     for (const icon of pool) {
         const svg = readIconSvgSync(icon);
@@ -72,6 +77,31 @@ const getLoaderIcons = (icons: IconSnippet[]): string[] => {
         if (markups.length >= LOADER_ICON_COUNT) break;
     }
     return markups;
+};
+
+const toLoaderMarkup = (markups: string[]) => markups
+    .map((markup, index) => `<span class="loader-icon"${index ? " hidden" : ""} aria-hidden="true">${markup}</span>`)
+    .join("");
+
+/** The page of a view whose icons are still being read: the same loader as the icon page, so the view does not change when the icons arrive. */
+export const getLoadingView = (webview: vscode.Webview, extensionUri: vscode.Uri, message: string) => {
+    const asUri = (file: string) => webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, "out", "webview", file));
+    const icons = readLoaderMarkups(shuffle(LOADER_ICON_NAMES).map((name) => ({ family: LOADER_FAMILY, name })));
+    return /* html */`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src ${webview.cspSource};">
+  <link href="${asUri("main-css.css")}" rel="stylesheet">
+  <title>Font Awesome</title>
+</head>
+<body>
+  <div id="loader" class="loader" role="progressbar" aria-label="${escapeHtml(message)}" hidden>${toLoaderMarkup(icons)}</div>
+  <p class="status-message" role="status">${escapeHtml(message)}</p>
+  <script type="module" src="${asUri("loading.js")}"></script>
+</body>
+</html>`;
 };
 
 /** A small page that tells the user what is happening, e.g. while the icons are still being read. */

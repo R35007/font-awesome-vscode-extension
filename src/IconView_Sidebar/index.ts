@@ -15,7 +15,7 @@ import { ZipEntry, ZipLayout, countZipTargets, formatZipSummary, getZipEntries, 
 import { SNIPPET_TYPES, SnippetType, getLabel as labelOf, getSnippet } from "../iconSnippets";
 import { readIconSvgs, withSvg } from "../iconFiles";
 import { logger } from "../logger";
-import getWebView, { getStatusView } from "./WebView";
+import getWebView, { getLoadingView, getStatusView } from "./WebView";
 
 const RENDER_DELAY_MS = 150;
 // Icons are sent to a page that is already open in messages of this size, so the page can handle them one after the other.
@@ -261,7 +261,7 @@ export class IconsView implements vscode.WebviewViewProvider {
   }
 
   private buildHtml(webview: vscode.Webview) {
-    if (!this._loaded) return getStatusView(webview, this._extensionUri, "Loading icons...");
+    if (!this._loaded) return getLoadingView(webview, this._extensionUri, "Loading icons...");
     if (this._icons.length) return getWebView(webview, this._extensionUri, this._icons, this.viewState);
     // A page without any icon is of no use, so it explains why and offers what can fix it.
     return this._catalog.length

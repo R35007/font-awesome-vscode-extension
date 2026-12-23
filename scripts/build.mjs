@@ -41,7 +41,7 @@ const webviewOptions = {
   legalComments: "none",
   logLevel: "info",
   // main.js loads app.js with a dynamic import, which becomes a chunk that is requested after the loader is painted.
-  entryPoints: { main: "media/main.js", "main-css": "media/main.css" },
+  entryPoints: { main: "media/main.js", loading: "media/loading.js", "main-css": "media/main.css" },
   entryNames: "[name]",
   chunkNames: "chunk-[hash]",
   outdir: "out/webview",
