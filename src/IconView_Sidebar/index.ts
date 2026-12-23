@@ -6,9 +6,11 @@ import LocalStorageService from "../LocalStorageService";
 import { Settings } from "../Settings";
 import { Action, ICONS_VIEW, IconSnippet, WebViewAPIMessage, WebViewAPIMessagePayload } from "../enum.constants.modal";
 import IconCollectionStore from "../IconCollectionStore";
-import { IconReference, filterEnabledIcons, getIcons, getJsxComponentSnippet, getTsxComponentSnippet, iconReferenceKey, isFamilyDisabled, migrateFamily, toIconReference } from "../utilities";
+import { IconReference, filterEnabledIcons, getIcons, iconReferenceKey, isFamilyDisabled, migrateFamily, toIconReference } from "../utilities";
 
 import { ZipEntry, ZipLayout, countZipTargets, createIconsZip, formatZipSummary, getZipEntries, summarizeZipEntries, toSafeFileName } from "../iconZip";
+import { SNIPPET_TYPES, SnippetType, getLabel as labelOf, getSnippet } from "../iconSnippets";
+import { readIconSvgs, withSvg } from "../iconFiles";
 import getWebView from "./WebView";
 
 const RENDER_DELAY_MS = 150;
@@ -174,26 +176,26 @@ export class IconsView implements vscode.WebviewViewProvider {
     }, RENDER_DELAY_MS);
   }
 
-  private getSnippet({ selectedIcon, copyType }: WebViewAPIMessagePayload) {
-    const snippet = selectedIcon?.[copyType];
-    if (!snippet) vscode.window.showWarningMessage(`${selectedIcon?.label ?? "Icon"} has no ${copyType} snippet`);
-    return snippet as string | undefined;
+  private async getSnippet({ selectedIcon, copyType }: WebViewAPIMessagePayload) {
+    const snippet = selectedIcon && SNIPPET_TYPES.includes(copyType as SnippetType) ? getSnippet(await withSvg(selectedIcon), copyType as SnippetType) : undefined;
+    if (!snippet) vscode.window.showWarningMessage(`${selectedIcon ? labelOf(selectedIcon) : "Icon"} has no ${copyType} snippet`);
+    return snippet;
   }
 
   private async copyIcon(payload: WebViewAPIMessagePayload) {
-    const snippet = this.getSnippet(payload);
+    const snippet = await this.getSnippet(payload);
     if (!snippet) return;
     try {
       await vscode.env.clipboard.writeText(snippet);
       this.addRecentIcon(payload.selectedIcon);
-      vscode.window.showInformationMessage(`${payload.selectedIcon.label} icon - ${payload.copyType} copied to clipboard 📋`);
+      vscode.window.showInformationMessage(`${labelOf(payload.selectedIcon)} icon - ${payload.copyType} copied to clipboard 📋`);
     } catch (error) {
       vscode.window.showErrorMessage(`Could not copy the icon snippet: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
 
   private async insertIcon(payload: WebViewAPIMessagePayload) {
-    const snippet = this.getSnippet(payload);
+    const snippet = await this.getSnippet(payload);
     if (!snippet) return;
 
     const editor = vscode.window.activeTextEditor;
@@ -205,7 +207,7 @@ export class IconsView implements vscode.WebviewViewProvider {
     const inserted = await editor.edit((builder) => editor.selections.forEach((selection) => builder.replace(selection, snippet)));
     if (inserted) {
       this.addRecentIcon(payload.selectedIcon);
-      vscode.window.setStatusBarMessage(`${payload.selectedIcon.label} icon - ${payload.copyType} inserted`, 3000);
+      vscode.window.setStatusBarMessage(`${labelOf(payload.selectedIcon)} icon - ${payload.copyType} inserted`, 3000);
       // Moves the keyboard focus from the view back to the editor so typing continues where the snippet was inserted.
       await vscode.window.showTextDocument(editor.document, { viewColumn: editor.viewColumn, preserveFocus: false });
     }
@@ -234,11 +236,12 @@ export class IconsView implements vscode.WebviewViewProvider {
     });
   }
 
-  public async saveIcon(selectedIcon: IconSnippet = this.viewState.selectedIcon) {
+  public async saveIcon(icon: IconSnippet = this.viewState.selectedIcon) {
+    const selectedIcon = await withSvg(icon);
     const savedPathUri = await vscode.window.showSaveDialog({
       defaultUri: vscode.Uri.parse(`./${selectedIcon.name}`),
       filters: sharp ? { Vector: ["svg"], Image: ["png"], React: ["jsx", "tsx"] } : { Vector: ["svg"], React: ["jsx", "tsx"] },
-      title: `Save ${selectedIcon.label} (${selectedIcon.name}) icon`,
+      title: `Save ${labelOf(selectedIcon)} (${selectedIcon.name}) icon`,
     });
 
     if (!savedPathUri) return;
@@ -284,12 +287,12 @@ export class IconsView implements vscode.WebviewViewProvider {
 
     // Save as .jsx file
     if (extension === ".jsx") {
-      await vscode.workspace.fs.writeFile(savedPathUri, new TextEncoder().encode(getJsxComponentSnippet(selectedIcon.name, selectedIcon.svg)));
+      await vscode.workspace.fs.writeFile(savedPathUri, new TextEncoder().encode(getSnippet(selectedIcon, "jsx")));
     }
 
     // Save as .tsx file
     if (extension === ".tsx") {
-      await vscode.workspace.fs.writeFile(savedPathUri, new TextEncoder().encode(getTsxComponentSnippet(selectedIcon.name, selectedIcon.svg)));
+      await vscode.workspace.fs.writeFile(savedPathUri, new TextEncoder().encode(getSnippet(selectedIcon, "tsx")));
     }
 
     this.addRecentIcon(selectedIcon);
@@ -331,8 +334,20 @@ export class IconsView implements vscode.WebviewViewProvider {
         this._filterRequests.get(requestId)?.(icons);
         break;
       }
+      case Action.GET_ICON_SVGS: {
+        this.sendIconSvgs(data.payload as unknown as { icons: IconReference[] });
+        break;
+      }
     }
   };
+
+  /** The page only holds the names of the built-in icons; it asks for the svg of the icons it is about to show. */
+  private async sendIconSvgs({ icons }: { icons: IconReference[] }) {
+    const requested = (Array.isArray(icons) ? icons : []).filter((icon) => typeof icon?.name === "string" && typeof icon?.family === "string");
+    // Every requested icon is answered, even when its file cannot be read, so the page never waits for it.
+    const svgs = await readIconSvgs(requested).catch(() => requested.map(() => ""));
+    this.menuAction("IconSvgs", requested.map(({ name, family }, index) => ({ name, family, svg: svgs[index] })));
+  }
 
   public async downloadIconArchive() {
     const savedPathUri = await vscode.window.showSaveDialog({
@@ -343,11 +358,14 @@ export class IconsView implements vscode.WebviewViewProvider {
 
     if (!savedPathUri) return;
 
-    const archive = this._icons
+    const selected = this._icons
       .filter(icon => this.viewState.iconFamily === 'all' ? true : icon.family === this.viewState.iconFamily)
       .filter(icon => this.viewState.iconCategory === 'all' ? true : icon.categories.find(category => category.toLowerCase() === this.viewState.iconCategory.toLowerCase()));
 
     try {
+      // The archive can be imported again as custom icons, which need their svg inside the file.
+      const svgs = await readIconSvgs(selected);
+      const archive = selected.map((icon, index) => ({ ...icon, svg: svgs[index] }));
       await vscode.workspace.fs.writeFile(
         savedPathUri,
         new TextEncoder().encode(JSON.stringify(archive, null, vscode.window.activeTextEditor?.options.tabSize || 2))

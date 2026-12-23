@@ -6,3 +6,4 @@ package-lock.json
 **.vsix
 **.css.map
 svgs
+media/generated

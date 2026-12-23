@@ -6,6 +6,8 @@ import LocalStorageService from './LocalStorageService';
 import { Settings } from './Settings';
 import { Commands } from './enum.constants.modal';
 import { getIconFamilies, getIcons, isFamilyDisabled } from './utilities';
+import { getSnippet, hasSnippet } from './iconSnippets';
+import { readIconSvgs } from './iconFiles';
 import { registerIconsMcpServer } from './mcp/IconsMcpServer';
 
 // Lets deactivate() save collection changes that are still waiting for their delay.
@@ -281,25 +283,33 @@ export async function activate(context: vscode.ExtensionContext) {
         return completionIndex.entries;
     };
 
-    const getIconSnippets = (position: vscode.Position, query: string): vscode.CompletionList => {
+    const getIconSnippets = async (position: vscode.Position, query: string): Promise<vscode.CompletionList> => {
         const text = query.toLowerCase();
         const range = new vscode.Range(position.line, position.character - query.length - 3, position.line, position.character);
-        const items: vscode.CompletionItem[] = [];
+        const matches: { icon: typeof icons[0]; family: string; type: typeof snippetTypes[number] }[] = [];
 
         for (const { icon, family, key } of getCompletionEntries()) {
             // A query with a colon already names the snippet type, so it is matched against the full suggestion.
-            const types = snippetTypes.filter(type => typeof icon[type] === "string" && (!text.includes(":") ? key.includes(text) : `${key}:${type}`.includes(text)));
-            for (const type of types) {
-                const label = `fa:${icon.name}:${family}:${type}`;
-                const completionItem = new vscode.CompletionItem(label, vscode.CompletionItemKind.Property);
-                completionItem.insertText = icon[type] as string;
-                completionItem.filterText = label.toLowerCase();
-                completionItem.sortText = String(items.length).padStart(5, "0");
-                completionItem.range = range;
-                items.push(completionItem);
-            }
-            if (items.length >= MAX_COMPLETION_ITEMS) break;
+            const types = snippetTypes.filter(type => hasSnippet(icon, type) && (!text.includes(":") ? key.includes(text) : `${key}:${type}`.includes(text)));
+            for (const type of types) matches.push({ icon, family, type });
+            if (matches.length >= MAX_COMPLETION_ITEMS) break;
         }
+
+        // The svg of the built-in icons is only read for the icons that are suggested.
+        const needsSvg = [...new Set(matches.filter(({ type }) => type !== "class").map(({ icon }) => icon))];
+        const svgs = new Map(needsSvg.map((icon, index) => [icon, index]));
+        const loaded = await readIconSvgs(needsSvg);
+
+        const items = matches.map(({ icon, family, type }, index) => {
+            const label = `fa:${icon.name}:${family}:${type}`;
+            const completionItem = new vscode.CompletionItem(label, vscode.CompletionItemKind.Property);
+            const svgIndex = svgs.get(icon);
+            completionItem.insertText = getSnippet(svgIndex === undefined ? icon : { ...icon, svg: loaded[svgIndex] }, type);
+            completionItem.filterText = label.toLowerCase();
+            completionItem.sortText = String(index).padStart(5, "0");
+            completionItem.range = range;
+            return completionItem;
+        });
 
         // The list is incomplete, so VS Code asks again while the user keeps typing.
         return new vscode.CompletionList(items, true);
@@ -307,7 +317,7 @@ export async function activate(context: vscode.ExtensionContext) {
 
     const snipperLangs = ['javascript', 'javascriptreact', 'typescript', 'typescriptreact', 'svg', 'xml', 'html', 'less', 'scss', 'sass', 'css'];
     context.subscriptions.push(...snipperLangs.map(lang => vscode.languages.registerCompletionItemProvider(lang, {
-        provideCompletionItems: (document, position) => {
+        provideCompletionItems: async (document, position) => {
             if (!Settings.showSnippetSuggestion) return [];
             // get all text until the `position` and check if it ends with `fa:` followed by the text typed so far
             const linePrefix = document.lineAt(position).text.slice(0, position.character);

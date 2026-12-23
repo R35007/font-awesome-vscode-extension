@@ -1,7 +1,7 @@
 {
   "name": "font-awesome",
   "displayName": "Font Awesome",
-  "description": "Browse 50,000+ icons from Font Awesome and popular libraries in VS Code. MCP tools help AI find and use icons in your pages. Search, copy, save, or add custom folders, archives, and icon objects.",
+  "description": "Browse 50,000+ free icons from multiple popular libraries in VS Code. MCP tools help AI find and use icons in your pages. Search, copy, save, or add custom folders, archives, and icon objects.",
   "version": "7.0.0",
   "icon": "images/logo.png",
   "publisher": "Thinker",
@@ -207,6 +207,12 @@
               "base64": {
                 "type": "string"
               },
+              "tsx": {
+                "type": "string"
+              },
+              "jsx": {
+                "type": "string"
+              },
               "categories": {
                 "type": "array",
                 "minimum": 1,
@@ -223,13 +229,10 @@
             },
             "required": [
               "name",
-              "label",
-              "family",
-              "categories",
               "svg"
             ]
           },
-          "description": "Provide a Custom Icons object that contains list of icon details"
+          "description": "Provide a Custom Icons object that contains list of icon details. Only `name` and `svg` are required; the label (Title Case of the name), html, base64, react, vue, tsx and jsx snippets are generated when missing."
         },
         "font-awesome.settings.showSnippetSuggestion": {
           "order": 6,
@@ -787,8 +790,8 @@
   },
   "scripts": {
     "vscode:prepublish": "npm run compile",
-    "compile": "tsc -p ./",
-    "watch": "tsc -watch -p ./",
+    "compile": "tsc -p ./ && tsc -p ./tsconfig.webview.json",
+    "watch": "tsc -p ./tsconfig.webview.json && tsc -watch -p ./",
     "mcp:inspect": "npm run compile && npx --yes @modelcontextprotocol/inspector@latest --catalog .mcp/inspector-catalog.json",
     "pretest": "npm run compile && npm run lint",
     "lint": "eslint src",

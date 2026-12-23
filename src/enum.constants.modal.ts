@@ -48,6 +48,7 @@ export enum Action {
     SET_FAVORITES = "SET_FAVORITES",
     WEBVIEW_READY = "WEBVIEW_READY",
     FILTERED_ICONS = "FILTERED_ICONS",
+    GET_ICON_SVGS = "GET_ICON_SVGS",
 }
 
 export interface WebViewAPIMessagePayload {
@@ -64,14 +65,18 @@ export interface WebViewAPIMessage {
 
 export interface IconSnippet {
     name: string,
-    label: string,
     family: string,
-    svg: string,
+    /** Built-in icons keep their svg in `icons/<family>/<name>.svg` and only carry it once it was read; custom icons always carry it. */
+    svg?: string,
     categories: string[],
     keywords: string[],
     class?: string,
     objectID?: string,
     unicode?: string,
+    ranking?: string,
+    /** Generated from the name when missing. */
+    label?: string,
+    /** The snippets below are generated from the svg when missing; a given value is used as it is. */
     html?: string,
     react?: string,
     tsx?: string,

@@ -1,9 +1,10 @@
 import { crc32, deflateRawSync } from "zlib";
+import { readIconSvg } from "./iconFiles";
 
 export interface ZipIcon {
   name: string;
   family: string;
-  svg: string;
+  svg?: string;
   categories: string[];
 }
 
@@ -62,7 +63,8 @@ export const getZipEntries = (icons: ZipIcon[], { onlyCategory, layout = "nested
   const used = new Set<string>();
 
   for (const icon of icons) {
-    if (!icon.svg) continue;
+    // An icon that has no svg value reads it from its svg file; only an empty svg is skipped.
+    if (icon.svg === "") continue;
     const categories = icon.categories?.length ? [...new Set(icon.categories)] : ["others"];
     const targets = layout === "flat" ? [""] : onlyCategory ? [onlyCategory] : layout === "unique" ? categories.slice(0, 1) : categories;
     for (const category of targets) {
@@ -113,22 +115,26 @@ const toDosDateTime = (date: Date) => ({
  * Zips the icons into one buffer. The full icon set has more than 65,535 files, so the ZIP64 end records are written when needed.
  * Each icon is compressed once, even when it is stored in several categories, and the event loop is released regularly.
  */
-export const createIconsZip = async (entries: ZipEntry[]): Promise<Buffer> => {
+export const createIconsZip = async (entries: ZipEntry[], loadSvg: (icon: ZipIcon) => Promise<string> = readIconSvg): Promise<Buffer> => {
   const { time, date } = toDosDateTime(new Date());
   const parts: Buffer[] = [];
   const directory: Buffer[] = [];
-  const compressed = new Map<ZipIcon, { data: Buffer; crc: number; size: number }>();
+  const compressed = new Map<ZipIcon, { data: Buffer; crc: number; size: number } | undefined>();
   let offset = 0;
+  let count = 0;
 
   for (const [index, { path, icon }] of entries.entries()) {
     if (index % YIELD_EVERY === YIELD_EVERY - 1) await new Promise((resolve) => setImmediate(resolve));
 
-    let file = compressed.get(icon);
-    if (!file) {
-      const raw = Buffer.from(icon.svg, "utf8");
-      file = { data: deflateRawSync(raw), crc: crc32(raw), size: raw.length };
-      compressed.set(icon, file);
+    if (!compressed.has(icon)) {
+      const svg = await loadSvg(icon);
+      const raw = Buffer.from(svg, "utf8");
+      compressed.set(icon, svg ? { data: deflateRawSync(raw), crc: crc32(raw), size: raw.length } : undefined);
     }
+    const file = compressed.get(icon);
+    // An icon whose svg cannot be read is left out instead of adding an empty file.
+    if (!file) continue;
+    count++;
 
     const name = Buffer.from(path, "utf8");
     const header = Buffer.alloc(30);
@@ -165,7 +171,6 @@ export const createIconsZip = async (entries: ZipEntry[]): Promise<Buffer> => {
   }
 
   const directorySize = directory.reduce((sum, buffer) => sum + buffer.length, 0);
-  const count = entries.length;
   const end = Buffer.alloc(22);
   end.writeUInt32LE(0x06054b50, 0);
   end.writeUInt16LE(Math.min(count, ENTRIES_LIMIT), 8);

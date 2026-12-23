@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 import { IconSnippet } from "../enum.constants.modal";
+import { readIconSvgSync } from "../iconFiles";
 
 const ViewType = {
     Staggered: "staggered",
@@ -52,21 +53,27 @@ const shuffle = <T>(items: T[]): T[] => {
     return result;
 };
 
-const isLoaderSafe = (icon: IconSnippet) =>
-    typeof icon.svg === "string" && icon.svg.startsWith("<svg") && icon.svg.length <= LOADER_ICON_MAX_LENGTH && !/<script|\son\w+\s*=/i.test(icon.svg);
+const isLoaderSafe = (svg: string) => svg.startsWith("<svg") && svg.length <= LOADER_ICON_MAX_LENGTH && !/<script|\son\w+\s*=/i.test(svg);
 
 /**
  * Picks a fresh random selection of the hand-picked solid icons on every load, in a random order, for the loader to swap between.
  * Falls back to random solid (or any) icons when the curated ones are not in the list, e.g. when only the favorites are shown.
+ * The svg is read from the icon file, so only the few icons that are picked are read.
  */
 const getLoaderIcons = (icons: IconSnippet[]): string[] => {
     const isSolid = (icon: IconSnippet) => /font awesome.*solid/i.test(icon.family ?? "");
     const solid = icons.filter(isSolid);
     const wanted = new Set(LOADER_ICON_NAMES);
-    const curated = solid.filter((icon) => wanted.has(icon.name) && isLoaderSafe(icon));
+    const curated = solid.filter((icon) => wanted.has(icon.name));
 
-    const pool = curated.length >= 2 ? curated : shuffle((solid.length >= 2 ? solid : icons).slice(0, 2000)).filter(isLoaderSafe);
-    return shuffle(pool).slice(0, LOADER_ICON_COUNT).map((icon) => icon.svg);
+    const pool = shuffle(curated.length >= 2 ? curated : (solid.length >= 2 ? solid : icons).slice(0, 2000));
+    const markups: string[] = [];
+    for (const icon of pool) {
+        const svg = readIconSvgSync(icon);
+        if (isLoaderSafe(svg)) markups.push(svg);
+        if (markups.length >= LOADER_ICON_COUNT) break;
+    }
+    return markups;
 };
 
 export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconSnippet[], viewState: any) => {

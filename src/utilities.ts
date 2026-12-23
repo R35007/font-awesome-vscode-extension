@@ -2,6 +2,7 @@ import * as fs from "fs";
 import * as path from "path";
 import { Settings } from "./Settings";
 import { IconSnippet, PathDetails } from "./enum.constants.modal";
+import { toLabel } from "./iconSnippets";
 
 import * as vscode from "vscode";
 
@@ -34,14 +35,11 @@ const getBuiltInIcons = async (): Promise<IconSnippet[]> => {
         if (!Array.isArray(icons)) throw new Error("expected a list of icons");
         const fallbackFamily = path.basename(file, ".json");
         return icons.map((icon: IconSnippet) => {
-          const builtIn = {
-            ...icon,
-            family: icon.family || fallbackFamily,
-            categories: icon.categories?.length ? icon.categories : ["others"],
-            keywords: icon.keywords ?? [],
-          };
-          builtInIcons.add(builtIn);
-          return builtIn;
+          icon.family ||= fallbackFamily;
+          icon.categories = icon.categories?.length ? icon.categories : ["others"];
+          icon.keywords ??= [];
+          builtInIcons.add(icon);
+          return icon;
         });
       } catch (err: any) {
         vscode.window.showErrorMessage(`Could not load icons/${file}: ${err.message}`);
@@ -139,21 +137,6 @@ const distinct = (value: string[] = []) => [...new Set(value)];
 
 const sanitizedKeywords = (keywords: string[] = []) => distinct(keywords.map(kw => kw.toLowerCase()).filter(Boolean));
 
-export const getJsxComponentSnippet = (iconName: string, svg: string) => `export function ${toComponentNameCase(iconName)} (props) {
-  return (
-    ${svg.replace("<svg", "<svg {...props} ")}
-  )
-}`;
-
-export const getTsxComponentSnippet = (iconName: string, svg: string) => `import type { SVGProps } from "react";
-
-export function ${toComponentNameCase(iconName)} (props: SVGProps<SVGSVGElement>) {
-return (
-  ${svg.replace("<svg", "<svg {...props} ")}
-  )
-}`;
-
-
 export const getStats = (directoryPath: string, rootFolderPath: string): PathDetails | undefined => {
   if (fs.existsSync(directoryPath)) {
     const stats = fs.statSync(directoryPath);
@@ -247,13 +230,11 @@ const getCustomIconSetsFromFolder = async (customIconsFolderPath: string, skippe
     try {
       const svg = extension === ".svg" ? getSVGTextFromSVGFile(filePath) : await getSVGTextFromImageFile(filePath);
       if (!svg.trim()) throw new Error("the file is empty");
-      const base64 = "data:image/svg+xml;base64," + Buffer.from(svg).toString("base64");
 
       customIcons.push({
         name: iconName!.replace(/\s/g, "-").toLowerCase(),
         label: iconName!,
         svg,
-        base64,
         family: family || "others",
         keywords: [iconName, family, category].filter(Boolean).map((kw) => kw?.replace(/\s/g, "-").toLowerCase()) as string[],
         categories: [category || "others"].filter(Boolean).map((kw) => kw?.replace(/\s/g, "-").toLowerCase()) as string[],
@@ -281,21 +262,18 @@ const toCustomIcon = (icon: Record<string, any>): IconSnippet | undefined => {
   const name = typeof icon?.name === "string" ? icon.name.trim() : "";
   if (!name || typeof icon.svg !== "string" || !icon.svg.trim()) return undefined;
 
-  const label = typeof icon.label === "string" && icon.label ? icon.label : name;
+  const label = typeof icon.label === "string" && icon.label ? icon.label : toLabel(name);
   const categories: string[] = Array.isArray(icon.categories) && icon.categories.length ? icon.categories.map(String) : ["others"];
   const keywords = sanitizedKeywords([...(Array.isArray(icon.keywords) ? icon.keywords.map(String) : []), name, label, ...categories]);
 
+  // react, tsx, jsx, html, base64 and vue are generated when the icon is copied, unless the icon gives them.
   return {
     ...icon,
     name,
-    label,
     family: icon.family || "others",
     svg: icon.svg,
     categories,
     keywords,
-    react: icon.react ?? `<${toComponentNameCase(name)} />`,
-    tsx: icon.tsx ?? getTsxComponentSnippet(name, icon.svg),
-    jsx: icon.jsx ?? getJsxComponentSnippet(name, icon.svg),
   };
 };
 

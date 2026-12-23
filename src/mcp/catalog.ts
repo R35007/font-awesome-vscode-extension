@@ -4,9 +4,10 @@
  */
 import * as fs from "fs";
 import * as path from "path";
+import { SNIPPET_TYPES, SnippetType, getLabel, getSnippet as generateSnippet, hasSnippet } from "../iconSnippets";
+import { readIconSvg } from "../iconFiles";
 
-export const SNIPPET_TYPES = ["svg", "name", "base64", "react", "tsx", "jsx", "class", "html", "vue", "unicode"] as const;
-export type SnippetType = (typeof SNIPPET_TYPES)[number];
+export { SNIPPET_TYPES, SnippetType };
 
 export const PAGE_SIZE = 5;
 /** The category (or family) value that means "do not filter". */
@@ -91,7 +92,7 @@ export interface EnabledView {
 
 const EMPTY_STATE: McpState = { version: 1, disabledFamilies: [], customIcons: [] };
 const MAX_CACHED_FILES = 2;
-const INDEX_VERSION = 1;
+const INDEX_VERSION = 3;
 
 type CachedRow = [file: number, position: number, name: string, labelKey: string, family: number, categories: string[], snippets: number];
 interface CachedIndex {
@@ -106,21 +107,28 @@ const compareText = (a: string, b: string) => a.localeCompare(b, undefined, { se
 const iconKey = (family: string, name: string) => `${family}\u0000${name}`;
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
+/** Snippets that the icon does not store are generated from its svg, so the family is needed for the icons that lack one. */
+const withFamily = (icon: StateIcon, family: string) => (icon.family ? icon : { ...icon, family });
+
 const getSnippet = (icon: StateIcon, type: SnippetType): string => {
-  const value = icon[type];
-  return typeof value === "string" ? value : "";
+  const source = icon as unknown as Parameters<typeof generateSnippet>[0];
+  return generateSnippet(source, type);
 };
 
 const snippetMask = (icon: StateIcon) =>
-  SNIPPET_TYPES.reduce((mask, type, index) => (getSnippet(icon, type).trim() ? mask | (1 << index) : mask), 0);
+  SNIPPET_TYPES.reduce((mask, type, index) => (hasSnippet(icon as unknown as Parameters<typeof hasSnippet>[0], type) ? mask | (1 << index) : mask), 0);
 
 const isEmpty = (value: unknown) => value === undefined || value === null || value === "" || (Array.isArray(value) && !value.length);
 
 const toIconObject = (icon: StateIcon, entry: Entry, full: boolean): IconObject => {
-  const result: IconObject = { name: entry.name, label: typeof icon.label === "string" && icon.label ? icon.label : entry.name, family: entry.family, categories: entry.categories };
+  const result: IconObject = { name: entry.name, label: getLabel(icon as { name: string; label?: string }), family: entry.family, categories: entry.categories };
   const fields = full ? Object.keys(icon) : ["unicode", "class", "keywords"];
   for (const field of fields) if (!(field in result) && !isEmpty(icon[field])) result[field] = icon[field];
   result.snippetTypes = SNIPPET_TYPES.filter((_, index) => entry.snippets & (1 << index));
+  if (full) {
+    const source = withFamily(icon, entry.family);
+    for (const type of result.snippetTypes as SnippetType[]) if (!(type in result)) result[type] = getSnippet(source, type);
+  }
   return result;
 };
 
@@ -139,15 +147,16 @@ const toDetails = (icon: StateIcon, entry: Entry): IconMatch["details"] => {
 const toEntry = (icon: StateIcon, fallbackFamily: string, position: number, file?: string): Entry | undefined => {
   if (!icon || typeof icon.name !== "string" || !icon.name) return undefined;
   const categories = Array.isArray(icon.categories) && icon.categories.length ? icon.categories : ["others"];
+  const family = typeof icon.family === "string" && icon.family ? icon.family : fallbackFamily;
   return {
     file,
     position,
     name: icon.name,
     nameKey: toKey(icon.name),
-    labelKey: toKey(icon.label ?? icon.name),
-    family: typeof icon.family === "string" && icon.family ? icon.family : fallbackFamily,
+    labelKey: toKey(getLabel(icon as { name: string; label?: string })),
+    family,
     categories: categories.map((category) => String(category).toLowerCase()),
-    snippets: snippetMask(icon),
+    snippets: snippetMask(withFamily(icon, family)),
   };
 };
 
@@ -359,6 +368,12 @@ export class IconCatalog {
     return entry.custom ?? (await this.readFile(entry.file!))[entry.position];
   }
 
+  /** The icon with its svg: built-in icons keep it in `<family>/<name>.svg` instead of the icon file. */
+  private async loadIconWithSvg(entry: Entry): Promise<StateIcon> {
+    const icon = await this.loadIcon(entry);
+    return entry.custom || typeof icon.svg === "string" ? icon : { ...icon, svg: await readIconSvg({ name: entry.name, family: entry.family }, this.iconsFolder) };
+  }
+
   /** The icons of one category of one enabled family, or of all its categories for the category `all`. A disabled or unknown family or category gives `undefined`. */
   private async findCategory(family: string, category: string) {
     const view = await this.getEnabledView();
@@ -383,7 +398,7 @@ export class IconCatalog {
   async getIcon(family: string, category: string, name: string): Promise<IconObject | undefined> {
     const found = await this.findCategory(family, category);
     const entry = found?.entries.find((item) => item.name.toLowerCase() === name.toLowerCase());
-    return entry ? toIconObject(await this.loadIcon(entry), entry, true) : undefined;
+    return entry ? toIconObject(await this.loadIconWithSvg(entry), entry, true) : undefined;
   }
 
   /** Suggestions for an argument of the prompt or the resource templates; `context` holds the arguments that are already filled in. */
@@ -437,13 +452,13 @@ export class IconCatalog {
   private async loadIcons(entries: Entry[], type: SnippetType): Promise<IconMatch[]> {
     const icons: IconMatch[] = [];
     for (const entry of entries) {
-      const icon = await this.loadIcon(entry);
+      const icon = await this.loadIconWithSvg(entry);
       icons.push({
         name: entry.name,
-        label: typeof icon.label === "string" && icon.label ? icon.label : entry.name,
+        label: getLabel(icon as { name: string; label?: string }),
         family: entry.family,
         categories: Array.isArray(icon.categories) && icon.categories.length ? icon.categories.map(String) : ["others"],
-        snippet: getSnippet(icon, type),
+        snippet: getSnippet(withFamily(icon, entry.family), type),
         details: toDetails(icon, entry),
       });
     }

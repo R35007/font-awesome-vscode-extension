@@ -71,6 +71,10 @@ Bring your own icons and they will show up automatically in the gallery.
 - Add archive paths in `font-awesome.settings.customIconsArchivePaths`. The archives are `.json` files such as `archive.json`.
 - Provide an icon object in `font-awesome.settings.customIcons`.
 
+An icon needs only a `name` and an `svg`. The label (Title Case of the name) and the `html`, `base64`, `react`, `vue`, `tsx` and `jsx` snippets are generated when you copy or insert the icon. Add any of these fields to an icon to use your own value instead.
+
+The built-in icons are different: their svg is not in the `icons/*.json` files but in `icons/<family>/<name>.svg`, and is read when it is needed.
+
 ## AI chat tools
 
 The extension adds a **Font Awesome Icons** MCP server, so AI chat can look up real icon snippets instead of guessing them. VS Code asks you to trust the server the first time it starts. Check it with **MCP: List Servers**.

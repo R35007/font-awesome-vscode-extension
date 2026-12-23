@@ -1,4 +1,4 @@
-import { viewState, iconKey, icons, setViewState } from "./state.js";
+import { viewState, iconKey, icons, setViewState, getSnippet, hasSnippet, loadSvg, peekSvg } from "./state.js";
 import { allCategories, categoriesByFamily, compareLabels, filterAndSort, findIconByKey } from "./filter.js";
 import { reducedMotion } from "./motion.js";
 
@@ -49,7 +49,7 @@ export const updateSliderFill = () => {
 const setIconContext = (element, icon) => {
   const context = { webviewSection: "icon", preventDefaultContextMenuItems: true };
   for (const { value } of dom.snippetType.options) {
-    context[`hasIconSnippet_${value}`] = typeof icon?.[value] === "string" && icon[value].length > 0;
+    context[`hasIconSnippet_${value}`] = !!icon && hasSnippet(icon, value);
   }
   element.dataset.vscodeContext = JSON.stringify(context);
 };
@@ -71,20 +71,27 @@ export const showSelected = (animate = false) => {
   updateBadgesToggle();
 
   setIconContext(dom.image, icon);
-  const updateImage = () => {
-    if (revision === previewRevision) dom.image.innerHTML = icon.svg ?? "";
+  const updateImage = (svg) => {
+    if (revision === previewRevision) dom.image.innerHTML = svg ?? "";
   };
 
   previewTransition?.skipTransition();
   previewTransition = null;
+  // The svg of a built-in icon is read from its file; the preview of the previous icon stays until it arrives.
+  const known = peekSvg(icon);
+  if (known === undefined) {
+    dom.image.classList.remove("selected-icon-image--transitioning");
+    loadSvg(icon).then((svg) => updateImage(svg));
+    return;
+  }
   if (!animate || !canAnimate() || !dom.image.getClientRects().length || !dom.image.querySelector("svg")) {
     dom.image.classList.remove("selected-icon-image--transitioning");
-    updateImage();
+    updateImage(known);
     return;
   }
 
   dom.image.classList.add("selected-icon-image--transitioning");
-  previewTransition = document.startViewTransition(updateImage);
+  previewTransition = document.startViewTransition(() => updateImage(known));
   previewTransition.ready.catch((error) => {
     if (error.name !== "AbortError") console.error("Icon preview transition could not start", error);
   });
@@ -182,7 +189,7 @@ const tooltipRows = (icon) => [
   ["Categories", icon.categories?.join(", ")]
 ].filter(([, value]) => value);
 
-export const showTooltip = (card) => {
+export const showTooltip = (card, svgLoaded = false) => {
   const icon = findIcon(card.dataset.iconName, card.dataset.iconFamily);
   if (!icon) return;
   hideTooltip();
@@ -208,7 +215,12 @@ export const showTooltip = (card) => {
 
   // Snippet types that are not already listed above get a collapsed accordion with the content.
   const type = viewState.copySnippetAs;
-  const snippet = typeof icon[type] === "string" ? icon[type] : "";
+  const svg = peekSvg(icon);
+  if (svg === undefined && !svgLoaded && !["name", "class", "unicode"].includes(type)) {
+    // The snippet is built from the svg, so the tooltip is shown again once the svg is there.
+    loadSvg(icon).then(() => tooltipCard === card && showTooltip(card, true));
+  }
+  const snippet = svg === undefined ? "" : getSnippet({ ...icon, svg }, type);
   if (snippet && !["name", "class", "unicode"].includes(type)) {
     const accordion = document.createElement("details");
     const code = Object.assign(document.createElement("code"), {
@@ -317,7 +329,11 @@ const getCard = (icon) => {
     card.role = "option";
     card.dataset.iconName = icon.name;
     card.dataset.iconFamily = icon.family;
-    card.innerHTML = `<div class="icon">${icon.svg}</div><div class="icon-name">${icon.label}</div><button type="button" class="fav-btn" tabindex="-1">${star}${starFilled}</button>`;
+    card.innerHTML = `<div class="icon"></div><div class="icon-name">${icon.label}</div><button type="button" class="fav-btn" tabindex="-1">${star}${starFilled}</button>`;
+    const image = card.firstElementChild;
+    const svg = peekSvg(icon);
+    if (svg !== undefined) image.innerHTML = svg;
+    else loadSvg(icon).then((loaded) => (image.innerHTML = loaded));
     setIconContext(card, icon);
     cards.set(key, card);
   }
@@ -346,22 +362,33 @@ let cursor = 0;
 let lastEmptyIcon;
 
 // Only small icons that follow the text color are used, so the watermark matches the theme.
-const isWatermarkSafe = (icon) =>
-  typeof icon.svg === "string" && icon.svg.startsWith("<svg") && icon.svg.length <= 6000 && icon.svg.includes("currentColor") && !/<script|\son\w+\s*=/i.test(icon.svg);
+const isWatermarkSafe = (svg) =>
+  typeof svg === "string" && svg.startsWith("<svg") && svg.length <= 6000 && svg.includes("currentColor") && !/<script|\son\w+\s*=/i.test(svg);
 
-const pickWatermarkIcon = () => {
-  for (let attempt = 0; attempt < 200; attempt++) {
+// The svg of the icons is loaded on demand, so a few random icons are asked at once and the first suitable one is used.
+const WATERMARK_CANDIDATES = 12;
+let watermarkRequest = 0;
+
+const pickWatermarkIcon = async () => {
+  const candidates = new Set();
+  for (let attempt = 0; attempt < WATERMARK_CANDIDATES * 4 && candidates.size < WATERMARK_CANDIDATES; attempt++) {
     const icon = icons[Math.floor(Math.random() * icons.length)];
-    if (icon && icon !== lastEmptyIcon && isWatermarkSafe(icon)) return icon;
+    if (icon && icon !== lastEmptyIcon) candidates.add(icon);
   }
-  return icons.find(isWatermarkSafe);
+  const loaded = await Promise.all([...candidates].map(async (icon) => ({ icon, svg: await loadSvg(icon) })));
+  return loaded.find(({ svg }) => isWatermarkSafe(svg));
 };
 
 /** Shows a large watermark icon instead of an empty list. A new random icon is picked each time the empty state appears. */
 const showEmptyState = (empty) => {
   if (empty && dom.emptyState.hidden) {
-    lastEmptyIcon = pickWatermarkIcon();
-    dom.emptyIcon.innerHTML = lastEmptyIcon?.svg ?? "";
+    const request = ++watermarkRequest;
+    dom.emptyIcon.innerHTML = "";
+    pickWatermarkIcon().then((picked) => {
+      if (request !== watermarkRequest || dom.emptyState.hidden) return;
+      lastEmptyIcon = picked?.icon;
+      dom.emptyIcon.innerHTML = picked?.svg ?? "";
+    });
   }
   dom.emptyState.hidden = !empty;
 };

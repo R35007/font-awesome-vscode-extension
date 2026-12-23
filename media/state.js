@@ -1,5 +1,8 @@
 const vscode = acquireVsCodeApi();
 
+export { getSnippet, hasSnippet } from "./generated/iconSnippets.js";
+import { toLabel } from "./generated/iconSnippets.js";
+
 const SLICE_MS = 10;
 const yieldToBrowser = () => new Promise((resolve) => setTimeout(resolve));
 
@@ -8,7 +11,11 @@ const readIcons = async () => {
   const icons = [];
   let sliceStart = performance.now();
   for (const script of document.querySelectorAll("script.app-icons")) {
-    icons.push(...JSON.parse(script.textContent));
+    for (const icon of JSON.parse(script.textContent)) {
+      // The icon files only hold what cannot be derived; the label is the one derived value that is needed to list and search.
+      icon.label ||= toLabel(icon.name);
+      icons.push(icon);
+    }
     script.remove();
     if (performance.now() - sliceStart < SLICE_MS) continue;
     await yieldToBrowser();
@@ -30,3 +37,56 @@ export const setViewState = (key, value) => {
 };
 
 export const iconKey = ({ name, family }) => `${name}-${family}`;
+
+// The svg of the built-in icons stays in the icon files; the page asks the extension for the icons it is about to show.
+const MAX_CACHED_SVGS = 1500;
+const svgCache = new Map();
+const pendingSvgs = new Map();
+let svgBatch = [];
+
+const cacheSvg = (key, svg) => {
+  svgCache.delete(key);
+  svgCache.set(key, svg);
+  if (svgCache.size > MAX_CACHED_SVGS) svgCache.delete(svgCache.keys().next().value);
+};
+
+/** The svg of the icon when it is already known, otherwise undefined. */
+export const peekSvg = (icon) => {
+  if (typeof icon.svg === "string") return icon.svg;
+  const key = iconKey(icon);
+  const svg = svgCache.get(key);
+  if (svg !== undefined) cacheSvg(key, svg);
+  return svg;
+};
+
+const flushSvgRequests = () => {
+  const requested = svgBatch;
+  svgBatch = [];
+  post("GET_ICON_SVGS", { icons: requested });
+};
+
+/** Resolves to the svg of the icon (an empty string when it cannot be read). Requests made in the same tick are sent together. */
+export const loadSvg = (icon) => {
+  const known = peekSvg(icon);
+  if (known !== undefined) return Promise.resolve(known);
+  const key = iconKey(icon);
+  let pending = pendingSvgs.get(key);
+  if (!pending) {
+    let resolve;
+    pending = { promise: new Promise((done) => (resolve = done)), resolve };
+    pendingSvgs.set(key, pending);
+    if (!svgBatch.length) setTimeout(flushSvgRequests);
+    svgBatch.push({ name: icon.name, family: icon.family });
+  }
+  return pending.promise;
+};
+
+window.addEventListener("message", ({ data: { type, value } }) => {
+  if (type !== "IconSvgs") return;
+  for (const { name, family, svg } of value) {
+    const key = iconKey({ name, family });
+    if (svg) cacheSvg(key, svg);
+    pendingSvgs.get(key)?.resolve(svg);
+    pendingSvgs.delete(key);
+  }
+});
