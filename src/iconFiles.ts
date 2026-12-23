@@ -89,20 +89,24 @@ export const formatMetaFile = ({ icons, ...details }: FamilyMeta<object>) =>
  * Keeps `<folder>/_meta.json` in step with the icons that are in the folder: it is created when it is missing, and rewritten
  * when its icons are not the ones of the folder (one was added, removed or renamed), or when it is in the older list format.
  * The details of icons that are still there, and the other details of the file, are kept, so a file that was edited by hand is not lost.
- * Nothing is written when the file is already up to date.
+ * Nothing is written when the file is already up to date, when `write` is false (the existing file is still read), or when the file exists but cannot be parsed.
  * Returns the icons of the file; a file that cannot be written (e.g. a read-only folder) does not fail the call.
  */
-export const syncFamilyMeta = async (folder: string, family: string, icons: FamilyMetaEntry[]): Promise<FamilyMetaEntry[]> => {
+export const syncFamilyMeta = async (folder: string, family: string, icons: FamilyMetaEntry[], write = true): Promise<FamilyMetaEntry[]> => {
   const file = path.join(folder, META_FILE);
   const generated = [...new Map(icons.map((icon) => [icon.name, icon])).values()];
   generated.sort((a, b) => comparePaths(a.name, b.name));
 
   let existing: (FamilyMeta & { legacy: boolean }) | undefined;
+  // A file that exists but cannot be read (e.g. invalid JSON while it is being edited) is never overwritten.
+  let unreadable = false;
   try {
     const parsed = parseMetaFile(JSON.parse(await fs.promises.readFile(file, "utf8")), family);
     existing = { ...parsed, icons: parsed.icons.filter((entry) => entry && typeof entry.name === "string") };
-  } catch {
+  } catch (error) {
     existing = undefined;
+    unreadable = (error as NodeJS.ErrnoException)?.code !== "ENOENT";
+    if (unreadable) console.error(`Could not read ${file}: ${error instanceof Error ? error.message : String(error)}`);
   }
 
   const known = new Map((existing?.icons ?? []).map((entry) => [entry.name, entry]));
@@ -111,7 +115,7 @@ export const syncFamilyMeta = async (folder: string, family: string, icons: Fami
     return kept as FamilyMetaEntry;
   });
   const upToDate = existing !== undefined && !existing.legacy && existing.family === family && existing.icons.length === entries.length && entries.every((entry) => known.has(entry.name));
-  if (!upToDate) {
+  if (write && !unreadable && !upToDate) {
     try {
       const { legacy: _legacy, icons: _icons, ...details } = existing ?? { legacy: false, icons: [] };
       await fs.promises.writeFile(file, formatMetaFile({ ...details, family, icons: entries }));

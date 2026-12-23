@@ -32,6 +32,9 @@ export class Settings {
   static get customIconsFolderPaths() {
     return toStringArray(Settings.getSettings('customIconsFolderPaths'));
   }
+  static get writeCustomIconMeta() {
+    return Settings.getSettings('writeCustomIconMeta') === true;
+  }
   static get customIcons() {
     return toObjectArray(Settings.getSettings('customIcons'));
   }

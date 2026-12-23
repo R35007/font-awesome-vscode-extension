@@ -23,8 +23,6 @@ export async function activate(context: vscode.ExtensionContext) {
     const recent = new IconCollectionStore(context.globalStorageUri, storage, "recentIcons", 20);
     await Promise.all([favorites.init(), recent.init()]);
     const iconsView = new IconsView(context.extensionUri, storage, favorites, recent, icons);
-    // The _meta.json files opened with "Edit Icons Meta Details" (lower case, for case-insensitive paths).
-    const editedMetaFiles = new Set<string>();
     pendingFlush = () => iconsView.flushCollections();
 
     const setContext = (key: string, value: any) => {
@@ -129,7 +127,7 @@ export async function activate(context: vscode.ExtensionContext) {
         for (const customFolder of Settings.customIconsFolderPaths) await addFamilies(customFolder, "Custom");
 
         if (!items.length) {
-            vscode.window.showInformationMessage("There are no icon families with a _meta.json file.");
+            vscode.window.showInformationMessage("There are no icon families with a _meta.json file. For custom icon folders, turn on font-awesome.settings.writeCustomIconMeta to have the files created.");
             return;
         }
 
@@ -140,14 +138,21 @@ export async function activate(context: vscode.ExtensionContext) {
         });
         if (!picked?.metaFile) return;
 
-        editedMetaFiles.add(picked.metaFile.toLowerCase());
         await vscode.window.showTextDocument(vscode.Uri.file(picked.metaFile));
     }));
     context.subscriptions.push(vscode.workspace.onDidSaveTextDocument(async (document) => {
-        if (!editedMetaFiles.has(document.uri.fsPath.toLowerCase())) return;
-        const reload = "Reload Window";
-        const choice = await vscode.window.showInformationMessage("The icon meta details were saved. Reload the window for the change to take effect.", reload);
-        if (choice === reload) await vscode.commands.executeCommand("workbench.action.reloadWindow");
+        const file = path.resolve(document.uri.fsPath);
+        if (path.basename(file).toLowerCase() !== META_FILE) return;
+        const isInside = (folder: string) => {
+            const relative = path.relative(path.resolve(folder), file);
+            return !!relative && !relative.startsWith("..") && !path.isAbsolute(relative);
+        };
+        if (![ICONS_FOLDER, ...Settings.customIconsFolderPaths].some(isInside)) return;
+        try {
+            await iconsView.refreshView();
+        } catch (error) {
+            vscode.window.showErrorMessage(`Could not reload the icons: ${error instanceof Error ? error.message : String(error)}`);
+        }
     }));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.DOWNLOAD_ZIP, () => iconsView.downloadZip()));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.CLEAR_FAVORITES, () => iconsView.clearFavorites()));
@@ -162,6 +167,7 @@ export async function activate(context: vscode.ExtensionContext) {
 
         type FolderItem = vscode.QuickPickItem & { folderPath?: string };
         const browseItem: FolderItem = { label: "$(folder-opened) Browse for a folder to add...", alwaysShow: true };
+        const saveItem: FolderItem = { label: "$(check) Save the removals", description: "Apply the folders removed from the list", alwaysShow: true };
         const removeButton: vscode.QuickInputButton = { iconPath: new vscode.ThemeIcon("trash"), tooltip: "Remove from the list" };
         let next = [...paths];
         const toItems = (): FolderItem[] => {
@@ -171,31 +177,36 @@ export async function activate(context: vscode.ExtensionContext) {
                 folderPath,
                 buttons: [removeButton],
             }));
-            return folderItems.length
-                ? [...folderItems, { label: "", kind: vscode.QuickPickItemKind.Separator }, browseItem]
-                : [browseItem];
+            const changed = next.length !== paths.length;
+            const actions = changed ? [saveItem, browseItem] : [browseItem];
+            return folderItems.length ? [...folderItems, { label: "", kind: vscode.QuickPickItemKind.Separator }, ...actions] : actions;
         };
 
         const quickPick = vscode.window.createQuickPick<FolderItem>();
         quickPick.title = "Custom Icons Folders";
-        quickPick.placeholder = "Use the trash icon to remove a folder, or browse to add a new one";
+        quickPick.placeholder = "Select a folder to show it in the file explorer, use the trash icon to remove it, or browse to add a new one";
         quickPick.matchOnDescription = true;
         quickPick.items = toItems();
 
-        const browse = await new Promise<boolean>((resolve) => {
+        // Closing the picker (Escape) cancels, so the removals made with the trash icon are only applied when confirmed.
+        const action = await new Promise<"browse" | "save" | "cancel">((resolve) => {
             quickPick.onDidTriggerItemButton(({ item }) => {
                 next = next.filter((value) => value !== item.folderPath);
                 quickPick.items = toItems();
             });
             quickPick.onDidAccept(() => {
-                if (quickPick.selectedItems[0] === browseItem) resolve(true);
+                const selected = quickPick.selectedItems[0];
+                if (selected === browseItem) resolve("browse");
+                else if (selected === saveItem) resolve("save");
+                else if (selected?.folderPath) vscode.commands.executeCommand("revealFileInOS", vscode.Uri.file(selected.folderPath));
             });
-            quickPick.onDidHide(() => resolve(false));
+            quickPick.onDidHide(() => resolve("cancel"));
             quickPick.show();
         });
         quickPick.dispose();
+        if (action === "cancel") return;
 
-        if (browse) {
+        if (action === "browse") {
             const folders = await vscode.window.showOpenDialog({
                 canSelectFiles: false,
                 canSelectFolders: true,
@@ -210,6 +221,8 @@ export async function activate(context: vscode.ExtensionContext) {
                     next.push(folder.fsPath);
                 }
             }
+            // A cancelled dialog cancels the whole command, including the removals made before.
+            if (!folders?.length) return;
         }
 
         if (next.length === paths.length && next.every((value, index) => value === paths[index])) return;

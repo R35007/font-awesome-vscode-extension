@@ -187,9 +187,9 @@ const toMetaName = (fileName: string) => fileName.trim().replace(/\s+/g, "-").to
 const LOOSE_ICON_PREFIX = ".";
 
 /**
- * Makes sure every top-level folder of a custom icons folder that has svgs also has a `_meta.json` that lists them
- * (see `syncFamilyMeta`: written when missing or outdated, left alone otherwise). The svgs that sit directly in the custom icons
- * folder are one more family, named after the folder, and their `_meta.json` is in the folder itself.
+ * Reads the `_meta.json` of every top-level folder of a custom icons folder that has svgs (and of the folder itself for the svgs
+ * that sit directly in it, which are one more family named after the folder). When `font-awesome.settings.writeCustomIconMeta`
+ * is on, a missing or outdated file is also written (see `syncFamilyMeta`); otherwise the folders are never changed.
  * Returns the entries by `<folder>/<icon name>` (`./<icon name>` for the svgs directly in the folder)
  * so the details of the file (e.g. categories or keywords edited by hand) are used for the icons.
  */
@@ -217,7 +217,7 @@ const syncCustomMetaFiles = async (customIconsFolderPath: string): Promise<Map<s
     [...perFolder].map(async ([family, icons]) => {
       const isRoot = family === LOOSE_ICON_PREFIX;
       const folder = isRoot ? customIconsFolderPath : path.join(customIconsFolderPath, family);
-      const entries = await syncFamilyMeta(folder, isRoot ? rootFamily : family, icons);
+      const entries = await syncFamilyMeta(folder, isRoot ? rootFamily : family, icons, Settings.writeCustomIconMeta);
       for (const entry of entries) byIcon.set(`${family}/${entry.name}`, entry);
     })
   );

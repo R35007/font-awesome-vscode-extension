@@ -1,5 +1,6 @@
 ## v7.1.0
 
+- Fixed - Custom icons folders are no longer changed on every load: `_meta.json` files are only written with the new `font-awesome.settings.writeCustomIconMeta` setting (off by default), and a `_meta.json` that cannot be parsed is never overwritten. Saving a `_meta.json` reloads the icons without asking to reload the window. In **Add Custom Icons Folder**, Escape cancels instead of applying removals, removals are applied with a **Save** item, and choosing a folder shows it in the file explorer.
 - Fixed - The view no longer builds markup from icon data: an icon label is shown as text, and the svg of an icon (including custom icons and archives) is cleaned of scripts, event handlers, `foreignObject` and external links before it is shown.
 - Fixed - The settings schema: the `pngIconColor` option descriptions match their options, every setting has its own position, `fillColor` and `customIcons` no longer use keywords that do not apply (`required`, `additionalItems`, `minimum` on a list), and the Sort menu has an icon.
 - Fixed - Saving an icon no longer fails silently: a read or write error is shown, a file type that is not supported (anything but `.svg`, `.png`, `.jsx`, `.tsx`; the extension is not case-sensitive) saves nothing and no longer adds the icon to the recent icons or opens a missing file. The save dialogs open in the first workspace folder (or the home folder). A saved `.png` is rendered at the size you set instead of being enlarged, and the icon color is applied to the svg.
@@ -11,9 +12,9 @@
 - Removed - The **Download Icon Archive** command. Archive `.json` files can still be loaded with `font-awesome.settings.customIconsArchivePaths`.
 - Changed - A `_meta.json` is now `{ "family": "...", "icons": [...] }`: the family is stored once at the top of the file instead of on every icon. Files in the old format (a plain list of icons, each with its `family`) are still read, and a generated custom `_meta.json` in the old format is rewritten in the new one.
 - Added - **Edit Icon** in the right-click menu of an icon, below the copy items: opens the icon's svg file in the editor. Reload the window after saving to see the change in the view.
-- Added - **Edit Icons Meta Details** in the view title menu: pick an icon family to open its `_meta.json`. After you save it, a notification asks you to reload the window so the change takes effect.
-- Added - Icons that sit directly in a custom icons folder (`my-icons/home.svg`) now belong to a family named after that folder, instead of `others`. Their `_meta.json` is created in that folder.
-- Added - A custom icons folder (`font-awesome.settings.customIconsFolderPaths`) gets a `_meta.json` in each top-level folder that has svgs. It is created when missing and rewritten only when the svg files and its entries no longer match; edited categories and keywords are kept and used.
+- Added - **Edit Icons Meta Details** in the view title menu: pick an icon family to open its `_meta.json`. The icons reload when you save it.
+- Added - Icons that sit directly in a custom icons folder (`my-icons/home.svg`) now belong to a family named after that folder, instead of `others`. Their `_meta.json` is read from that folder.
+- Added - A custom icons folder (`font-awesome.settings.customIconsFolderPaths`) reads the `_meta.json` of each top-level folder. With the new `font-awesome.settings.writeCustomIconMeta` setting (off by default) the file is also created when missing and rewritten only when the svg files and its entries no longer match; edited categories and keywords are kept and used.
 
 ## v7.0.0
 
