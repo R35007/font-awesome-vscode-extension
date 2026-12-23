@@ -1,7 +1,14 @@
 ## v7.1.0
 
-- Improved - The icon files are 79% smaller (277 MB to 56 MB), which lowers memory use. They only hold `name`, `objectID`, `unicode`, `ranking`, `family`, `categories`, `class` and `keywords`; the label, `html`, `base64`, `react`, `vue`, `tsx` and `jsx` are generated when needed. Run `npm run compile && node scripts/minify-icons.js --write` to shrink a full icon file.
+- Improved - The icon files are 79% smaller (277 MB to 56 MB), which lowers memory use. They only hold `name`, `objectID`, `unicode`, `ranking`, `categories`, `class` and `keywords`; the label, `html`, `base64`, `react`, `vue`, `tsx` and `jsx` are generated when needed. Run `npm run compile && node scripts/minify-icons.js --write` to shrink a full icon file.
 - Improved - The svg of the built-in icons is no longer stored in the icon files (56 MB to 13 MB). Each svg is its own file, `icons/<family>/<name>.svg`, and is only read when it is shown, copied, inserted, saved or exported. The converter script moves the svg of a full icon file into these files.
+- Changed - The svg files are the source of truth for the built-in icons. An svg added to `icons/<family>/` shows up even without an entry in `_meta.json` (in the **others** category), and folders inside a family folder become categories. A `_meta.json` entry without an svg file is hidden.
+- Added - The **Family** and **Category** filters are searchable selects: open one and type to filter the options (a family name in the Category list keeps all of its categories). Arrow keys, Enter and Escape work as in a normal select.
+- Removed - The **Download Icon Archive** command. Archive `.json` files can still be loaded with `font-awesome.settings.customIconsArchivePaths`.
+- Changed - A `_meta.json` is now `{ "family": "...", "icons": [...] }`: the family is stored once at the top of the file instead of on every icon. Files in the old format (a plain list of icons, each with its `family`) are still read, and a generated custom `_meta.json` in the old format is rewritten in the new one.
+- Added - **Edit Icons Meta Details** in the view title menu: pick an icon family to open its `_meta.json`. After you save it, a notification asks you to reload the window so the change takes effect.
+- Added - Icons that sit directly in a custom icons folder (`my-icons/home.svg`) now belong to a family named after that folder, instead of `others`. Their `_meta.json` is created in that folder.
+- Added - A custom icons folder (`font-awesome.settings.customIconsFolderPaths`) gets a `_meta.json` in each top-level folder that has svgs. It is created when missing and rewritten only when the svg files and its entries no longer match; edited categories and keywords are kept and used.
 
 ## v7.0.0
 

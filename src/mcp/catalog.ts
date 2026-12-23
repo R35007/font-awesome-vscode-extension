@@ -5,7 +5,7 @@
 import * as fs from "fs";
 import * as path from "path";
 import { SNIPPET_TYPES, SnippetType, getLabel, getSnippet as generateSnippet, hasSnippet } from "../iconSnippets";
-import { readIconSvg, listIconSetFiles, getSetFamily } from "../iconFiles";
+import { readIconSvg, listIconSetFiles, getSetFamily, scanFamilyIcons, mergeIconSets, readFolderStamps, parseMetaFile, getMetaIconFamily, toMetaRecords, MetaRecord } from "../iconFiles";
 
 export { SNIPPET_TYPES, SnippetType };
 
@@ -73,8 +73,11 @@ export const MAX_COMPLETIONS = 100;
 
 interface Entry {
   file?: string;
+  /** The place in the icon file; -1 for an icon that only has an svg file. */
   position: number;
   custom?: StateIcon;
+  /** Where the svg file is inside the family folder, when it is not `<name>.svg`. */
+  svgPath?: string;
   name: string;
   nameKey: string;
   labelKey: string;
@@ -92,9 +95,9 @@ export interface EnabledView {
 
 const EMPTY_STATE: McpState = { version: 1, disabledFamilies: [], customIcons: [] };
 const MAX_CACHED_FILES = 2;
-const INDEX_VERSION = 3;
+const INDEX_VERSION = 5;
 
-type CachedRow = [file: number, position: number, name: string, labelKey: string, family: number, categories: string[], snippets: number];
+type CachedRow = [file: number, position: number, name: string, labelKey: string, family: number, categories: string[], snippets: number, svgPath?: string];
 interface CachedIndex {
   signature: string;
   files: string[];
@@ -148,17 +151,20 @@ const toEntry = (icon: StateIcon, fallbackFamily: string, position: number, file
   if (!icon || typeof icon.name !== "string" || !icon.name) return undefined;
   const categories = Array.isArray(icon.categories) && icon.categories.length ? icon.categories : ["others"];
   const family = typeof icon.family === "string" && icon.family ? icon.family : fallbackFamily;
-  return {
-    file,
-    position,
-    name: icon.name,
-    nameKey: toKey(icon.name),
-    labelKey: toKey(getLabel(icon as { name: string; label?: string })),
-    family,
-    categories: categories.map((category) => String(category).toLowerCase()),
-    snippets: snippetMask(withFamily(icon, family)),
-  };
+  return toEntryOf(icon, family, categories, position, file);
 };
+
+const toEntryOf = (icon: StateIcon, family: string, categories: string[], position: number, file?: string, svgPath?: string): Entry => ({
+  file,
+  position,
+  svgPath,
+  name: icon.name,
+  nameKey: toKey(icon.name),
+  labelKey: toKey(getLabel(icon as { name: string; label?: string })),
+  family,
+  categories: categories.map((category) => String(category).toLowerCase()),
+  snippets: snippetMask(withFamily(icon, family)),
+});
 
 export class IconCatalog {
   private builtIn?: Promise<Entry[]>;
@@ -173,15 +179,18 @@ export class IconCatalog {
     private readonly cacheFile?: string
   ) {}
 
-  /** Identifies the icon files, so the cached index is dropped as soon as one of them changes. */
+  /** Identifies the icon files and folders, so the cached index is dropped as soon as one of them changes or an svg is added or removed. */
   private async readSignature(fileNames: string[]) {
-    const parts = await Promise.all(
-      fileNames.map(async (fileName) => {
-        const stats = await fs.promises.stat(path.join(this.iconsFolder, fileName));
-        return `${fileName}:${stats.size}:${Math.round(stats.mtimeMs)}`;
-      })
-    );
-    return `${INDEX_VERSION}|${parts.join("|")}`;
+    const [parts, folders] = await Promise.all([
+      Promise.all(
+        fileNames.map(async (fileName) => {
+          const stats = await fs.promises.stat(path.join(this.iconsFolder, fileName));
+          return `${fileName}:${stats.size}:${Math.round(stats.mtimeMs)}`;
+        })
+      ),
+      readFolderStamps(this.iconsFolder),
+    ]);
+    return `${INDEX_VERSION}|${parts.join("|")}||${folders.join("|")}`;
   }
 
   private async readCachedIndex(signature: string): Promise<Entry[] | undefined> {
@@ -189,9 +198,10 @@ export class IconCatalog {
     try {
       const cache = JSON.parse(await fs.promises.readFile(this.cacheFile, "utf-8")) as CachedIndex;
       if (cache.signature !== signature) return undefined;
-      return cache.rows.map(([file, position, name, labelKey, family, categories, snippets]) => ({
-        file: cache.files[file],
+      return cache.rows.map(([file, position, name, labelKey, family, categories, snippets, svgPath]) => ({
+        file: file < 0 ? undefined : cache.files[file],
         position,
+        svgPath: svgPath || undefined,
         name,
         nameKey: toKey(name),
         labelKey: labelKey || toKey(name),
@@ -214,7 +224,9 @@ export class IconCatalog {
       const rows = entries.map((entry): CachedRow => {
         let family = familyIndex.get(entry.family);
         if (family === undefined) familyIndex.set(entry.family, (family = families.push(entry.family) - 1));
-        return [fileIndex.get(entry.file!)!, entry.position, entry.name, entry.labelKey === entry.nameKey ? "" : entry.labelKey, family, entry.categories, entry.snippets];
+        const row: CachedRow = [entry.file === undefined ? -1 : fileIndex.get(entry.file)!, entry.position, entry.name, entry.labelKey === entry.nameKey ? "" : entry.labelKey, family, entry.categories, entry.snippets];
+        if (entry.svgPath) row.push(entry.svgPath);
+        return row;
       });
       await fs.promises.mkdir(path.dirname(this.cacheFile), { recursive: true });
       const temporaryFile = `${this.cacheFile}.${process.pid}.tmp`;
@@ -271,20 +283,23 @@ export class IconCatalog {
       const cached = signature ? await this.readCachedIndex(signature) : undefined;
       if (cached) return cached;
 
-      const entries: Entry[] = [];
+      const metaRecords: MetaRecord<StateIcon, { file: string; position: number }>[] = [];
       for (const fileName of fileNames) {
         try {
-          const icons = JSON.parse(await fs.promises.readFile(path.join(this.iconsFolder, fileName), "utf-8"));
-          if (!Array.isArray(icons)) throw new Error("expected a list of icons");
-          const fallbackFamily = getSetFamily(fileName);
-          icons.forEach((icon: StateIcon, position: number) => {
-            const entry = toEntry(icon, fallbackFamily, position, fileName);
-            if (entry) entries.push(entry);
-          });
+          const parsed = JSON.parse(await fs.promises.readFile(path.join(this.iconsFolder, fileName), "utf-8"));
+          metaRecords.push(...toMetaRecords<StateIcon & { name: string }, { file: string; position: number }>(parsed, fileName, (position) => ({ file: fileName, position })));
         } catch (error) {
           console.error(`Could not load ${fileName}: ${errorMessage(error)}`);
         }
       }
+
+      const scanned = await scanFamilyIcons(this.iconsFolder).catch((error) => {
+        console.error(`Could not read ${this.iconsFolder}: ${errorMessage(error)}`);
+        return [];
+      });
+      const entries = mergeIconSets(metaRecords, scanned).map(({ name, family, categories, svgPath, meta }) =>
+        toEntryOf(meta?.icon ?? { name }, family, categories, meta?.ref.position ?? -1, meta?.ref.file, svgPath)
+      );
       if (signature) await this.writeCachedIndex(signature, fileNames, entries);
       return entries;
     })();
@@ -358,20 +373,26 @@ export class IconCatalog {
       this.files.set(fileName, cached);
       return cached;
     }
-    const icons = JSON.parse(await fs.promises.readFile(path.join(this.iconsFolder, fileName), "utf-8")) as StateIcon[];
-    this.files.set(fileName, icons);
+    const { family, icons } = parseMetaFile<StateIcon>(JSON.parse(await fs.promises.readFile(path.join(this.iconsFolder, fileName), "utf-8")), getSetFamily(fileName));
+    // The family is stored once per file; the icons are used with it, as if each one had its own.
+    const withFamilies = icons.map((icon) => (icon && typeof icon === "object" ? { ...icon, family: getMetaIconFamily(icon, family) } : icon));
+    this.files.set(fileName, withFamilies);
     while (this.files.size > MAX_CACHED_FILES) this.files.delete(this.files.keys().next().value as string);
-    return icons;
+    return withFamilies;
   }
 
   private async loadIcon(entry: Entry): Promise<StateIcon> {
-    return entry.custom ?? (await this.readFile(entry.file!))[entry.position];
+    if (entry.custom) return entry.custom;
+    if (entry.file === undefined || entry.position < 0) return { name: entry.name, family: entry.family, categories: entry.categories };
+    return (await this.readFile(entry.file))[entry.position];
   }
 
   /** The icon with its svg: built-in icons keep it in `<family>/<name>.svg` instead of the icon file. */
   private async loadIconWithSvg(entry: Entry): Promise<StateIcon> {
     const icon = await this.loadIcon(entry);
-    return entry.custom || typeof icon.svg === "string" ? icon : { ...icon, svg: await readIconSvg({ name: entry.name, family: entry.family }, this.iconsFolder) };
+    return entry.custom || typeof icon.svg === "string"
+      ? icon
+      : { ...icon, svg: await readIconSvg({ name: entry.name, family: entry.family, svgPath: entry.svgPath }, this.iconsFolder) };
   }
 
   /** The icons of one category of one enabled family, or of all its categories for the category `all`. A disabled or unknown family or category gives `undefined`. */

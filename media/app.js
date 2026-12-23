@@ -2,6 +2,10 @@ import { viewState, setViewState } from "./state.js";
 import { categoriesByFamily, allCategories } from "./filter.js";
 import { dom, refresh, renderCategoryOptions, showSelected, updateSliderFill } from "./render.js";
 import { bindEvents } from "./events.js";
+import { enhanceSelect } from "./combobox.js";
+
+enhanceSelect(dom.family);
+enhanceSelect(dom.category);
 
 dom.list.style.setProperty("--icon-size", `${viewState.iconSize}px`);
 updateSliderFill();

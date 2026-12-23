@@ -3,7 +3,7 @@ import * as path from "path";
 import { Settings } from "./Settings";
 import { IconSnippet, PathDetails } from "./enum.constants.modal";
 import { toLabel } from "./iconSnippets";
-import { listIconSetFiles, getSetFamily } from "./iconFiles";
+import { listIconSetFiles, scanFamilyIcons, scanLooseIcons, mergeIconSets, syncFamilyMeta, toMetaRecords, FamilyMetaEntry, MetaRecord } from "./iconFiles";
 
 import * as vscode from "vscode";
 
@@ -25,30 +25,32 @@ const builtInIcons = new WeakSet<object>();
 /** Whether the icon comes from the icons folder of the extension (not from the custom icon sources). */
 export const isBuiltInIcon = (icon: object) => builtInIcons.has(icon);
 
-/** Reads every icon set (`icons/<family>/_meta.json`), so adding a file there is enough to list its icons. */
+/** The svg files of the icons folder are the icons; `icons/<family>/_meta.json` only adds details (categories, keywords, ...) to the icons it names. */
 const getBuiltInIcons = async (): Promise<IconSnippet[]> => {
   const files = await listIconSetFiles(iconsFolder);
 
   const sets = await Promise.all(
-    files.map(async (file): Promise<IconSnippet[]> => {
+    files.map(async (file): Promise<MetaRecord<IconSnippet>[]> => {
       try {
-        const icons = JSON.parse(await fs.promises.readFile(path.join(iconsFolder, file), "utf-8"));
-        if (!Array.isArray(icons)) throw new Error("expected a list of icons");
-        const fallbackFamily = getSetFamily(file);
-        return icons.map((icon: IconSnippet) => {
-          icon.family ||= fallbackFamily;
-          icon.categories = icon.categories?.length ? icon.categories : ["others"];
-          icon.keywords ??= [];
-          builtInIcons.add(icon);
-          return icon;
-        });
+        const parsed = JSON.parse(await fs.promises.readFile(path.join(iconsFolder, file), "utf-8"));
+        return toMetaRecords<IconSnippet>(parsed, file, () => undefined);
       } catch (err: any) {
         vscode.window.showErrorMessage(`Could not load icons/${file}: ${err.message}`);
         return [];
       }
     })
   );
-  return sets.flat();
+
+  const scanned = await scanFamilyIcons(iconsFolder);
+  return mergeIconSets(sets.flat(), scanned).map(({ name, family, categories, svgPath, meta }) => {
+    const icon: IconSnippet = meta?.icon ?? { name, family, categories, keywords: [] };
+    icon.family = family;
+    icon.categories = categories;
+    icon.keywords ??= [];
+    if (svgPath) icon.svgPath = svgPath;
+    builtInIcons.add(icon);
+    return icon;
+  });
 };
 
 /** Family names used before the built-in families were renamed. */
@@ -151,7 +153,8 @@ export const getStats = (directoryPath: string, rootFolderPath: string): PathDet
 
       const familyName = path.relative(rootFolderPath, path.dirname(directoryPath)).split(path.sep).shift()!;
 
-      const family = familyName !== ".." ? familyName : "";
+      // An icon that sits directly in the custom icons folder belongs to the family named after that folder.
+      const family = familyName !== ".." && familyName !== "" ? familyName : customIconsBaseName;
       const category = [dirBaseName, customIconsBaseName].includes(family) || customIconsBaseName === dirBaseName ? "" : dirBaseName;
       const iconName = fileName;
       return {
@@ -213,6 +216,48 @@ const reportSkipped = (skipped: string[]) => {
   vscode.window.showWarningMessage(`Skipped ${skipped.length} custom icon${skipped.length > 1 ? "s" : ""}: ${preview}${more}`);
 };
 
+const toMetaName = (fileName: string) => fileName.trim().replace(/\s+/g, "-").toLowerCase();
+
+const LOOSE_ICON_PREFIX = ".";
+
+/**
+ * Makes sure every top-level folder of a custom icons folder that has svgs also has a `_meta.json` that lists them
+ * (see `syncFamilyMeta`: written when missing or outdated, left alone otherwise). The svgs that sit directly in the custom icons
+ * folder are one more family, named after the folder, and their `_meta.json` is in the folder itself.
+ * Returns the entries by `<folder>/<icon name>` (`./<icon name>` for the svgs directly in the folder)
+ * so the details of the file (e.g. categories or keywords edited by hand) are used for the icons.
+ */
+const syncCustomMetaFiles = async (customIconsFolderPath: string): Promise<Map<string, FamilyMetaEntry>> => {
+  const byIcon = new Map<string, FamilyMetaEntry>();
+  const rootFamily = path.basename(customIconsFolderPath) || customIconsFolderPath;
+  const scanned = [
+    ...(await scanLooseIcons(customIconsFolderPath, LOOSE_ICON_PREFIX)),
+    ...(await scanFamilyIcons(customIconsFolderPath)),
+  ];
+
+  const perFolder = new Map<string, FamilyMetaEntry[]>();
+  for (const { family, name, folderCategories } of scanned) {
+    const categories = folderCategories.length ? folderCategories : ["others"];
+    const familyName = family === LOOSE_ICON_PREFIX ? rootFamily : family;
+    const entry: FamilyMetaEntry = {
+      name: toMetaName(name),
+      categories,
+      keywords: [...new Set([toMetaName(name), familyName.toLowerCase(), ...categories].filter(Boolean))],
+    };
+    perFolder.set(family, [...(perFolder.get(family) ?? []), entry]);
+  }
+
+  await Promise.all(
+    [...perFolder].map(async ([family, icons]) => {
+      const isRoot = family === LOOSE_ICON_PREFIX;
+      const folder = isRoot ? customIconsFolderPath : path.join(customIconsFolderPath, family);
+      const entries = await syncFamilyMeta(folder, isRoot ? rootFamily : family, icons);
+      for (const entry of entries) byIcon.set(`${family}/${entry.name}`, entry);
+    })
+  );
+  return byIcon;
+};
+
 const getCustomIconSetsFromFolder = async (customIconsFolderPath: string, skipped: string[]): Promise<IconSnippet[]> => {
   const customIcons: IconSnippet[] = [];
   if (!fs.existsSync(customIconsFolderPath)) {
@@ -220,8 +265,13 @@ const getCustomIconSetsFromFolder = async (customIconsFolderPath: string, skippe
     return customIcons;
   }
   let svgIconPaths: PathDetails[];
+  let metaEntries = new Map<string, FamilyMetaEntry>();
   try {
     svgIconPaths = getAllSVGIcons(customIconsFolderPath);
+    metaEntries = await syncCustomMetaFiles(customIconsFolderPath).catch((err) => {
+      console.error(`Could not update the _meta.json files of ${customIconsFolderPath}: ${errorMessage(err)}`);
+      return metaEntries;
+    });
   } catch (err) {
     skipped.push(`folder ${customIconsFolderPath} (${errorMessage(err)})`);
     return customIcons;
@@ -232,13 +282,21 @@ const getCustomIconSetsFromFolder = async (customIconsFolderPath: string, skippe
       const svg = extension === ".svg" ? getSVGTextFromSVGFile(filePath) : await getSVGTextFromImageFile(filePath);
       if (!svg.trim()) throw new Error("the file is empty");
 
+      const [topFolder, ...rest] = path.relative(customIconsFolderPath, filePath).split(path.sep);
+      const metaKey = `${rest.length ? topFolder : LOOSE_ICON_PREFIX}/${toMetaName(path.basename(filePath, extension))}`;
+      const meta = extension === ".svg" ? metaEntries.get(metaKey) : undefined;
+      const metaCategories = meta && Array.isArray(meta.categories) && meta.categories.length ? meta.categories.map(String) : undefined;
+      const metaKeywords = meta && Array.isArray(meta.keywords) && meta.keywords.length ? meta.keywords.map(String) : undefined;
+
       customIcons.push({
         name: iconName!.replace(/\s/g, "-").toLowerCase(),
         label: iconName!,
         svg,
         family: family || "others",
-        keywords: [iconName, family, category].filter(Boolean).map((kw) => kw?.replace(/\s/g, "-").toLowerCase()) as string[],
-        categories: [category || "others"].filter(Boolean).map((kw) => kw?.replace(/\s/g, "-").toLowerCase()) as string[],
+        keywords:
+          metaKeywords ?? ([iconName, family, category].filter(Boolean).map((kw) => kw?.replace(/\s/g, "-").toLowerCase()) as string[]),
+        categories:
+          metaCategories ?? ([category || "others"].filter(Boolean).map((kw) => kw?.replace(/\s/g, "-").toLowerCase()) as string[]),
       });
     } catch (err) {
       skipped.push(`${path.basename(filePath)} (${errorMessage(err)})`);

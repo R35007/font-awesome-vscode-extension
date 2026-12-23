@@ -3,7 +3,7 @@ export const ICONS_VIEW = "font-awesome.icons-view";
 
 export enum Commands {
     SAVE_ICON = "font-awesome.saveIcon",
-    DOWNLOAD_ARCHIVE = "font-awesome.download",
+    EDIT_ICON_META = "font-awesome.editIconMeta",
     REFRESH_VIEW = "font-awesome.refreshView",
     SHOW_ICON_NAME = 'font-awesome.showIconName',
     HIDE_ICON_NAME = 'font-awesome.hideIconName',
@@ -68,6 +68,8 @@ export interface IconSnippet {
     family: string,
     /** Built-in icons keep their svg in `icons/<family>/<name>.svg` and only carry it once it was read; custom icons always carry it. */
     svg?: string,
+    /** Where the svg file is inside the family folder, when it is not `<name>.svg` (for example in a category folder). */
+    svgPath?: string,
     categories: string[],
     keywords: string[],
     class?: string,

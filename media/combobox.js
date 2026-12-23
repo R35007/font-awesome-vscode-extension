@@ -1,0 +1,222 @@
+// A searchable replacement for a <select>. The <select> stays in the page, hidden, as the source of the options and of the value,
+// so the rest of the script keeps reading `select.value`, rebuilding the options and listening to `change`.
+
+const nativeValue = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
+const PAGE_STEP = 8;
+let counter = 0;
+
+const create = (tag, className, attributes = {}) => {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
+  return element;
+};
+
+export const enhanceSelect = (select) => {
+  const id = `combo-${++counter}`;
+  const label = document.querySelector(`label[for="${select.id}"]`);
+  const name = label?.firstChild?.textContent?.trim() || select.id;
+
+  const trigger = create("button", "combo-trigger", {
+    type: "button",
+    id: `${id}-trigger`,
+    "aria-haspopup": "listbox",
+    "aria-expanded": "false",
+    "aria-controls": `${id}-popup`,
+  });
+  const valueText = create("span", "combo-value");
+  trigger.append(valueText);
+  if (label) label.htmlFor = trigger.id;
+
+  const popup = create("div", "combo-popup", { id: `${id}-popup`, popover: "auto" });
+  const input = create("input", "combo-input", {
+    type: "search",
+    role: "combobox",
+    "aria-label": `Search ${name}`,
+    "aria-controls": `${id}-list`,
+    "aria-expanded": "true",
+    "aria-autocomplete": "list",
+    placeholder: "Search…",
+    autocomplete: "off",
+    spellcheck: "false",
+  });
+  const list = create("div", "combo-list", { id: `${id}-list`, role: "listbox", "aria-label": name });
+  const empty = create("div", "combo-empty", { role: "status" });
+  empty.textContent = "No matches";
+  empty.hidden = true;
+  popup.append(input, list, empty);
+
+  select.hidden = true;
+  select.tabIndex = -1;
+  select.setAttribute("aria-hidden", "true");
+  const root = create("div", "combo");
+  select.before(root);
+  root.append(trigger, popup, select);
+
+  /** The options that match the search, in the order they are shown. */
+  let visible = [];
+  let active = -1;
+
+  const sync = () => {
+    const text = select.selectedOptions[0]?.text ?? "";
+    valueText.textContent = text;
+    trigger.title = text;
+  };
+
+  const setActive = (index, scroll = true) => {
+    if (visible[active]) visible[active].element.classList.remove("is-active");
+    active = visible.length ? Math.max(0, Math.min(index, visible.length - 1)) : -1;
+    const current = visible[active];
+    if (!current) return input.removeAttribute("aria-activedescendant");
+    current.element.classList.add("is-active");
+    input.setAttribute("aria-activedescendant", current.element.id);
+    if (scroll) current.element.scrollIntoView({ block: "nearest" });
+  };
+
+  const build = (query) => {
+    const search = query.trim().toLowerCase();
+    visible = [];
+    const nodes = [];
+    const addOption = (option, parent) => {
+      const element = create("div", "combo-option", { role: "option", id: `${id}-option-${visible.length}`, "aria-selected": String(option.selected) });
+      element.textContent = option.text;
+      visible.push({ option, element });
+      parent.push(element);
+    };
+
+    for (const child of select.children) {
+      if (child instanceof HTMLOptionElement) {
+        if (child.text.toLowerCase().includes(search)) addOption(child, nodes);
+      } else if (child instanceof HTMLOptGroupElement) {
+        // A search that matches the group name keeps all the options of the group.
+        const groupMatches = child.label.toLowerCase().includes(search);
+        const options = [...child.children].filter((option) => groupMatches || option.text.toLowerCase().includes(search));
+        if (!options.length) continue;
+        const heading = create("div", "combo-group-label", { id: `${id}-group-${nodes.length}`, role: "presentation" });
+        heading.textContent = child.label;
+        const group = create("div", "combo-group", { role: "group", "aria-labelledby": heading.id });
+        const members = [];
+        for (const option of options) addOption(option, members);
+        group.append(heading, ...members);
+        nodes.push(group);
+      }
+    }
+
+    list.replaceChildren(...nodes);
+    empty.hidden = visible.length > 0;
+    list.hidden = visible.length === 0;
+  };
+
+  const place = () => {
+    const box = trigger.getBoundingClientRect();
+    const below = window.innerHeight - box.bottom - 8;
+    const above = box.top - 8;
+    const openBelow = below >= 160 || below >= above;
+    const room = Math.max(120, openBelow ? below : above);
+    popup.style.left = `${box.left}px`;
+    popup.style.width = `${box.width}px`;
+    popup.style.maxHeight = `${Math.min(320, room)}px`;
+    if (openBelow) {
+      popup.style.top = `${box.bottom + 2}px`;
+      popup.style.bottom = "auto";
+    } else {
+      popup.style.top = "auto";
+      popup.style.bottom = `${window.innerHeight - box.top + 2}px`;
+    }
+  };
+
+  const open = () => {
+    if (popup.matches(":popover-open")) return;
+    input.value = "";
+    build("");
+    place();
+    popup.showPopover();
+    input.focus();
+    setActive(visible.findIndex(({ option }) => option.selected));
+  };
+
+  const close = () => {
+    if (popup.matches(":popover-open")) popup.hidePopover();
+  };
+
+  const choose = (option) => {
+    const changed = !option.selected;
+    option.selected = true;
+    sync();
+    close();
+    if (changed) select.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+
+  trigger.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    event.preventDefault();
+    open();
+  });
+  // A press on the trigger light-dismisses the open popup before the click arrives,
+  // so the state at press time decides whether the click opens or only closes it.
+  let wasOpen = false;
+  trigger.addEventListener("pointerdown", () => { wasOpen = popup.matches(":popover-open"); });
+  trigger.addEventListener("click", () => {
+    const closing = wasOpen;
+    wasOpen = false;
+    if (closing) close();
+    else open();
+  });
+
+  input.addEventListener("input", () => {
+    build(input.value);
+    setActive(0);
+  });
+  input.addEventListener("keydown", (event) => {
+    const moves = { ArrowDown: active + 1, ArrowUp: active - 1, PageDown: active + PAGE_STEP, PageUp: active - PAGE_STEP };
+    if (event.key in moves) {
+      event.preventDefault();
+      const next = moves[event.key];
+      // Arrow keys wrap around the list.
+      setActive(event.key.startsWith("Arrow") ? (next + visible.length) % visible.length : next);
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      if (visible[active]) choose(visible[active].option);
+    } else if (event.key === "Tab") {
+      close();
+    }
+  });
+
+  list.addEventListener("click", (event) => {
+    const element = event.target.closest(".combo-option");
+    const match = visible.find((item) => item.element === element);
+    if (match) choose(match.option);
+  });
+  list.addEventListener("pointermove", (event) => {
+    const element = event.target.closest(".combo-option");
+    const index = visible.findIndex((item) => item.element === element);
+    if (index !== -1 && index !== active) setActive(index, false);
+  });
+
+  popup.addEventListener("toggle", (event) => {
+    const isOpen = event.newState === "open";
+    trigger.setAttribute("aria-expanded", String(isOpen));
+    if (!isOpen && (popup.contains(document.activeElement) || document.activeElement === document.body)) trigger.focus();
+  });
+  // The popover light dismiss does not always fire in the webview, so the outside press and the loss of focus close it too.
+  document.addEventListener("pointerdown", (event) => {
+    if (!popup.contains(event.target) && !trigger.contains(event.target)) close();
+  }, true);
+  window.addEventListener("blur", close);
+  // The popup is placed once when it opens, so it closes when the page moves under it.
+  window.addEventListener("resize", close);
+  window.addEventListener("scroll", (event) => { if (!popup.contains(event.target)) close(); }, true);
+
+  // The value and the options are changed by the script, which does not fire any event.
+  Object.defineProperty(select, "value", {
+    configurable: true,
+    get() { return nativeValue.get.call(this); },
+    set(value) {
+      nativeValue.set.call(this, value);
+      sync();
+    },
+  });
+  new MutationObserver(sync).observe(select, { childList: true, subtree: true });
+  select.addEventListener("change", sync);
+  sync();
+};

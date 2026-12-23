@@ -4,6 +4,7 @@
  * A react, vue or html value that the generator would not produce is kept on the icon as an override.
  * The svg of each icon is moved out of the JSON into `icons/<family>/<name>.svg` and is read from there when it is needed.
  * Icons that no longer hold their svg keep it in that file, so running the script again changes nothing.
+ * The svg files are the source of truth for which icons exist: the script reports svg files without a meta entry and meta entries without an svg file.
  *
  * Usage: npm run compile && node scripts/minify-icons.js [--write] [--verbose] [file ...]
  * Without `--write` the files are only analysed and a parity report is printed.
@@ -11,7 +12,7 @@
 const fs = require("fs");
 const path = require("path");
 const { getSnippet } = require("../out/iconSnippets.js");
-const { getSetFamily } = require("../out/iconFiles.js");
+const { getSetFamily, scanFamilyIcons, parseMetaFile, getMetaIconFamily, formatMetaFile } = require("../out/iconFiles.js");
 
 const iconsDir = path.join(__dirname, "..", "icons");
 const args = process.argv.slice(2);
@@ -19,7 +20,8 @@ const write = args.includes("--write");
 const verbose = args.includes("--verbose");
 const only = args.filter((arg) => !arg.startsWith("--"));
 
-const KEPT = ["name", "objectID", "unicode", "ranking", "family", "categories", "class", "keywords"];
+// The family is stored once, at the top of the file, and not on each icon.
+const KEPT = ["name", "objectID", "unicode", "ranking", "categories", "class", "keywords"];
 const OVERRIDABLE = ["html", "react", "vue"];
 // Stored base64, tsx and jsx are replaced by the generated ones, because the stored ones are stale or unconverted.
 const REPORTED = ["base64", "tsx", "jsx"];
@@ -29,7 +31,9 @@ const normalize = (text) => (text ?? "").replace(/\s+/g, "");
 
 const getSvgFile = (family, name) => {
   if (![family, name].every((part) => part && !/[\\/\0]/.test(part) && !/^\.+$/.test(part))) throw new Error(`Cannot store the svg of "${family}/${name}" in a file`);
-  return path.join(iconsDir, family, `${name}.svg`);
+  // An svg that was moved into a folder inside the family folder is still the svg of its icon.
+  const nested = scanned.get(`${family}\0${name}`)?.svgPath;
+  return nested ? path.join(iconsDir, family, ...nested.split("/")) : path.join(iconsDir, family, `${name}.svg`);
 };
 
 // The sets live in `icons/<family>/_meta.json`; a set left directly in `icons/` is still read.
@@ -39,7 +43,11 @@ const listSets = () => {
   return [...entries.filter((entry) => entry.isFile() && entry.name.endsWith(".json")).map((entry) => entry.name), ...nested].sort();
 };
 
+const scanned = new Map();
+
+const run = () => {
 const files = listSets().filter((file) => !only.length || only.includes(file) || only.includes(path.basename(file)));
+const listed = new Set();
 let totalBefore = 0;
 let totalAfter = 0;
 let svgFiles = 0;
@@ -47,17 +55,20 @@ let svgFiles = 0;
 for (const file of files) {
   const filePath = path.join(iconsDir, file);
   const text = fs.readFileSync(filePath, "utf8");
-  const icons = JSON.parse(text);
+  const meta = parseMetaFile(JSON.parse(text), getSetFamily(file));
+  const icons = meta.icons;
   const stats = { icons: icons.length, overrides: {}, unrepresentable: {}, reported: {} };
   const samples = {};
 
   const minified = icons.map((icon) => {
-    const family = icon.family || getSetFamily(file);
+    const family = getMetaIconFamily(icon, meta.family);
+    listed.add(`${family}\0${icon.name}`);
     const svgFile = getSvgFile(family, icon.name);
     // The snippets are derived from the svg, which is either still in the icon or already in its file.
     const svg = typeof icon.svg === "string" ? icon.svg : fs.existsSync(svgFile) ? fs.readFileSync(svgFile, "utf8") : "";
     const slim = {};
     for (const key of KEPT) if (!isEmpty(icon[key])) slim[key] = icon[key];
+    // The snippets of some families depend on the family, so the icon has it while they are derived.
     slim.family = family;
     slim.svg = svg;
 
@@ -92,10 +103,12 @@ for (const file of files) {
     }
     if (svg) svgFiles++;
     delete slim.svg;
+    delete slim.family;
     return slim;
   });
 
-  const output = `[\n${minified.map((icon) => JSON.stringify(icon)).join(",\n")}\n]\n`;
+  const { legacy, icons: _icons, ...details } = meta;
+  const output = formatMetaFile({ ...details, icons: minified });
   totalBefore += Buffer.byteLength(text);
   totalAfter += Buffer.byteLength(output);
 
@@ -111,3 +124,19 @@ for (const file of files) {
 }
 
 console.log(`\nTotal: ${(totalBefore / 1e6).toFixed(1)} MB -> ${(totalAfter / 1e6).toFixed(1)} MB, ${svgFiles} svg files${write ? " (written)" : " (dry run)"}`);
+
+// The svg files are the icons; the meta files only describe them.
+const withoutMeta = [...scanned.keys()].filter((key) => !listed.has(key));
+const withoutSvg = [...listed].filter((key) => !scanned.has(key));
+if (!only.length) {
+  console.log(`${withoutMeta.length} svg files have no meta entry (shown in their folder categories or in "others")${withoutMeta.length ? ":" : ""}`);
+  for (const key of withoutMeta.slice(0, verbose ? 50 : 5)) console.log(`    ${key.replace("\0", "/")}`);
+  console.log(`${withoutSvg.length} meta entries have no svg file (hidden)${withoutSvg.length ? ":" : ""}`);
+  for (const key of withoutSvg.slice(0, verbose ? 50 : 5)) console.log(`    ${key.replace("\0", "/")}`);
+}
+};
+
+scanFamilyIcons(iconsDir).then((icons) => {
+  for (const icon of icons) scanned.set(`${icon.family}\0${icon.name}`, icon);
+  run();
+});

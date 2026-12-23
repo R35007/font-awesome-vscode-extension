@@ -18,7 +18,7 @@
 ## Features
 
 - 🎨 **50,000+ icons**: Browse Font Awesome 5–7 and many popular icon libraries.
-- 🔎 **Instant search**: Search by name or keyword, then filter by library or category.
+- 🔎 **Instant search**: Search by name or keyword, then filter by library or category. The library and category lists are searchable: open one and type to narrow it down.
 - 🤖 **AI icon tools**: MCP tools help AI find and use icons while building pages.
 - 🖼️ **In-chat previews**: MCP Apps show icon galleries directly in AI chat.
 - 📋 **Copy snippets**: Copy icons as HTML, React, TSX, JSX, SVG, Base64 and more.
@@ -66,14 +66,28 @@ The right-click menu on an icon also offers `name`, `TSX`, `JSX` and `Unicode` (
 
 Bring your own icons and they will show up automatically in the gallery.
 
-- Select **Manage Custom Icons Folders** from the view title menu to untick folders you no longer want, or to browse for new ones.
-- Add folder paths in `font-awesome.settings.customIconsFolderPaths`. The folders can contain `.jpeg`, `.png` or `.svg` icons.
+- Select **Manage Custom Icons Folders** from the view title menu to remove folders you no longer want (trash icon on each folder), or to browse for new ones.
+- Select **Edit Icons Meta Details** from the view title menu to pick an icon family and edit its `_meta.json` (categories, keywords, ...). Reload the window after saving, as the notification suggests.
+- Add folder paths in `font-awesome.settings.customIconsFolderPaths`. The folders can contain `.jpeg`, `.png` or `.svg` icons. Each top-level folder is an icon family, and the icons that sit directly in the folder you add (no family folder) are one more family named after that folder. A `_meta.json` that lists the svg icons of the folder is created in it when it is missing, and rewritten when its icons no longer match the svg files (one was added, removed or renamed). Icons that are still there keep their `categories` and `keywords`, so you can edit them by hand. If the folder is read-only the file is not written and the icons still load.
 - Add archive paths in `font-awesome.settings.customIconsArchivePaths`. The archives are `.json` files such as `archive.json`.
 - Provide an icon object in `font-awesome.settings.customIcons`.
 
 An icon needs only a `name` and an `svg`. The label (Title Case of the name) and the `html`, `base64`, `react`, `vue`, `tsx` and `jsx` snippets are generated when you copy or insert the icon. Add any of these fields to an icon to use your own value instead.
 
+A `_meta.json` looks like `{ "family": "my-icons", "icons": [{ "name": "home", "categories": ["buildings"], "keywords": ["house"] }] }`. The family is given once at the top, not on each icon. Files in the older format (a plain list of icons, each with a `family`) are still read.
+
 The built-in icons are different: their svg is not in the `icons/<family>/_meta.json` files but next to them in `icons/<family>/<name>.svg`, and is read when it is needed.
+
+### Adding built-in icons
+
+The svg files in `icons/` are the source of truth. Drop an `.svg` file into `icons/<family>/` and it shows up in the view, in the AI chat tools and in the `fa:` suggestions after a reload; no `_meta.json` entry is needed.
+
+- The file name (without `.svg`) is the icon name, and the folder is the family.
+- An icon that has no entry in `_meta.json` gets its label from its name and is listed in the **others** category.
+- Folders inside a family folder are categories: `icons/bootstrap/shapes/square.svg` is in `shapes`, and `icons/bootstrap/shapes/filled/circle.svg` is in `shapes` and `shapes-filled`.
+- Add the icon to `_meta.json` to give it keywords, a CSS class or a unicode value. Its categories are then the ones from `_meta.json` plus the ones from its folders.
+- An entry in `_meta.json` without an svg file is hidden, unless the entry has an `svg` of its own.
+- When a family has the same icon name in two folders, the first path in alphabetical order is used.
 
 ## AI chat tools
 

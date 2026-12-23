@@ -130,7 +130,7 @@
           "items": {
             "type": "string"
           },
-          "description": "Provide a Custom Icons Folder Paths."
+          "description": "Provide a Custom Icons Folder Paths. A _meta.json is created in each top-level folder that has svg icons, and updated when the svg files change."
         },
         "font-awesome.settings.customIcons": {
           "order": 5,
@@ -303,9 +303,9 @@
         "category": "Font Awesome"
       },
       {
-        "command": "font-awesome.download",
-        "title": "Download Icon Archive",
-        "icon": "$(arrow-down)",
+        "command": "font-awesome.editIconMeta",
+        "title": "Edit Icons Meta Details",
+        "icon": "$(edit)",
         "category": "Font Awesome"
       },
       {
@@ -657,7 +657,7 @@
           "group": "navigation@1"
         },
         {
-          "command": "font-awesome.download",
+          "command": "font-awesome.editIconMeta",
           "group": "c@1",
           "when": "view == font-awesome.icons-view"
         },

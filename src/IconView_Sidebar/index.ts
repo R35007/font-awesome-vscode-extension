@@ -188,7 +188,7 @@ export class IconsView implements vscode.WebviewViewProvider {
     try {
       await vscode.env.clipboard.writeText(snippet);
       this.addRecentIcon(payload.selectedIcon);
-      vscode.window.showInformationMessage(`${labelOf(payload.selectedIcon)} icon - ${payload.copyType} copied to clipboard 📋`);
+      vscode.window.showInformationMessage(`${labelOf(payload.selectedIcon)} icon - ${payload.copyType} copied to clipboard ðŸ“‹`);
     } catch (error) {
       vscode.window.showErrorMessage(`Could not copy the icon snippet: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -226,14 +226,6 @@ export class IconsView implements vscode.WebviewViewProvider {
     this._recent.set([]);
     this.menuAction("UpdateRecentIcons", this._recent.items);
     vscode.window.showInformationMessage("Recently used icons cleared.");
-  }
-
-  /** Shows a notification with an "Open File" button; the notification is not awaited so callers don't wait for it to be dismissed. */
-  private offerToOpenFile(message: string, uri: vscode.Uri) {
-    const openFile = "Open File";
-    vscode.window.showInformationMessage(message, openFile).then((choice) => {
-      if (choice === openFile) return vscode.commands.executeCommand("vscode.open", uri);
-    });
   }
 
   public async saveIcon(icon: IconSnippet = this.viewState.selectedIcon) {
@@ -341,39 +333,22 @@ export class IconsView implements vscode.WebviewViewProvider {
     }
   };
 
+  private _svgLookup?: { source: IconSnippet[]; icons: Map<string, IconSnippet> };
+
+  /** The page only sends names; where an svg file lives comes from the icons of the host, never from the page. */
+  private findIcon({ name, family }: IconReference): IconSnippet | undefined {
+    if (this._svgLookup?.source !== this._icons) {
+      this._svgLookup = { source: this._icons, icons: new Map(this._icons.map((icon) => [`${icon.family}\u0000${icon.name}`, icon])) };
+    }
+    return this._svgLookup.icons.get(`${family}\u0000${name}`);
+  }
+
   /** The page only holds the names of the built-in icons; it asks for the svg of the icons it is about to show. */
   private async sendIconSvgs({ icons }: { icons: IconReference[] }) {
     const requested = (Array.isArray(icons) ? icons : []).filter((icon) => typeof icon?.name === "string" && typeof icon?.family === "string");
     // Every requested icon is answered, even when its file cannot be read, so the page never waits for it.
-    const svgs = await readIconSvgs(requested).catch(() => requested.map(() => ""));
+    const svgs = await readIconSvgs(requested.map((reference) => this.findIcon(reference) ?? reference)).catch(() => requested.map(() => ""));
     this.menuAction("IconSvgs", requested.map(({ name, family }, index) => ({ name, family, svg: svgs[index] })));
-  }
-
-  public async downloadIconArchive() {
-    const savedPathUri = await vscode.window.showSaveDialog({
-      defaultUri: vscode.Uri.parse(`./font-awesome-icons.json`),
-      filters: { JSON: ["json"] },
-      title: `Save Font Awesome Icons`,
-    });
-
-    if (!savedPathUri) return;
-
-    const selected = this._icons
-      .filter(icon => this.viewState.iconFamily === 'all' ? true : icon.family === this.viewState.iconFamily)
-      .filter(icon => this.viewState.iconCategory === 'all' ? true : icon.categories.find(category => category.toLowerCase() === this.viewState.iconCategory.toLowerCase()));
-
-    try {
-      // The archive can be imported again as custom icons, which need their svg inside the file.
-      const svgs = await readIconSvgs(selected);
-      const archive = selected.map((icon, index) => ({ ...icon, svg: svgs[index] }));
-      await vscode.workspace.fs.writeFile(
-        savedPathUri,
-        new TextEncoder().encode(JSON.stringify(archive, null, vscode.window.activeTextEditor?.options.tabSize || 2))
-      );
-      this.offerToOpenFile(`Saved ${archive.length} icon${archive.length === 1 ? "" : "s"} to ${path.basename(savedPathUri.fsPath)}.`, savedPathUri);
-    } catch (error) {
-      vscode.window.showErrorMessage(`Could not save the icon archive: ${error instanceof Error ? error.message : String(error)}`);
-    }
   }
 
   /** Asks the page for the icons it shows right now. Resolves to undefined when the page is not available or does not answer. */

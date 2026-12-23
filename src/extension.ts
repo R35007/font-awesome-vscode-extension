@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import * as fs from 'fs';
 import * as path from 'path';
 import { IconsView } from './IconView_Sidebar';
 import IconCollectionStore from './IconCollectionStore';
@@ -7,7 +8,7 @@ import { Settings } from './Settings';
 import { Commands } from './enum.constants.modal';
 import { getIconFamilies, getIcons, isFamilyDisabled } from './utilities';
 import { getSnippet, hasSnippet } from './iconSnippets';
-import { readIconSvgs } from './iconFiles';
+import { readIconSvgs, ICONS_FOLDER, META_FILE } from './iconFiles';
 import { registerIconsMcpServer } from './mcp/IconsMcpServer';
 
 // Lets deactivate() save collection changes that are still waiting for their delay.
@@ -22,6 +23,8 @@ export async function activate(context: vscode.ExtensionContext) {
     const recent = new IconCollectionStore(context.globalStorageUri, storage, "recentIcons", 20);
     await Promise.all([favorites.init(), recent.init()]);
     const iconsView = new IconsView(context.extensionUri, storage, favorites, recent, icons);
+    // The _meta.json files opened with "Edit Icons Meta Details" (lower case, for case-insensitive paths).
+    const editedMetaFiles = new Set<string>();
     pendingFlush = () => iconsView.flushCollections();
 
     const setContext = (key: string, value: any) => {
@@ -109,7 +112,43 @@ export async function activate(context: vscode.ExtensionContext) {
 
     context.subscriptions.push(vscode.commands.registerCommand(Commands.SAVE_ICON, () => iconsView.saveIcon()));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.REFRESH_VIEW, () => iconsView.refreshView()));
-    context.subscriptions.push(vscode.commands.registerCommand(Commands.DOWNLOAD_ARCHIVE, () => iconsView.downloadIconArchive()));
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.EDIT_ICON_META, async () => {
+        type MetaItem = vscode.QuickPickItem & { metaFile?: string };
+        const items: MetaItem[] = [];
+        const addFamilies = async (root: string, source: string) => {
+            const folders = await fs.promises.readdir(root, { withFileTypes: true }).catch(() => []);
+            const found = folders
+                .filter((folder) => folder.isDirectory() && fs.existsSync(path.join(root, folder.name, META_FILE)))
+                .sort((a, b) => a.name.localeCompare(b.name))
+                .map((folder) => ({ label: folder.name, description: source, detail: path.join(root, folder.name, META_FILE), metaFile: path.join(root, folder.name, META_FILE) }));
+            const rootMeta = path.join(root, META_FILE);
+            if (fs.existsSync(rootMeta)) found.unshift({ label: path.basename(root) || root, description: source, detail: rootMeta, metaFile: rootMeta });
+            items.push(...found);
+        };
+        await addFamilies(ICONS_FOLDER, "Built-in");
+        for (const customFolder of Settings.customIconsFolderPaths) await addFamilies(customFolder, "Custom");
+
+        if (!items.length) {
+            vscode.window.showInformationMessage("There are no icon families with a _meta.json file.");
+            return;
+        }
+
+        const picked = await vscode.window.showQuickPick(items, {
+            title: "Edit Icons Meta Details",
+            placeHolder: "Select the icon family whose _meta.json you want to edit",
+            matchOnDescription: true,
+        });
+        if (!picked?.metaFile) return;
+
+        editedMetaFiles.add(picked.metaFile.toLowerCase());
+        await vscode.window.showTextDocument(vscode.Uri.file(picked.metaFile));
+    }));
+    context.subscriptions.push(vscode.workspace.onDidSaveTextDocument(async (document) => {
+        if (!editedMetaFiles.has(document.uri.fsPath.toLowerCase())) return;
+        const reload = "Reload Window";
+        const choice = await vscode.window.showInformationMessage("The icon meta details were saved. Reload the window for the change to take effect.", reload);
+        if (choice === reload) await vscode.commands.executeCommand("workbench.action.reloadWindow");
+    }));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.DOWNLOAD_ZIP, () => iconsView.downloadZip()));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.CLEAR_FAVORITES, () => iconsView.clearFavorites()));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.CLEAR_RECENT_ICONS, () => iconsView.clearRecentIcons()));
@@ -123,33 +162,40 @@ export async function activate(context: vscode.ExtensionContext) {
 
         type FolderItem = vscode.QuickPickItem & { folderPath?: string };
         const browseItem: FolderItem = { label: "$(folder-opened) Browse for a folder to add...", alwaysShow: true };
-        const items: FolderItem[] = paths.map((folderPath) => ({
-            label: path.basename(folderPath) || folderPath,
-            description: folderPath,
-            folderPath,
-        }));
+        const removeButton: vscode.QuickInputButton = { iconPath: new vscode.ThemeIcon("trash"), tooltip: "Remove from the list" };
+        let next = [...paths];
+        const toItems = (): FolderItem[] => {
+            const folderItems: FolderItem[] = next.map((folderPath) => ({
+                label: path.basename(folderPath) || folderPath,
+                description: folderPath,
+                folderPath,
+                buttons: [removeButton],
+            }));
+            return folderItems.length
+                ? [...folderItems, { label: "", kind: vscode.QuickPickItemKind.Separator }, browseItem]
+                : [browseItem];
+        };
 
         const quickPick = vscode.window.createQuickPick<FolderItem>();
         quickPick.title = "Custom Icons Folders";
-        quickPick.placeholder = "Uncheck folders to remove them, or choose Browse to add a new one";
-        quickPick.canSelectMany = true;
+        quickPick.placeholder = "Use the trash icon to remove a folder, or browse to add a new one";
         quickPick.matchOnDescription = true;
-        quickPick.items = items.length
-            ? [...items, { label: "", kind: vscode.QuickPickItemKind.Separator }, browseItem]
-            : [browseItem];
-        quickPick.selectedItems = items;
+        quickPick.items = toItems();
 
-        const selection = await new Promise<readonly FolderItem[] | undefined>((resolve) => {
-            quickPick.onDidAccept(() => resolve(quickPick.selectedItems));
-            quickPick.onDidHide(() => resolve(undefined));
+        const browse = await new Promise<boolean>((resolve) => {
+            quickPick.onDidTriggerItemButton(({ item }) => {
+                next = next.filter((value) => value !== item.folderPath);
+                quickPick.items = toItems();
+            });
+            quickPick.onDidAccept(() => {
+                if (quickPick.selectedItems[0] === browseItem) resolve(true);
+            });
+            quickPick.onDidHide(() => resolve(false));
             quickPick.show();
         });
         quickPick.dispose();
-        if (!selection) return;
 
-        const kept = selection.flatMap((item) => (item.folderPath ? [item.folderPath] : []));
-        const next = [...kept];
-        if (selection.includes(browseItem)) {
+        if (browse) {
             const folders = await vscode.window.showOpenDialog({
                 canSelectFiles: false,
                 canSelectFolders: true,
