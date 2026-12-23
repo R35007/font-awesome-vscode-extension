@@ -338,27 +338,39 @@
             "id": "browse",
             "title": "Browse the icons",
             "description": "Open the Font Awesome view and search for an icon.\n[Open the view](command:font-awesome.icons-view.focus)",
-            "media": { "markdown": "media/walkthroughs/browse.md" },
-            "completionEvents": [ "onView:font-awesome.icons-view" ]
+            "media": {
+              "markdown": "media/walkthroughs/browse.md"
+            },
+            "completionEvents": [
+              "onView:font-awesome.icons-view"
+            ]
           },
           {
             "id": "use",
             "title": "Copy, insert or save an icon",
             "description": "Copy a snippet, insert it into the open file or save the icon as a file.",
-            "media": { "markdown": "media/walkthroughs/use.md" }
+            "media": {
+              "markdown": "media/walkthroughs/use.md"
+            }
           },
           {
             "id": "suggestions",
             "title": "Get suggestions while you type",
             "description": "Type `fa:` in a file to see icon suggestions.",
-            "media": { "markdown": "media/walkthroughs/suggestions.md" }
+            "media": {
+              "markdown": "media/walkthroughs/suggestions.md"
+            }
           },
           {
             "id": "custom",
             "title": "Add your own icons",
             "description": "Show your own icons next to the Font Awesome ones.\n[Add a custom icons folder](command:font-awesome.addCustomIconsFolder)",
-            "media": { "markdown": "media/walkthroughs/custom.md" },
-            "completionEvents": [ "onCommand:font-awesome.addCustomIconsFolder" ]
+            "media": {
+              "markdown": "media/walkthroughs/custom.md"
+            },
+            "completionEvents": [
+              "onCommand:font-awesome.addCustomIconsFolder"
+            ]
           }
         ]
       }
@@ -887,23 +899,26 @@
   "scripts": {
     "vscode:prepublish": "npm run clean && npm run compile",
     "clean": "node -e \"for (const dir of ['out', 'media/generated']) require('fs').rmSync(dir, { recursive: true, force: true })\"",
-    "compile": "tsc -p ./ && tsc -p ./tsconfig.webview.json",
+    "compile": "tsc -p ./ && tsc -p ./tsconfig.webview.json && node -e \"require('fs').copyFileSync('node_modules/@resvg/resvg-wasm/index_bg.wasm', 'out/resvg.wasm')\"",
     "watch": "tsc -p ./tsconfig.webview.json && tsc -watch -p ./",
     "mcp:inspect": "npm run compile && npx --yes @modelcontextprotocol/inspector@latest --catalog .mcp/inspector-catalog.json",
     "lint": "eslint src"
   },
   "devDependencies": {
+    "@resvg/resvg-wasm": "^2.6.2",
     "@stylistic/eslint-plugin": "^6.1.0",
     "@types/node": "^20.19.43",
     "@types/vscode": "^1.123.0",
+    "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
+    "jpeg-js": "^0.4.4",
+    "pngjs": "^7.0.0",
     "typescript": "~5.7.3",
     "typescript-eslint": "^8.76.0"
   },
   "dependencies": {
     "jimp": "^1.7.0",
-    "potrace": "^2.1.8",
-    "sharp": "^0.35.6"
+    "potrace": "^2.1.8"
   },
   "overrides": {
     "potrace": {

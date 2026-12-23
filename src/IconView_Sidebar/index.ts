@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/naming-convention */
 import * as crypto from "crypto";
+import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import { TextEncoder } from "util";
@@ -37,12 +38,16 @@ const STATUS_ACTION_COMMANDS: Record<string, string> = {
 };
 const FILTERED_ICONS_TIMEOUT_MS = 3000;
 
-let sharp: any;
-try {
-  sharp = require("sharp");
-} catch (err) {
-  logger.info(`sharp is not available, saving icons as .png falls back to another converter: ${err}`);
-}
+/** The renderer is a webassembly module, so it is loaded the first time a png is saved and not while the extension starts. */
+let resvgLoaded: Promise<typeof import("@resvg/resvg-wasm")> | undefined;
+const loadResvg = (extensionPath: string) => (resvgLoaded ??= (async () => {
+  const resvg = await import("@resvg/resvg-wasm");
+  await resvg.initWasm(await fs.promises.readFile(path.join(extensionPath, "out", "resvg.wasm")));
+  return resvg;
+})().catch((err) => {
+  resvgLoaded = undefined;
+  throw err;
+}));
 
 const ViewType = {
   Staggered: "staggered",
@@ -55,26 +60,17 @@ const PNG_COLORS = { Black: "#000000", Gray: "#808080", White: "#ffffff" };
 /** The folder the save dialogs open in: the first workspace folder, otherwise the home folder. */
 const getDefaultSaveFolder = () => vscode.workspace.workspaceFolders?.[0]?.uri ?? vscode.Uri.file(os.homedir());
 
-const getSvgSize = (svg: string) => {
-  const root = /<svg\b[^>]*>/i.exec(svg)?.[0] ?? "";
-  const viewBox = /\bviewBox\s*=\s*["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(root);
-  const width = Number(viewBox?.[1] ?? /\bwidth\s*=\s*["']([\d.]+)/i.exec(root)?.[1]);
-  const height = Number(viewBox?.[2] ?? /\bheight\s*=\s*["']([\d.]+)/i.exec(root)?.[1]);
-  return Math.max(width || 0, height || 0) || 512;
-};
-
 /**
- * Renders the svg as a png that fits in the given size. The svg is rasterized at the density that gives the target size
+ * Renders the svg as a png that fits in the given size. The svg is rasterized straight at the target size
  * (instead of its own size, which is blurry once enlarged) and the icon is colored through the `fill` of the svg.
  */
-const renderPng = (svg: string, color: string, { width, height }: { width: number; height: number }): Promise<Buffer> => {
+const renderPng = async (extensionPath: string, svg: string, color: string, { width, height }: { width: number; height: number }): Promise<Uint8Array> => {
+  const { Resvg } = await loadResvg(extensionPath);
   const colored = svg.replace(/<svg\b[^>]*>/i, (root) => root.replace(/\sfill\s*=\s*("[^"]*"|'[^']*')/i, "").replace(/<svg\b/i, `<svg fill="${color}"`));
-  const target = Math.max(width || 0, height || 0, 1);
-  const density = Math.min(10000, Math.max(72, (72 * target) / getSvgSize(svg)));
-  return sharp(Buffer.from(colored), { density })
-    .resize({ width, height, fit: "inside" })
-    .png()
-    .toBuffer();
+  const { width: svgWidth, height: svgHeight } = new Resvg(colored);
+  const fitWidth = (width || Infinity) / svgWidth <= (height || Infinity) / svgHeight;
+  const value = Math.max(1, Math.round(fitWidth ? width || height : height || width));
+  return new Resvg(colored, { fitTo: { mode: fitWidth ? "width" : "height", value } }).render().asPng();
 };
 
 
@@ -361,7 +357,7 @@ export class IconsView implements vscode.WebviewViewProvider {
       const selectedIcon = await withSvg(icon);
       const savedPathUri = await vscode.window.showSaveDialog({
         defaultUri: vscode.Uri.joinPath(getDefaultSaveFolder(), toSafeFileName(selectedIcon.name)),
-        filters: sharp ? { Vector: ["svg"], Image: ["png"], React: ["jsx", "tsx"] } : { Vector: ["svg"], React: ["jsx", "tsx"] },
+        filters: { Vector: ["svg"], Image: ["png"], React: ["jsx", "tsx"] },
         title: `Save ${labelOf(selectedIcon)} (${selectedIcon.name}) icon`,
       });
 
@@ -371,10 +367,9 @@ export class IconsView implements vscode.WebviewViewProvider {
       let content: Uint8Array;
 
       if (extension === ".png") {
-        if (!sharp) throw new Error("saving as .png is not available on this platform");
         const iconColor = await this.pickPngColor();
         if (!iconColor) return;
-        content = await renderPng(selectedIcon.svg, PNG_COLORS[iconColor], Settings.pngDimensions);
+        content = await renderPng(this._extensionUri.fsPath, selectedIcon.svg, PNG_COLORS[iconColor], Settings.pngDimensions);
       } else if (extension === ".svg") {
         content = new TextEncoder().encode(selectedIcon.svg);
       } else if (extension === ".jsx" || extension === ".tsx") {
