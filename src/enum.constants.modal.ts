@@ -32,12 +32,11 @@ export enum Commands {
 }
 
 export interface PathDetails {
-    family?: string;
-    category?: string;
-    iconName?: string;
-    extension?: string;
+    family: string;
+    category: string;
+    iconName: string;
+    extension: string;
     filePath: string;
-    isFile: boolean;
 }
 
 export enum Action {

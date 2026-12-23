@@ -36,7 +36,7 @@ export const setViewState = (key, value) => {
   post("SET_VIEW_STATE", { key, value });
 };
 
-export const iconKey = ({ name, family }) => `${name}-${family}`;
+export const iconKey = ({ name, family }) => `${family}\u0000${name}`;
 
 // The svg of the built-in icons stays in the icon files; the page asks the extension for the icons it is about to show.
 const MAX_CACHED_SVGS = 1500;

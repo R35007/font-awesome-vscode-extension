@@ -110,106 +110,65 @@ export const parseFavoritesFile = (text: string): IconReference[] => {
   return list.flatMap((entry) => toIconReference(entry) ?? []);
 };
 
-// ALPHANUMERIC CASE --> Keep only alphabets and numbers and remove all special characters
-/** @example "Foo--123-Bar-@-Qux-Baz" = "Foo 123 Bar Qux Baz" */
-const toAlphaNumericCase = (input: string = "") =>
-  input
-    .trim()
-    .replace(/[^a-zA-Z0-9 ]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-
-// SPACE CASE -> Adds space before uppercase characters
-/** @example "fooBarQuxBaz" = "Foo Bar Qux Baz" */
-const toSpaceCase = (input: string = "") =>
-  toAlphaNumericCase(input)
-    .replace(/([A-Z])/g, " $1")
-    .replace(/\s+/g, " ")
-    .trim();
-
-/** @example "FooBar-Qux__Baz-fooBar" = "FooBarQuxBazFooBar" */
-const toPascalCase = (input: string = "") =>
-  toSpaceCase(input)
-    .replace(/(?:^\w|[A-Z]|\b\w)/g, (match) => match.toUpperCase())
-    .replace(/\s+/g, "") // remove all spaces
-    .trim();
-
-
-function toComponentNameCase(name: string) {
-  // Add prefix "Icon" if the string starts with a number
-  if (/^\d/.test(name)) {
-    name = 'Icon' + name;
-  }
-  return toPascalCase(name);
-}
-
 const distinct = (value: string[] = []) => [...new Set(value)];
 
 const sanitizedKeywords = (keywords: string[] = []) => distinct(keywords.map(kw => kw.toLowerCase()).filter(Boolean));
 
-export const getStats = (directoryPath: string, rootFolderPath: string): PathDetails | undefined => {
-  if (fs.existsSync(directoryPath)) {
-    const stats = fs.statSync(directoryPath);
-    const extension = path.extname(directoryPath);
-    const fileName = path.basename(directoryPath, extension);
-    const isFile = stats.isFile();
+const IMAGE_EXTENSIONS = new Set([".svg", ".png", ".jpg", ".jpeg"]);
+const MAX_FOLDER_DEPTH = 10;
 
-    if (isFile) {
-      const dirBaseName = path.basename(path.dirname(directoryPath));
-      const customIconsBaseName = path.basename(rootFolderPath);
+/**
+ * The svg, png and jpeg files of a custom icons folder. The file name is kept as it is (the icon name is derived from it later),
+ * the first folder is the family and the last folder, when there are two or more, is the category. Symbolic links are not followed.
+ */
+export const getAllSVGIcons = async (rootFolderPath: string, relative: string[] = []): Promise<PathDetails[]> => {
+  if (relative.length > MAX_FOLDER_DEPTH) return [];
+  const folder = path.join(rootFolderPath, ...relative);
+  const entries = await fs.promises.readdir(folder, { withFileTypes: true });
+  const family = relative[0] ?? path.basename(rootFolderPath);
 
-      const familyName = path.relative(rootFolderPath, path.dirname(directoryPath)).split(path.sep).shift()!;
-
-      // An icon that sits directly in the custom icons folder belongs to the family named after that folder.
-      const family = familyName !== ".." && familyName !== "" ? familyName : customIconsBaseName;
-      const category = [dirBaseName, customIconsBaseName].includes(family) || customIconsBaseName === dirBaseName ? "" : dirBaseName;
-      const iconName = fileName;
-      return {
-        category: toComponentNameCase(category).toLowerCase(),
-        family: toComponentNameCase(family).toLowerCase(),
-        iconName: toComponentNameCase(iconName),
-        extension,
-        filePath: directoryPath,
-        isFile: stats.isFile(),
-      };
+  const nested: Promise<PathDetails[]>[] = [];
+  const files: PathDetails[] = [];
+  for (const entry of entries) {
+    if (entry.isDirectory()) {
+      // Same as the _meta.json scan: hidden folders (e.g. .git) are not icon folders. A folder that cannot be read is skipped.
+      if (!entry.name.startsWith(".")) nested.push(getAllSVGIcons(rootFolderPath, [...relative, entry.name]).catch(() => []));
+      continue;
     }
-    return {
-      filePath: directoryPath,
-      isFile: stats.isFile(),
-    };
+    const extension = path.extname(entry.name).toLowerCase();
+    if (!entry.isFile() || !IMAGE_EXTENSIONS.has(extension)) continue;
+    const category = relative.length > 1 && relative[relative.length - 1] !== family ? relative[relative.length - 1] : "";
+    files.push({
+      category,
+      family,
+      iconName: path.basename(entry.name, path.extname(entry.name)),
+      extension,
+      filePath: path.join(folder, entry.name),
+    });
   }
-  return;
+  return [...files, ...(await Promise.all(nested)).flat()];
 };
 
-export const getAllSVGIcons = (directoryPath: string, rootFolderPath = directoryPath): PathDetails[] => {
-  const stats = getStats(directoryPath, rootFolderPath);
-  if (!stats) {
-    return [];
-  } else if (stats.isFile) {
-    return [".svg", ".png", ".jpg"].includes(stats.extension!) ? [stats] : [];
-  } else {
-    const files = fs.readdirSync(directoryPath);
-    const filesList = files.reduce((res: PathDetails[], file: string) => {
-      return res.concat(getAllSVGIcons(`${directoryPath}/${file}`, rootFolderPath));
-    }, []);
+const getSVGTextFromSVGFile = (filePath: string): Promise<string> => fs.promises.readFile(filePath, "utf8");
 
-    return filesList;
-  }
-};
-
-const getSVGTextFromSVGFile = (filePath: string): string => {
-  return fs.readFileSync(filePath, "utf8");
-};
+const tracedImages = new Map<string, string>();
 
 /** Traces a png / jpg into an svg. Throws a readable reason when the image cannot be converted. */
 const getSVGTextFromImageFile = async (filePath: string): Promise<string> => {
   if (!potrace || !jimp) throw new Error("image conversion is not available on this platform");
+  // The result is kept until the file or the fill color changes, so the image is not traced again on every refresh.
+  const { mtimeMs, size } = await fs.promises.stat(filePath);
+  const cacheKey = `${filePath}\u0000${mtimeMs}\u0000${size}\u0000${Settings.fillColor}`;
+  const cached = tracedImages.get(cacheKey);
+  if (cached) return cached;
+
   // potrace@2 expects the Jimp 0.x API; jimp is overridden to a patched 1.x release, so decode here and pass the bitmap to potrace.
   const image = await jimp.read(filePath);
   const tracer = new potrace.Potrace({ color: Settings.fillColor });
   tracer._processLoadedImage(image);
   const svg = tracer.getSVG();
   if (!svg) throw new Error("no shape could be traced from the image");
+  tracedImages.set(cacheKey, svg);
   return svg;
 };
 
@@ -274,7 +233,7 @@ const getCustomIconSetsFromFolder = async (customIconsFolderPath: string, skippe
   let svgIconPaths: PathDetails[];
   let metaEntries = new Map<string, FamilyMetaEntry>();
   try {
-    svgIconPaths = getAllSVGIcons(customIconsFolderPath);
+    svgIconPaths = await getAllSVGIcons(customIconsFolderPath);
     metaEntries = await syncCustomMetaFiles(customIconsFolderPath).catch((err) => {
       console.error(`Could not update the _meta.json files of ${customIconsFolderPath}: ${errorMessage(err)}`);
       return metaEntries;
@@ -286,24 +245,26 @@ const getCustomIconSetsFromFolder = async (customIconsFolderPath: string, skippe
 
   for (const { family, category, iconName, filePath, extension } of svgIconPaths) {
     try {
-      const svg = extension === ".svg" ? getSVGTextFromSVGFile(filePath) : await getSVGTextFromImageFile(filePath);
+      const svg = extension === ".svg" ? await getSVGTextFromSVGFile(filePath) : await getSVGTextFromImageFile(filePath);
       if (!svg.trim()) throw new Error("the file is empty");
 
       const [topFolder, ...rest] = path.relative(customIconsFolderPath, filePath).split(path.sep);
-      const metaKey = `${rest.length ? topFolder : LOOSE_ICON_PREFIX}/${toMetaName(path.basename(filePath, extension))}`;
+      const metaKey = `${rest.length ? topFolder : LOOSE_ICON_PREFIX}/${toMetaName(path.basename(filePath, path.extname(filePath)))}`;
       const meta = extension === ".svg" ? metaEntries.get(metaKey) : undefined;
       const metaCategories = meta && Array.isArray(meta.categories) && meta.categories.length ? meta.categories.map(String) : undefined;
       const metaKeywords = meta && Array.isArray(meta.keywords) && meta.keywords.length ? meta.keywords.map(String) : undefined;
 
+      // The name keeps the letters of the file name (any language); the label shows it as words, e.g. "Arrow Left.svg" = arrow-left / Arrow Left.
+      const name = toMetaName(iconName);
+      const familySlug = toMetaName(family) || "others";
+      const categorySlug = toMetaName(category);
       const customIcon: IconSnippet = {
-        name: iconName!.replace(/\s/g, "-").toLowerCase(),
-        label: iconName!,
+        name,
+        label: toLabel(iconName),
         svg,
-        family: family || "others",
-        keywords:
-          metaKeywords ?? ([iconName, family, category].filter(Boolean).map((kw) => kw?.replace(/\s/g, "-").toLowerCase()) as string[]),
-        categories:
-          metaCategories ?? ([category || "others"].filter(Boolean).map((kw) => kw?.replace(/\s/g, "-").toLowerCase()) as string[]),
+        family: familySlug,
+        keywords: metaKeywords ?? distinct([name, familySlug, categorySlug].filter(Boolean)),
+        categories: metaCategories ?? [categorySlug || "others"],
       };
       // An icon made from a png or jpeg has no svg file to edit.
       if (extension === ".svg") customIconFiles.set(customIcon, filePath);
@@ -375,7 +336,7 @@ export const getIcons = async (): Promise<IconSnippet[]> => {
   try {
     const customIcons: IconSnippet[] = await getCustomIconSets();
     const icons: IconSnippet[] = [...builtInIcons, ...customIcons];
-    const uniqueIcons = [...new Map(icons.map((icon) => [`${icon.name}-${icon.family}`, icon])).values()];
+    const uniqueIcons = [...new Map(icons.map((icon) => [`${icon.family}\u0000${icon.name}`, icon])).values()];
     return uniqueIcons;
   } catch (err: any) {
     vscode.window.showErrorMessage(err.message);

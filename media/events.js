@@ -24,7 +24,7 @@ const focusSibling = (element, sibling) => element?.[sibling]?.focus();
 
 const selectIcon = (card) => {
   const { iconName, iconFamily } = card.dataset;
-  if (iconKey(viewState.selectedIcon) === `${iconName}-${iconFamily}`) return;
+  if (iconKey(viewState.selectedIcon) === iconKey({ name: iconName, family: iconFamily })) return;
   const icon = findIcon(iconName, iconFamily);
   if (!icon) return;
   setViewState("selectedIcon", icon);
