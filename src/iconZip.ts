@@ -1,3 +1,5 @@
+import * as fs from "fs";
+import { once } from "events";
 import { crc32, deflateRawSync } from "zlib";
 import { readIconSvg } from "./iconFiles";
 
@@ -8,9 +10,14 @@ export interface ZipIcon {
   categories: string[];
 }
 
-/** Makes a value safe to use as a file or folder name on every platform. */
-export const toSafeFileName = (value: string, fallback = "others") =>
-  value.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "-").trim().replace(/[. ]+$/, "") || fallback;
+/** Windows does not accept these names (with or without an extension) for a file or folder. */
+const RESERVED_NAME = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)/i;
+
+/** Makes a value safe to use as a file or folder name on every platform. A reserved Windows name such as `CON` gets an underscore in front. */
+export const toSafeFileName = (value: string, fallback = "others") => {
+  const name = value.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "-").trim().replace(/[. ]+$/, "") || fallback;
+  return RESERVED_NAME.test(name) ? `_${name}` : name;
+};
 
 export interface ZipEntry {
   path: string;
@@ -112,12 +119,12 @@ const toDosDateTime = (date: Date) => ({
 });
 
 /**
- * Zips the icons into one buffer. The full icon set has more than 65,535 files, so the ZIP64 end records are written when needed.
+ * Produces the parts of the ZIP one after the other, so a caller can write them out without holding the whole archive.
+ * The full icon set has more than 65,535 files, so the ZIP64 end records are written when needed.
  * Each icon is compressed once, even when it is stored in several categories, and the event loop is released regularly.
  */
-export const createIconsZip = async (entries: ZipEntry[], loadSvg: (icon: ZipIcon) => Promise<string> = readIconSvg): Promise<Buffer> => {
+async function* zipParts(entries: ZipEntry[], loadSvg: (icon: ZipIcon) => Promise<string>): AsyncGenerator<Buffer> {
   const { time, date } = toDosDateTime(new Date());
-  const parts: Buffer[] = [];
   const directory: Buffer[] = [];
   const compressed = new Map<ZipIcon, { data: Buffer; crc: number; size: number } | undefined>();
   let offset = 0;
@@ -163,7 +170,9 @@ export const createIconsZip = async (entries: ZipEntry[], loadSvg: (icon: ZipIco
     central.writeUInt16LE(name.length, 28);
     central.writeUInt32LE(offset, 42);
 
-    parts.push(header, name, file.data);
+    yield header;
+    yield name;
+    yield file.data;
     directory.push(central, name);
     offset += header.length + name.length + file.data.length;
     // The offsets are 32 bit numbers; an archive this large would need ZIP64 entries.
@@ -178,7 +187,7 @@ export const createIconsZip = async (entries: ZipEntry[], loadSvg: (icon: ZipIco
   end.writeUInt32LE(directorySize, 12);
   end.writeUInt32LE(offset, 16);
 
-  const zip64: Buffer[] = [];
+  for (const part of directory) yield part;
   if (count >= ENTRIES_LIMIT) {
     const record = Buffer.alloc(56);
     record.writeUInt32LE(0x06064b50, 0);
@@ -193,8 +202,34 @@ export const createIconsZip = async (entries: ZipEntry[], loadSvg: (icon: ZipIco
     locator.writeUInt32LE(0x07064b50, 0);
     locator.writeBigUInt64LE(BigInt(offset + directorySize), 8);
     locator.writeUInt32LE(1, 16);
-    zip64.push(record, locator);
+    yield record;
+    yield locator;
   }
 
-  return Buffer.concat([...parts, ...directory, ...zip64, end]);
+  yield end;
+}
+
+/** Zips the icons into one buffer. */
+export const createIconsZip = async (entries: ZipEntry[], loadSvg: (icon: ZipIcon) => Promise<string> = readIconSvg): Promise<Buffer> => {
+  const parts: Buffer[] = [];
+  for await (const part of zipParts(entries, loadSvg)) parts.push(part);
+  return Buffer.concat(parts);
+};
+
+/** Zips the icons straight into a file, so a large set is never held in memory as one buffer. A file that could not be completed is removed. */
+export const writeIconsZip = async (entries: ZipEntry[], file: string, loadSvg: (icon: ZipIcon) => Promise<string> = readIconSvg): Promise<void> => {
+  const stream = fs.createWriteStream(file);
+  const failed = once(stream, "error").then(([error]) => Promise.reject(error));
+  failed.catch(() => undefined);
+  try {
+    for await (const part of zipParts(entries, loadSvg)) {
+      if (!stream.write(part)) await Promise.race([once(stream, "drain"), failed]);
+    }
+    stream.end();
+    await Promise.race([once(stream, "finish"), failed]);
+  } catch (error) {
+    stream.destroy();
+    await fs.promises.rm(file, { force: true }).catch(() => undefined);
+    throw error;
+  }
 };

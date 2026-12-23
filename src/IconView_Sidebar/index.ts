@@ -9,7 +9,7 @@ import { Action, ICONS_VIEW, IconSnippet, WebViewAPIMessage, WebViewAPIMessagePa
 import IconCollectionStore from "../IconCollectionStore";
 import { IconReference, filterEnabledIcons, getIconFile, getIcons, iconReferenceKey, isFamilyDisabled, migrateFamily, toIconReference } from "../utilities";
 
-import { ZipEntry, ZipLayout, countZipTargets, createIconsZip, formatZipSummary, getZipEntries, summarizeZipEntries, toSafeFileName } from "../iconZip";
+import { ZipEntry, ZipLayout, countZipTargets, formatZipSummary, getZipEntries, summarizeZipEntries, toSafeFileName, writeIconsZip, createIconsZip } from "../iconZip";
 import { SNIPPET_TYPES, SnippetType, getLabel as labelOf, getSnippet } from "../iconSnippets";
 import { readIconSvgs, withSvg } from "../iconFiles";
 import getWebView from "./WebView";
@@ -403,8 +403,8 @@ export class IconsView implements vscode.WebviewViewProvider {
     });
   }
 
-  /** The icons shown in the view: the page's answer, or the stored family, category and favorites filters when the page can't answer. */
-  private async getVisibleIcons(): Promise<IconSnippet[]> {
+  /** The icons shown in the view: the page's answer, or the stored family, category and favorites filters when the page can't answer (`fromStoredFilters`). */
+  private async getVisibleIcons(): Promise<{ icons: IconSnippet[]; fromStoredFilters: boolean }> {
     const { iconFamily, iconCategory, favoriteIcons, showOnlyRecentIcons, recentIcons } = this.viewState;
     const favorites = this.favoritesOnly ? new Set(favoriteIcons.map(iconReferenceKey)) : undefined;
     const recent = showOnlyRecentIcons ? new Set(recentIcons.map(iconReferenceKey)) : undefined;
@@ -412,16 +412,18 @@ export class IconsView implements vscode.WebviewViewProvider {
     const shown = await this.requestFilteredIcons();
     if (shown) {
       const catalog = new Map(this._allIcons.map((icon) => [iconReferenceKey(icon), icon]));
-      return shown.flatMap((reference) => ((!favorites || favorites.has(iconReferenceKey(reference))) && (!recent || recent.has(iconReferenceKey(reference))) ? catalog.get(iconReferenceKey(reference)) : undefined) ?? []);
+      const icons = shown.flatMap((reference) => ((!favorites || favorites.has(iconReferenceKey(reference))) && (!recent || recent.has(iconReferenceKey(reference))) ? catalog.get(iconReferenceKey(reference)) : undefined) ?? []);
+      return { icons, fromStoredFilters: false };
     }
 
     const catalog = new Map(this._allIcons.map((icon) => [iconReferenceKey(icon), icon]));
     const source = recent ? recentIcons.flatMap((reference) => catalog.get(iconReferenceKey(reference)) ?? []) : this._allIcons;
-    return source.filter((icon) =>
+    const icons = source.filter((icon) =>
       (iconFamily === "all" || icon.family === iconFamily) &&
       (iconCategory === "all" || icon.categories.some((category) => category.toLowerCase() === iconCategory.toLowerCase())) &&
       (!favorites || favorites.has(iconReferenceKey(icon)))
     );
+    return { icons, fromStoredFilters: true };
   }
 
   private get favoritesOnly() {
@@ -462,10 +464,14 @@ export class IconsView implements vscode.WebviewViewProvider {
   }
 
   public async downloadZip() {
-    const icons = await this.getVisibleIcons();
+    const { icons, fromStoredFilters } = await this.getVisibleIcons();
     if (!icons.length) {
       vscode.window.showInformationMessage("There are no icons to download for the current filters.");
       return;
+    }
+
+    if (fromStoredFilters) {
+      vscode.window.showWarningMessage("The icon view did not answer, so the ZIP uses the saved family, category and favorites filters. The search text is not applied.");
     }
 
     const { iconFamily, iconCategory } = this.viewState;
@@ -486,7 +492,8 @@ export class IconsView implements vscode.WebviewViewProvider {
     try {
       await vscode.window.withProgress(
         { location: vscode.ProgressLocation.Notification, title: `Creating ZIP with ${plural(iconCount, "icon")}...` },
-        async () => vscode.workspace.fs.writeFile(savedPathUri, await createIconsZip(entries))
+        // A local file is written as a stream; other locations (for example a virtual file system) need the whole archive.
+        async () => (savedPathUri.scheme === "file" ? writeIconsZip(entries, savedPathUri.fsPath) : vscode.workspace.fs.writeFile(savedPathUri, await createIconsZip(entries)))
       );
     } catch (error) {
       vscode.window.showErrorMessage(`Could not save the icons ZIP: ${error instanceof Error ? error.message : String(error)}`);
