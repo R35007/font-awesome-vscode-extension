@@ -56,6 +56,8 @@ Here is what you get for the **heart** icon from **Font Awesome 7 - solid**:
 | `svg`    | `fa:heart:font-awesome-7-solid:svg`    | Full inline `<svg>` markup, no dependency required |
 | `base64` | `fa:heart:font-awesome-7-solid:base64` | `data:image/svg+xml;base64,...`                    |
 
+The `class`, `html`, `react` and `vue` snippets of the Font Awesome 7 and Font Awesome 6 - light libraries use the icon's `fa-<style> fa-<name>` class, also for icons that have no class stored. `<FontAwesomeIcon icon="fa-solid fa-heart" />` takes the class as a string, as supported by Font Awesome 7 (`@fortawesome/fontawesome-svg-core` 7 with `@fortawesome/react-fontawesome` 3 or `@fortawesome/vue-fontawesome` 3), and the icon must be added to the library first (`library.add(faHeart)`). The other libraries use the component names of [React Icons](https://react-icons.github.io/react-icons/) (`import { FaHome } from "react-icons/fa"`; `fa6` for Font Awesome 6), or your own component for the TSX and JSX snippets. Icon names in other scripts (for example Japanese) are kept in the component name.
+
 The same snippets work for every library. Try `fa:0-circle:bootstrap:svg` or `fa:fill-alert:ant-design:svg`.
 
 The right-click menu on an icon also offers `name`, `TSX`, `JSX` and `Unicode` (for example `f004`).

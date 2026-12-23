@@ -28,6 +28,8 @@ interface FamilyProfile {
   prefix?: string;
   /** How the icon is used in React and Vue when it has a CSS class. Without it the component is used. */
   classStyle?: "fontawesome" | "i";
+  /** The Font Awesome style of the family (`solid` gives `fa-solid fa-<name>`), used when an icon has no CSS class of its own. */
+  faStyle?: string;
   /** The prefix of the component name of the tsx and jsx snippets of an icon with a CSS class. */
   classComponentPrefix?: string;
 }
@@ -70,15 +72,20 @@ const REACT_ICONS_PREFIXES: Record<string, string> = {
 const PROFILES = new Map<string, FamilyProfile>([
   ...Object.entries(REACT_ICONS_PREFIXES).map(([family, prefix]): [string, FamilyProfile] => [family, { prefix }]),
   ["bootstrap", { prefix: "Bs", classStyle: "i", classComponentPrefix: "Icon" }],
-  ["font awesome 7 - brand", { classStyle: "fontawesome" }],
-  ["font awesome 7 - regular", { classStyle: "fontawesome" }],
-  ["font awesome 7 - solid", { classStyle: "fontawesome" }],
+  ["font awesome 7 - brand", { classStyle: "fontawesome", faStyle: "brands" }],
+  ["font awesome 7 - regular", { classStyle: "fontawesome", faStyle: "regular" }],
+  ["font awesome 7 - solid", { classStyle: "fontawesome", faStyle: "solid" }],
+  ["font awesome 6 - light", { classStyle: "fontawesome", faStyle: "light" }],
 ]);
 
 const getProfile = (family = ""): FamilyProfile => PROFILES.get(family.toLowerCase()) ?? {};
 
-const words = (name: string) => name.split(/[^a-zA-Z0-9]+/).filter(Boolean);
-const capitalize = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
+/** Letters of any script are kept, so an icon named in Japanese or Arabic does not collapse into the same component name as every other one. */
+const words = (name: string) => name.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const capitalize = (word: string) => {
+  const [first = ""] = word;
+  return first.toUpperCase() + word.slice(first.length);
+};
 
 /** @example "fill-account-book" = "Fill Account Book" */
 export const toLabel = (name = "") => name.split(/[-_.\s]+/).filter(Boolean).map(capitalize).join(" ") || name;
@@ -89,9 +96,10 @@ export const getLabel = (icon: { name: string; label?: string }) => icon.label |
 /** @example "fill-account-book" = "FillAccountBook" */
 const toPascalName = (name: string) => words(name).map(capitalize).join("");
 
+/** A component name cannot start with a digit, so such a name gets `Icon` in front of it. */
 const toComponentName = (name: string, prefix = "") => {
   const pascal = prefix + toPascalName(name);
-  return /^\d/.test(pascal) ? `Icon${pascal}` : pascal || "Icon";
+  return /^\P{L}/u.test(pascal) ? `Icon${pascal}` : pascal || "Icon";
 };
 
 /** The component of a `<Name />` react snippet, if it is one. */
@@ -113,20 +121,33 @@ const toBase64 = (text: string) => {
 
 const escapeAttribute = (value: string) => value.replace(/"/g, "&quot;");
 
-const getHtml = (icon: SnippetSource) => (icon.class ? `<i class="${escapeAttribute(icon.class)}"></i>` : icon.svg ?? "");
+/** The CSS class of the icon: the one stored on it, or `fa-<style> fa-<name>` for an icon of a Font Awesome family. */
+const getClass = (icon: SnippetSource) => {
+  if (icon.class) return icon.class;
+  const { faStyle } = getProfile(icon.family);
+  return faStyle && /^[a-z0-9-]+$/.test(icon.name) ? `fa-${faStyle} fa-${icon.name}` : "";
+};
 
+const getHtml = (icon: SnippetSource) => {
+  const iconClass = getClass(icon);
+  return iconClass ? `<i class="${escapeAttribute(iconClass)}"></i>` : icon.svg ?? "";
+};
+
+/** `<FontAwesomeIcon icon="fa-solid fa-heart" />` takes the class as a string; the icon has to be added to the library (`library.add`) first. */
 const getReact = (icon: SnippetSource) => {
   const profile = getProfile(icon.family);
-  if (icon.class && profile.classStyle === "fontawesome") return `<FontAwesomeIcon icon="${escapeAttribute(icon.class)}" />`;
-  if (icon.class && profile.classStyle === "i") return `<i className="${escapeAttribute(icon.class)}" />`;
+  const iconClass = getClass(icon);
+  if (iconClass && profile.classStyle === "fontawesome") return `<FontAwesomeIcon icon="${escapeAttribute(iconClass)}" />`;
+  if (iconClass && profile.classStyle === "i") return `<i className="${escapeAttribute(iconClass)}" />`;
   return `<${toComponentName(icon.name, profile.prefix)} />`;
 };
 
 const getVue = (icon: SnippetSource) => {
   const profile = getProfile(icon.family);
-  if (icon.class && profile.classStyle === "fontawesome") return `<font-awesome-icon icon="${escapeAttribute(icon.class)}" />`;
-  if (icon.class && profile.classStyle === "i") return `<i class="${escapeAttribute(icon.class)}"></i>`;
-  // Font Awesome icons without a class have no Vue component.
+  const iconClass = getClass(icon);
+  if (iconClass && profile.classStyle === "fontawesome") return `<font-awesome-icon icon="${escapeAttribute(iconClass)}" />`;
+  if (iconClass && profile.classStyle === "i") return `<i class="${escapeAttribute(iconClass)}"></i>`;
+  // Icons without a class have no Vue component unless the family has a component prefix.
   return profile.prefix ? `<${toComponentName(icon.name, profile.prefix)} />` : "";
 };
 
@@ -184,7 +205,7 @@ export const getSnippet = (icon: SnippetSource, type: SnippetType): string => {
     case "svg":
       return icon.svg ?? "";
     case "class":
-      return icon.class ?? "";
+      return getClass(icon);
     case "unicode":
       return icon.unicode ?? "";
     case "html":
@@ -210,7 +231,7 @@ export const hasSnippet = (icon: SnippetSource, type: SnippetType): boolean => {
     case "name":
       return !!icon.name;
     case "class":
-      return !!icon.class;
+      return !!getClass(icon);
     case "unicode":
       return !!icon.unicode;
     case "svg":
@@ -219,10 +240,10 @@ export const hasSnippet = (icon: SnippetSource, type: SnippetType): boolean => {
     case "tsx":
     case "jsx":
       // An icon without an `svg` value keeps it in its svg file, so only an empty svg counts as missing.
-      return icon.svg !== "" || (type === "html" && !!icon.class);
+      return icon.svg !== "" || (type === "html" && !!getClass(icon));
     case "react":
       return true;
     case "vue":
-      return !!icon.class || !!getProfile(icon.family).prefix;
+      return !!getClass(icon) || !!getProfile(icon.family).prefix;
   }
 };
