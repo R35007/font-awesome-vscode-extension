@@ -4,9 +4,6 @@ import * as vscode from 'vscode';
 const toStringArray = (value: unknown): string[] =>
   (Array.isArray(value) ? value : [value]).filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
 
-const toObjectArray = (value: unknown): Record<string, any>[] =>
-  (Array.isArray(value) ? value : []).filter((item): item is Record<string, any> => !!item && typeof item === 'object' && !Array.isArray(item));
-
 const DEFAULT_PNG_SIZE = 200;
 const MIN_PNG_SIZE = 200;
 const MAX_PNG_SIZE = 1000;
@@ -40,17 +37,11 @@ export class Settings {
   static get pngIconColor() {
     return Settings.getSettings('pngIconColor') as string;
   }
-  static get customIconsArchivePaths() {
-    return toStringArray(Settings.getSettings('customIconsArchivePaths'));
-  }
   static get customIconsFolderPaths() {
     return toStringArray(Settings.getSettings('customIconsFolderPaths'));
   }
   static get writeCustomIconMeta() {
     return Settings.getSettings('writeCustomIconMeta') === true;
-  }
-  static get customIcons() {
-    return toObjectArray(Settings.getSettings('customIcons'));
   }
   static get disabledIconFamilies() {
     return toStringArray(Settings.getSettings('disabledIconFamilies'));

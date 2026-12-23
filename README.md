@@ -68,8 +68,6 @@ Output for **heart** from **Font Awesome 7 - solid**:
 Your icons show up in the gallery automatically.
 
 - **Folders**: add paths to `font-awesome.settings.customIconsFolderPaths` (`.svg`, `.png`, `.jpeg`)
-- **Archives**: add `.json` files to `font-awesome.settings.customIconsArchivePaths`
-- **Objects**: use `font-awesome.settings.customIcons`
 - **Manage folders**: **Manage Custom Icons Folders** in the view title menu
 - **Edit an icon**: right-click → **Edit Icon**, then reload the window
 - **Edit metadata**: **Edit Icons Meta Details** in the view title menu
@@ -150,8 +148,6 @@ The **Font Awesome Icons** MCP server lets AI chat look up real icons instead of
 | `font-awesome.settings.pngDimensions`              | Width and height of the saved `.png`                 |
 | `font-awesome.settings.fillColor`                  | SVG fill color when converting an image              |
 | `font-awesome.settings.customIconsFolderPaths`     | Folders with your custom icons                       |
-| `font-awesome.settings.customIconsArchivePaths`    | Archive `.json` files with your custom icons         |
-| `font-awesome.settings.customIcons`                | Custom icons object                                  |
 | `font-awesome.settings.writeCustomIconMeta`        | Create and update `_meta.json` in custom folders     |
 
 ## 🩺 Troubleshooting

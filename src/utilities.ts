@@ -299,17 +299,6 @@ const getCustomIconSetsFromFolder = async (customIconsFolderPath: string, skippe
   return customIcons;
 };
 
-const getCustomIconsFromArchive = (archivePath: string, skipped: string[]): Record<string, any>[] => {
-  try {
-    const archive = JSON.parse(fs.readFileSync(archivePath, "utf-8"));
-    if (!Array.isArray(archive)) throw new Error("expected a list of icons");
-    return archive;
-  } catch (err) {
-    skipped.push(`archive ${archivePath} (${errorMessage(err)})`);
-    return [];
-  }
-};
-
 /** Fills the optional fields of a custom icon. Returns undefined when it has no usable name or svg. */
 const toCustomIcon = (icon: Record<string, any>): IconSnippet | undefined => {
   const name = typeof icon?.name === "string" ? icon.name.trim() : "";
@@ -333,14 +322,12 @@ const toCustomIcon = (icon: Record<string, any>): IconSnippet | undefined => {
   return customIcon;
 };
 
-/** Each source (settings object, folders, archives) is loaded on its own, so one broken source never hides the others. */
+/** Each folder is loaded on its own, so one broken folder never hides the others. */
 const getCustomIconSets = async (notify: boolean): Promise<IconSnippet[]> => {
   const skipped: string[] = [];
 
   const folderIcons = await Promise.all(Settings.customIconsFolderPaths.map((folder) => getCustomIconSetsFromFolder(folder, skipped)));
-  const archiveIcons = Settings.customIconsArchivePaths.map((archivePath) => getCustomIconsFromArchive(archivePath, skipped));
-
-  const icons = [Settings.customIcons, ...folderIcons, ...archiveIcons].flat().flatMap((icon) => {
+  const icons = folderIcons.flat().flatMap((icon) => {
     const customIcon = toCustomIcon(icon);
     if (!customIcon) skipped.push(`${typeof icon?.name === "string" && icon.name ? icon.name : "an icon"} (a name and an svg are required)`);
     return customIcon ? [customIcon] : [];

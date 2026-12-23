@@ -116,15 +116,6 @@
           "description": "Set .png image width and height to save",
           "additionalProperties": false
         },
-        "font-awesome.settings.customIconsArchivePaths": {
-          "order": 4,
-          "type": "array",
-          "default": [],
-          "items": {
-            "type": "string"
-          },
-          "description": "Provide a .json file paths to Custom Icons"
-        },
         "font-awesome.settings.customIconsFolderPaths": {
           "order": 5,
           "type": "array",
@@ -139,107 +130,6 @@
           "type": "boolean",
           "default": false,
           "description": "Create and update a _meta.json in each top-level folder of the custom icons folders that has svg icons, so the categories and keywords of the icons can be edited (use **Edit Icons Meta Details** in the view title menu). Off by default so the folders (for example a Git repository) are not changed; a _meta.json that already exists is always read."
-        },
-        "font-awesome.settings.customIcons": {
-          "order": 7,
-          "type": "array",
-          "default": [],
-          "items": {
-            "type": "object",
-            "examples": [
-              {
-                "name": "file-arrow-down",
-                "label": "File arrow down",
-                "objectID": "i:solid:file-arrow-down",
-                "unicode": "f56d",
-                "ranking": 1,
-                "family": "Font Awesome 7 - solid",
-                "class": "fa-solid fa-file-arrow-down",
-                "html": "<i class=\"fa-solid fa-file-arrow-down\"></i>",
-                "react": "<FontAwesomeIcon icon=\"fa-solid fa-file-arrow-down\" />",
-                "vue": "<font-awesome-icon icon=\"fa-solid fa-file-arrow-down\" />",
-                "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 384 512\"><!--! Font Awesome Free 6.2.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc. --><path d=\"M64 0C28.7 0 0 28.7 0 64V448c0 35.3 28.7 64 64 64H320c35.3 0 64-28.7 64-64V160H256c-17.7 0-32-14.3-32-32V0H64zM256 0V128H384L256 0zM216 232V334.1l31-31c9.4-9.4 24.6-9.4 33.9 0s9.4 24.6 0 33.9l-72 72c-9.4 9.4-24.6 9.4-33.9 0l-72-72c-9.4-9.4-9.4-24.6 0-33.9s24.6-9.4 33.9 0l31 31V232c0-13.3 10.7-24 24-24s24 10.7 24 24z\"/></svg>",
-                "base64": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzODQgNTEyIj48IS0tISBGb250IEF3ZXNvbWUgRnJlZSA2LjIuMSBieSBAZm9udGF3ZXNvbWUgLSBodHRwczovL2ZvbnRhd2Vzb21lLmNvbSBMaWNlbnNlIC0gaHR0cHM6Ly9mb250YXdlc29tZS5jb20vbGljZW5zZS9mcmVlIChJY29uczogQ0MgQlkgNC4wLCBGb250czogU0lMIE9GTCAxLjEsIENvZGU6IE1JVCBMaWNlbnNlKSBDb3B5cmlnaHQgMjAyMiBGb250aWNvbnMsIEluYy4gLS0+PHBhdGggZD0iTTY0IDBDMjguNyAwIDAgMjguNyAwIDY0VjQ0OGMwIDM1LjMgMjguNyA2NCA2NCA2NEgzMjBjMzUuMyAwIDY0LTI4LjcgNjQtNjRWMTYwSDI1NmMtMTcuNyAwLTMyLTE0LjMtMzItMzJWMEg2NHpNMjU2IDBWMTI4SDM4NEwyNTYgMHpNMjE2IDIzMlYzMzQuMWwzMS0zMWM5LjQtOS40IDI0LjYtOS40IDMzLjkgMHM5LjQgMjQuNiAwIDMzLjlsLTcyIDcyYy05LjQgOS40LTI0LjYgOS40LTMzLjkgMGwtNzItNzJjLTkuNC05LjQtOS40LTI0LjYgMC0zMy45czI0LjYtOS40IDMzLjkgMGwzMSAzMVYyMzJjMC0xMy4zIDEwLjctMjQgMjQtMjRzMjQgMTAuNyAyNCAyNHoiLz48L3N2Zz4=",
-                "categories": [
-                  "files"
-                ],
-                "keywords": [
-                  "filearrowdown",
-                  "solid",
-                  "f56d",
-                  "fasolidfafilearrowdown",
-                  "i:solid:filearrowdown",
-                  "filedownload",
-                  "files",
-                  "document",
-                  "export",
-                  "save"
-                ]
-              }
-            ],
-            "properties": {
-              "name": {
-                "type": "string"
-              },
-              "label": {
-                "type": "string"
-              },
-              "objectID": {
-                "type": "string"
-              },
-              "unicode": {
-                "type": "string"
-              },
-              "ranking": {
-                "type": "integer"
-              },
-              "family": {
-                "type": "string"
-              },
-              "class": {
-                "type": "string"
-              },
-              "html": {
-                "type": "string"
-              },
-              "react": {
-                "type": "string"
-              },
-              "vue": {
-                "type": "string"
-              },
-              "svg": {
-                "type": "string"
-              },
-              "base64": {
-                "type": "string"
-              },
-              "tsx": {
-                "type": "string"
-              },
-              "jsx": {
-                "type": "string"
-              },
-              "categories": {
-                "type": "array",
-                "minItems": 1,
-                "items": {
-                  "type": "string"
-                }
-              },
-              "keywords": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
-              }
-            },
-            "required": [
-              "name",
-              "svg"
-            ]
-          },
-          "description": "Provide a Custom Icons object that contains list of icon details. Only `name` and `svg` are required; the label (Title Case of the name), html, base64, react, vue, tsx and jsx snippets are generated when missing."
         },
         "font-awesome.settings.showSnippetSuggestion": {
           "order": 8,

@@ -1,3 +1,10 @@
+## v8.1.0
+
+- **Breaking:** Removed the `font-awesome.settings.customIconsArchivePaths` and
+  `font-awesome.settings.customIcons` settings. Add your icons to a folder listed in
+  `font-awesome.settings.customIconsFolderPaths` instead (`.svg`, `.png`, `.jpeg`).
+- **Changed:** Updated the README and package categories.
+
 ## v8.0.0
 
 - **New feature:** Favorites now sync across machines with VS Code Settings Sync.
