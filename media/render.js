@@ -19,6 +19,7 @@ export const dom = {
   family: $("icon-family"),
   category: $("icon-category"),
   categoryCount: $("category-count"),
+  styleCount: $("style-count"),
   totalIcons: $("total-icons"),
   slider: $("icon-size-slider"),
   sizeDecrease: $("icon-size-decrease"),
@@ -514,6 +515,29 @@ export const refresh = (selectFirst, preserveFocus = false) => {
 
 // Dropdown labels start with a capital letter; the option values stay untouched.
 const capitalize = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** Lists the families of the icons the page holds. */
+export const renderFamilyOptions = () => {
+  dom.family.replaceChildren(
+    dom.family.querySelector(":scope > button"),
+    new Option("All", "all"),
+    ...[...categoriesByFamily.keys()].map((family) => new Option(capitalize(family), family))
+  );
+  dom.family.value = viewState.iconFamily;
+  dom.styleCount.textContent = categoriesByFamily.size;
+};
+
+/** The saved filters may not exist in the icons shown now (e.g. a family that was disabled). */
+export const normalizeFilters = () => {
+  if (viewState.iconFamily !== "all" && !categoriesByFamily.has(viewState.iconFamily)) {
+    setViewState("iconFamily", "all");
+    dom.family.value = "all";
+  }
+  const categories = viewState.iconFamily === "all" ? allCategories : categoriesByFamily.get(viewState.iconFamily);
+  if (viewState.iconCategory !== "all" && !categories.includes(viewState.iconCategory.toLowerCase())) {
+    setViewState("iconCategory", "all");
+  }
+};
 
 export const renderCategoryOptions = () => {
   const families = viewState.iconFamily === "all" ? [...categoriesByFamily.keys()].sort(compareLabels) : [viewState.iconFamily];

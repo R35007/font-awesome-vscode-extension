@@ -1,5 +1,6 @@
 import { viewState, setViewState, post, iconKey } from "./state.js";
 import { startLoader, stopLoader } from "./loader.js";
+import { beginCatalogUpdate, addCatalogChunk, endCatalogUpdate } from "./catalog.js";
 import { reducedMotion } from "./motion.js";
 import { filterAndSort } from "./filter.js";
 import { dom, refresh, renderCategoryOptions, showSelected, updateSliderFill, toggleFavorite, syncFavoriteIcons, showTooltip, hideTooltip, isTooltipFor, setBadgesExpanded, isBadgeHidden, selectCard, setTabStop, findIcon, withTransition, canAnimate, updateIconTitles } from "./render.js";
@@ -396,6 +397,15 @@ const bindExtensionMessages = () => {
         break;
       case "EditIcon":
         post("EDIT", { selectedIcon: contextIcon && { name: contextIcon.name, family: contextIcon.family } });
+        break;
+      case "IconsBegin":
+        beginCatalogUpdate(value);
+        break;
+      case "IconsChunk":
+        addCatalogChunk(value);
+        break;
+      case "IconsEnd":
+        endCatalogUpdate(value);
         break;
       case "ShowLoader":
         startLoader();

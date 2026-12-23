@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/naming-convention */
+import * as crypto from "crypto";
 import * as os from "os";
 import * as path from "path";
 import { TextEncoder } from "util";
@@ -16,6 +17,15 @@ import { logger } from "../logger";
 import getWebView, { getStatusView } from "./WebView";
 
 const RENDER_DELAY_MS = 150;
+// Icons are sent to a page that is already open in messages of this size, so the page can handle them one after the other.
+const CATALOG_MESSAGE_SIZE = 2000;
+
+/** A fingerprint of the icons of each family, to find out which families a page has to be updated with. */
+const digestFamilies = (icons: IconSnippet[]) => {
+  const families = new Map<string, IconSnippet[]>();
+  for (const icon of icons) (families.get(icon.family) ?? families.set(icon.family, []).get(icon.family)!).push(icon);
+  return new Map([...families].map(([family, list]) => [family, crypto.createHash("sha1").update(JSON.stringify(list)).digest("hex")]));
+};
 
 /** The buttons of the status page can only run these commands. */
 const STATUS_ACTION_COMMANDS: Record<string, string> = {
@@ -94,6 +104,10 @@ export class IconsView implements vscode.WebviewViewProvider {
   };
 
   private _loaded = false;
+  // The page that is showing, so a later change can be sent to it instead of replacing it (see renderPage).
+  private _pageReady = false;
+  private _pageDigests = new Map<string, string>();
+  private _catalogRevision = 0;
   private _resolveLoaded!: () => void;
   /** Settles once the first attempt to read the icons is over, so other features can wait for the catalog without failing. */
   public readonly whenLoaded = new Promise<void>((resolve) => { this._resolveLoaded = resolve; });
@@ -148,10 +162,11 @@ export class IconsView implements vscode.WebviewViewProvider {
     const favoriteIcons = this._favorites.items;
     const searchText = this._storage.getValue("searchText", this.defaultViewState.searchText);
 
-    const stored = this._storage.getValue("selectedIcon", this._icons[0] || {}) as IconSnippet;
-    const storedIcon = stored?.family ? { ...stored, family: migrateFamily(stored.family) } : stored;
-    // An icon of a disabled family can't stay selected.
-    const selectedIcon = isFamilyDisabled(storedIcon?.family) ? this._icons[0] || ({} as IconSnippet) : storedIcon;
+    // Only the name and family are stored; the icon itself comes from the loaded icons, so it is never out of date.
+    const stored = this._storage.getValue("selectedIcon", undefined) as IconReference | undefined;
+    const storedIcon = stored?.family ? this.findIcon({ name: stored.name, family: migrateFamily(stored.family) }) : undefined;
+    // An icon that is gone, or of a disabled family, can't stay selected.
+    const selectedIcon = storedIcon && !isFamilyDisabled(storedIcon.family) ? storedIcon : this._icons[0] || ({} as IconSnippet);
 
     return {
       showOnlyFavoriteIcons,
@@ -178,7 +193,7 @@ export class IconsView implements vscode.WebviewViewProvider {
 
   public setViewState(key: string, value: any) {
     if (key === "favoriteIcons") this._favorites.set(value);
-    else this._storage.setValue(key, value);
+    else this._storage.setValue(key, key === "selectedIcon" ? toIconReference(value) : value);
   }
 
   public setContext(key: string, value: any) {
@@ -198,7 +213,7 @@ export class IconsView implements vscode.WebviewViewProvider {
       localResourceRoots: [this._extensionUri],
     };
 
-    this._view.webview.html = this.buildHtml(this._view.webview);
+    this.showPage(this._view.webview);
 
     this._view.onDidDispose(() => {
       clearTimeout(this._renderTimer);
@@ -209,14 +224,44 @@ export class IconsView implements vscode.WebviewViewProvider {
   }
 
   /**
-   * Replaces the page. Building and loading the page is expensive, so quick successive requests (e.g. toggling favorites)
-   * are merged into one build that uses the latest state.
+   * Updates the page. Quick successive requests (e.g. toggling favorites) are merged into one update that uses the latest state.
    */
   private scheduleRender() {
     clearTimeout(this._renderTimer);
-    this._renderTimer = setTimeout(() => {
-      if (this._view) this._view.webview.html = this.buildHtml(this._view.webview);
-    }, RENDER_DELAY_MS);
+    this._renderTimer = setTimeout(() => this.renderPage(), RENDER_DELAY_MS);
+  }
+
+  /** Replaces the page. The whole catalog is part of the new page, so this is the expensive way to update the view. */
+  private showPage(webview: vscode.Webview) {
+    this._pageReady = false;
+    this._pageDigests = digestFamilies(this._icons);
+    webview.html = this.buildHtml(webview);
+  }
+
+  /**
+   * A page that already shows the icons only receives what changed, so the search text, the focus and the filters stay as they are.
+   * The page is replaced when it is not ready for messages yet, or when it has to change from or to a status page.
+   * The page has to keep running while hidden (`retainContextWhenHidden`); a hidden page that was dropped would miss these messages.
+   */
+  private renderPage() {
+    const webview = this._view?.webview;
+    if (!webview) return;
+    if (!(this._pageReady && this._loaded && this._icons.length)) return this.showPage(webview);
+
+    // Only the families that were turned on, turned off or changed (e.g. a custom icon folder) are sent.
+    const digests = digestFamilies(this._icons);
+    const changed = new Set([...digests].filter(([family, digest]) => this._pageDigests.get(family) !== digest).map(([family]) => family));
+    const removeFamilies = [...this._pageDigests.keys()].filter((family) => !digests.has(family) || changed.has(family));
+    const added = this._icons.filter((icon) => changed.has(icon.family));
+    this._pageDigests = digests;
+    if (!removeFamilies.length && !added.length) return this.menuAction("HideLoader", true);
+
+    const revision = ++this._catalogRevision;
+    this.menuAction("IconsBegin", { revision, removeFamilies });
+    for (let index = 0; index < added.length; index += CATALOG_MESSAGE_SIZE) {
+      this.menuAction("IconsChunk", { revision, icons: added.slice(index, index + CATALOG_MESSAGE_SIZE) });
+    }
+    this.menuAction("IconsEnd", { revision });
   }
 
   private buildHtml(webview: vscode.Webview) {
@@ -369,6 +414,7 @@ export class IconsView implements vscode.WebviewViewProvider {
   private async handleMessage(data: WebViewAPIMessage) {
     switch (data?.type) {
       case Action.WEBVIEW_READY: {
+        this._pageReady = true;
         this.menuAction("ToggleIconHover", Settings.showIconHover !== false);
         this.menuAction("ToggleAnimations", Settings.showAnimations !== false);
         this.menuAction("SyncCollections", {

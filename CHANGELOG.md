@@ -1,5 +1,6 @@
 ## v7.1.0
 
+- Improved: changing the enabled icon families or reloading the icons no longer rebuilds the whole view. The open view only receives the families that changed, so the search text, filters and focus stay and the update is much faster. The selected icon is stored as a name and family only.
 - Added a **Getting started** walkthrough (**Font Awesome: Getting Started**, also in the view title menu) and a clear empty state: when no icons can be shown, the view explains why and offers buttons to reload the icons, show the log, add a custom icons folder or manage the icon families.
 - Added Settings Sync for favorites: they are stored in VS Code's global state, which Settings Sync carries to your other machines (the newest list wins; it is read when VS Code starts). Existing favorites are migrated and merged once. Recent icons stay on the machine.
 - Improved error handling: problems are written to a new **Font Awesome** output channel (open it with **Font Awesome: Show Log**) instead of the developer console. Icons that cannot be loaded at startup are summarized in one message with a **Show Log** button, a failing message from the view can no longer leave an unhandled error, and only actions you start show their own error message.

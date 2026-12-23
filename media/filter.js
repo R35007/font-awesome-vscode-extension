@@ -4,7 +4,7 @@ const sanitize = (str = "") => `${str}`.replace(/-/g, "").replace(/\s/g, "").toL
 const normalize = (str = "") => `${str}`.replace(/\s+/g, " ").trim().toLowerCase();
 
 // Search fields are normalized once per icon instead of on every keystroke.
-const entries = icons.map((icon) => ({
+const toEntry = (icon) => ({
   icon,
   family: icon.family,
   categories: (icon.categories ?? []).map((category) => category.toLowerCase()),
@@ -25,10 +25,11 @@ const entries = icons.map((icon) => ({
     ...(icon.keywords ?? [])
   ].filter(Boolean).map(sanitize),
   rank: 0
-}));
+});
 
+let entries = [];
 // Icons are looked up by key (hover, click, favorites) instead of searching the whole list each time.
-const entryByKey = new Map(entries.map((entry) => [iconKey(entry.icon), entry]));
+let entryByKey = new Map();
 export const findIconByKey = (key) => entryByKey.get(key)?.icon;
 
 // The favorites are references; the ones whose icon is not loaded (e.g. a disabled family) are skipped.
@@ -38,19 +39,30 @@ const recentEntries = () => viewState.recentIcons.flatMap((reference) => entryBy
 const MAX_CACHED_RESULTS = 12;
 const resultCache = new Map();
 
-const categoriesOfFamily = new Map();
-for (const { family, categories } of entries) {
-  const set = categoriesOfFamily.get(family) ?? categoriesOfFamily.set(family, new Set()).get(family);
-  categories.forEach((category) => set.add(category));
-}
-
 // Case-insensitive, number-aware order, matching how the dropdown labels read.
 export const compareLabels = (a, b) => a.localeCompare(b, undefined, { sensitivity: "base", numeric: true }) || (a < b ? -1 : a > b ? 1 : 0);
 
-export const categoriesByFamily = new Map(
-  [...categoriesOfFamily].sort(([a], [b]) => compareLabels(a, b)).map(([family, set]) => [family, [...set].sort(compareLabels)])
-);
-export const allCategories = [...new Set([...categoriesByFamily.values()].flat())].sort(compareLabels);
+// Both are filled in place by `rebuildIndex`, so the modules that imported them always see the current icons.
+export const categoriesByFamily = new Map();
+export const allCategories = [];
+
+/** Builds the search data and the categories again from the icons of the page. */
+export const rebuildIndex = () => {
+  entries = icons.map(toEntry);
+  entryByKey = new Map(entries.map((entry) => [iconKey(entry.icon), entry]));
+  resultCache.clear();
+
+  const categoriesOfFamily = new Map();
+  for (const { family, categories } of entries) {
+    const set = categoriesOfFamily.get(family) ?? categoriesOfFamily.set(family, new Set()).get(family);
+    categories.forEach((category) => set.add(category));
+  }
+  categoriesByFamily.clear();
+  for (const [family, set] of [...categoriesOfFamily].sort(([a], [b]) => compareLabels(a, b))) categoriesByFamily.set(family, [...set].sort(compareLabels));
+  allCategories.length = 0;
+  for (const category of [...new Set([...categoriesByFamily.values()].flat())].sort(compareLabels)) allCategories.push(category);
+};
+rebuildIndex();
 
 const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 

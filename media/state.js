@@ -6,15 +6,19 @@ import { toLabel } from "./generated/iconSnippets.js";
 const SLICE_MS = 10;
 const yieldToBrowser = () => new Promise((resolve) => setTimeout(resolve));
 
+// The icon files only hold what cannot be derived; the label is the one derived value that is needed to list and search.
+export const prepareIcon = (icon) => {
+  icon.label ||= toLabel(icon.name);
+  return icon;
+};
+
 // Parsing the icons in slices keeps the main thread free, so the loader keeps animating.
 const readIcons = async () => {
   const icons = [];
   let sliceStart = performance.now();
   for (const script of document.querySelectorAll("script.app-icons")) {
     for (const icon of JSON.parse(script.textContent)) {
-      // The icon files only hold what cannot be derived; the label is the one derived value that is needed to list and search.
-      icon.label ||= toLabel(icon.name);
-      icons.push(icon);
+      icons.push(prepareIcon(icon));
     }
     script.remove();
     if (performance.now() - sliceStart < SLICE_MS) continue;
@@ -26,6 +30,12 @@ const readIcons = async () => {
 
 export const viewState = JSON.parse(document.getElementById("app-view-state").textContent);
 export const icons = await readIcons();
+
+/** Replaces the icons of the page in place, so everything that holds `icons` sees the new list. */
+export const setIcons = (next) => {
+  icons.length = 0;
+  for (const icon of next) icons.push(icon);
+};
 
 export const post = (type, payload) => vscode.postMessage({ type, payload });
 
@@ -50,6 +60,9 @@ const cacheSvg = (key, svg) => {
   svgCache.set(key, svg);
   if (svgCache.size > MAX_CACHED_SVGS) svgCache.delete(svgCache.keys().next().value);
 };
+
+/** Forgets the svg that were loaded, e.g. when the icons were read again and their files may have changed. */
+export const clearSvgCache = () => svgCache.clear();
 
 /** The svg of the icon when it is already known, otherwise undefined. */
 export const peekSvg = (icon) => {
