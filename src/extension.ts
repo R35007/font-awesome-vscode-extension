@@ -343,17 +343,23 @@ export async function activate(context: vscode.ExtensionContext) {
         return completionIndex.entries;
     };
 
-    const getIconSnippets = async (position: vscode.Position, query: string): Promise<vscode.CompletionList> => {
-        const text = query.toLowerCase();
-        const range = new vscode.Range(position.line, position.character - query.length - 3, position.line, position.character);
-        const matches: { icon: typeof icons[0]; family: string; type: typeof snippetTypes[number] }[] = [];
+    /** `typed` is everything the user typed from the `fa:` prefix on. */
+    const getIconSnippets = async (position: vscode.Position, typed: string): Promise<vscode.CompletionList> => {
+        const text = typed.slice(3).toLowerCase();
+        const range = new vscode.Range(position.line, position.character - typed.length, position.line, position.character);
+        const candidates: { icon: typeof icons[0]; family: string; type: typeof snippetTypes[number]; rank: number }[] = [];
 
         for (const { icon, family, key } of getCompletionEntries()) {
+            // Exact names come first, then names that start with the text, then the rest.
+            const rank = key.startsWith(`${text}:`) ? 0 : key.startsWith(text) ? 1 : 2;
             // A query with a colon already names the snippet type, so it is matched against the full suggestion.
-            const types = snippetTypes.filter(type => hasSnippet(icon, type) && (!text.includes(":") ? key.includes(text) : `${key}:${type}`.includes(text)));
-            for (const type of types) matches.push({ icon, family, type });
-            if (matches.length >= MAX_COMPLETION_ITEMS) break;
+            const types = text.includes(":")
+                ? snippetTypes.filter(type => `${key}:${type}`.includes(text) && hasSnippet(icon, type))
+                : key.includes(text) ? snippetTypes.filter(type => hasSnippet(icon, type)) : [];
+            for (const type of types) candidates.push({ icon, family, type, rank: text.includes(":") ? (`${key}:${type}`.startsWith(text) ? 0 : 2) : rank });
         }
+        // The sort is stable, so the icons of one rank keep the order of the catalog.
+        const matches = candidates.sort((a, b) => a.rank - b.rank).slice(0, MAX_COMPLETION_ITEMS);
 
         // The svg of the built-in icons is only read for the icons that are suggested.
         const needsSvg = [...new Set(matches.filter(({ type }) => type !== "class").map(({ icon }) => icon))];
@@ -375,16 +381,16 @@ export async function activate(context: vscode.ExtensionContext) {
         return new vscode.CompletionList(items, true);
     };
 
-    const snipperLangs = ['javascript', 'javascriptreact', 'typescript', 'typescriptreact', 'svg', 'xml', 'html', 'less', 'scss', 'sass', 'css'];
-    context.subscriptions.push(...snipperLangs.map(lang => vscode.languages.registerCompletionItemProvider(lang, {
+    // The provider is registered for every language, so the languages of the setting apply without a restart.
+    context.subscriptions.push(vscode.languages.registerCompletionItemProvider({ language: '*' }, {
         provideCompletionItems: async (document, position) => {
-            if (!Settings.showSnippetSuggestion) return [];
+            if (!Settings.showSnippetSuggestion || !Settings.snippetSuggestionLanguages.includes(document.languageId)) return [];
             // get all text until the `position` and check if it ends with `fa:` followed by the text typed so far
             const linePrefix = document.lineAt(position).text.slice(0, position.character);
-            const match = /(?<![\w-])fa:([\w:.-]*)$/.exec(linePrefix);
-            return match ? getIconSnippets(position, match[1]) : [];
+            const match = /(?<![\w-])fa:[\w:.-]*$/.exec(linePrefix);
+            return match ? getIconSnippets(position, match[0]) : [];
         }
-    })));
+    }, ":"));
 }
 
 // this method is called when your extension is deactivated

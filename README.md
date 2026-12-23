@@ -35,7 +35,7 @@
 
 ## Snippets
 
-Type `fa:` in a JavaScript, TypeScript, React, HTML, SVG, XML, CSS, SCSS, Less or Sass file and press `Ctrl+Space` to see the icon snippets.
+Type `fa:` in a JavaScript, TypeScript, React, Vue, Svelte, Astro, HTML, Handlebars, Razor, PHP, Markdown, SVG, XML, CSS, SCSS, Less or Sass file to see the icon snippets (or press `Ctrl+Space`). Exact icon names are listed first. The languages are set in `font-awesome.settings.snippetSuggestionLanguages`.
 
 ```text
 fa:<icon-name>:<icon-library>:<snippet-type>
@@ -130,6 +130,7 @@ To try the server with the MCP Inspector, run `npm run mcp:inspect`.
 | Setting                                         | Description                                                                                                                                                                        |
 | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `font-awesome.settings.showSnippetSuggestion`   | Show icon suggestions when typing `fa:`                                                                                                                                            |
+| `font-awesome.settings.snippetSuggestionLanguages` | The language IDs of the files where `fa:` suggests icons |
 | `font-awesome.settings.showIconHover`           | Show icon details on hover or keyboard focus; when disabled, show the icon name in a native tooltip. Also toggle from the view title menu                                          |
 | `font-awesome.settings.showAnimations`          | Show the view animations (gliding icons, loader icon swaps). When disabled, scroll progress and simple color and size changes remain visible. Also toggle from the view title menu |
 | `font-awesome.settings.disabledIconFamilies`    | Icon families to leave out of the view and the `fa:` suggestions. Also set from **Enable or Disable Icon Families** in the view title menu                                         |

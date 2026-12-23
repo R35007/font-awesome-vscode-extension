@@ -244,14 +244,43 @@
           "default": true,
           "description": "Set to false to prevent font awesome icon suggestions when typing `fa:`. Also available as **Show Suggestions** in the view title menu."
         },
-        "font-awesome.settings.showIconHover": {
+        "font-awesome.settings.snippetSuggestionLanguages": {
           "order": 9,
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "javascript",
+            "javascriptreact",
+            "typescript",
+            "typescriptreact",
+            "vue",
+            "svelte",
+            "astro",
+            "html",
+            "handlebars",
+            "razor",
+            "php",
+            "markdown",
+            "mdx",
+            "svg",
+            "xml",
+            "css",
+            "scss",
+            "sass",
+            "less"
+          ],
+          "description": "The language IDs (for example `vue`) of the files where typing `fa:` suggests icon snippets."
+        },
+        "font-awesome.settings.showIconHover": {
+          "order": 10,
           "type": "boolean",
           "default": true,
           "description": "Show icon details when hovering over or focusing an icon. When disabled, the icon name appears in a native tooltip. Also available as **Icon Hover** in the view title menu."
         },
         "font-awesome.settings.disabledIconFamilies": {
-          "order": 10,
+          "order": 11,
           "type": "array",
           "default": [],
           "items": {
@@ -260,13 +289,13 @@
           "description": "Icon families to leave out of the view and the `fa:` suggestions. Also available as **Enable or Disable Icon Families** in the view title menu."
         },
         "font-awesome.settings.showAnimations": {
-          "order": 11,
+          "order": 12,
           "type": "boolean",
           "default": true,
           "description": "Show the view animations (icons gliding when filtering or switching views and the swapping loader icons). When disabled, scroll progress and simple color and size changes remain visible. Also available as **Animations** in the view title menu."
         },
         "font-awesome.settings.enableMcpServer": {
-          "order": 12,
+          "order": 13,
           "type": "boolean",
           "default": true,
           "description": "Let AI chat look up icon snippets through the **Font Awesome Icons** MCP server (`fa_search_icons` and `fa_list_icon_families_and_categories` tools). Icons from disabled icon families are never returned."

@@ -44,6 +44,9 @@ export class Settings {
   static get showSnippetSuggestion() {
     return Settings.getSettings('showSnippetSuggestion') as boolean;
   }
+  static get snippetSuggestionLanguages() {
+    return toStringArray(Settings.getSettings('snippetSuggestionLanguages'));
+  }
   static get showIconHover() {
     return Settings.getSettings('showIconHover') as boolean;
   }
