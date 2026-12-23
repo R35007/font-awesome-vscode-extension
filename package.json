@@ -2,7 +2,7 @@
   "name": "font-awesome",
   "displayName": "Font Awesome",
   "description": "Browse 50,000+ free icons from multiple popular libraries in VS Code. MCP tools help AI find and use icons in your pages. Search, copy, save, or add custom folders, archives, and icon objects.",
-  "version": "7.1.0",
+  "version": "8.0.0",
   "icon": "images/logo.png",
   "publisher": "Thinker",
   "license": "MIT",
@@ -337,13 +337,29 @@
           {
             "id": "browse",
             "title": "Browse the icons",
-            "description": "Open the Font Awesome view and search for an icon.\n[Open the view](command:font-awesome.icons-view.focus)",
+            "description": "Search icons, adjust badges, names and alphabetical sorting in the view menu, and switch layouts. Browse favorites or recent icons, press `F` to favorite, and right-click cards for actions.\n[Open the view](command:font-awesome.icons-view.focus)",
             "media": {
               "markdown": "media/walkthroughs/browse.md"
             },
             "completionEvents": [
               "onView:font-awesome.icons-view"
             ]
+          },
+          {
+            "id": "mcp",
+            "title": "Explore icons in chat",
+            "description": "Ask VS Code Chat: “Show me some Font Awesome icons for [your use case].” Mark this step complete when the visual gallery appears.",
+            "media": {
+              "markdown": "media/walkthroughs/mcp.md"
+            }
+          },
+          {
+            "id": "metadata",
+            "title": "Edit icon categories and keywords",
+            "description": "Choose Edit Icons Meta Details from the view title menu, select a family, then edit and save its `_meta.json`.",
+            "media": {
+              "markdown": "media/walkthroughs/metadata.md"
+            }
           },
           {
             "id": "use",
