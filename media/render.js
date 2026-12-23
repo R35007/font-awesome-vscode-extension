@@ -189,6 +189,12 @@ export const showTooltip = (card) => {
   dom.tooltip.style.positionArea = "";
   dom.tooltip.style.positionTryFallbacks = "";
   dom.tooltip.style.removeProperty("--tip-available-height");
+  dom.tooltip.classList.remove(
+    "icon-tooltip--bottom-left",
+    "icon-tooltip--bottom-right",
+    "icon-tooltip--top-left",
+    "icon-tooltip--top-right"
+  );
 
   const title = Object.assign(document.createElement("strong"), { textContent: icon.label });
   const details = document.createElement("dl");
@@ -224,18 +230,37 @@ export const showTooltip = (card) => {
   card.setAttribute("aria-describedby", dom.tooltip.id);
   dom.tooltip.showPopover();
 
+  const rect = card.getBoundingClientRect();
+  const alignTooltip = (side, horizontal) => {
+    dom.tooltip.style.positionArea = "none";
+    dom.tooltip.style.positionTryFallbacks = "none";
+    dom.tooltip.classList.add(`icon-tooltip--${side}-${horizontal}`);
+  };
+  const alignTooltipForOverflow = (width, side) => {
+    const centeredLeft = rect.left + rect.width / 2 - width / 2;
+    if (centeredLeft + width > document.documentElement.clientWidth - 8) {
+      alignTooltip(side, "left");
+    } else if (centeredLeft < 8) {
+      alignTooltip(side, "right");
+    }
+  };
+
   const accordion = dom.tooltip.querySelector("details");
   if (accordion) {
     accordion.open = true;
     const expandedHeight = dom.tooltip.offsetHeight;
+    const expandedWidth = dom.tooltip.getBoundingClientRect().width;
     accordion.open = false;
-    const rect = card.getBoundingClientRect();
     const above = Math.max(0, rect.top - 6);
     const below = Math.max(0, window.innerHeight - rect.bottom - 6);
     const useBelow = below >= expandedHeight || below >= above;
     dom.tooltip.style.positionArea = `${useBelow ? "bottom" : "top"} span-all`;
     dom.tooltip.style.positionTryFallbacks = "none";
     dom.tooltip.style.setProperty("--tip-available-height", `${useBelow ? below : above}px`);
+    alignTooltipForOverflow(expandedWidth, useBelow ? "bottom" : "top");
+  } else {
+    const isBelow = dom.tooltip.getBoundingClientRect().top >= rect.bottom;
+    alignTooltipForOverflow(dom.tooltip.getBoundingClientRect().width, isBelow ? "bottom" : "top");
   }
 };
 

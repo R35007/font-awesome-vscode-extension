@@ -997,6 +997,34 @@ footer {
   translate: 0 -4px;
   transition: opacity 0.12s ease, translate 0.12s ease, display 0.12s allow-discrete, overlay 0.12s allow-discrete;
 
+  &.icon-tooltip--bottom-left {
+    position-area: none;
+    left: anchor(right);
+    top: anchor(bottom);
+    transform: translateX(-100%);
+  }
+
+  &.icon-tooltip--bottom-right {
+    position-area: none;
+    left: anchor(left);
+    top: anchor(bottom);
+  }
+
+  &.icon-tooltip--top-left {
+    position-area: none;
+    left: anchor(right);
+    top: auto;
+    bottom: anchor(top);
+    transform: translateX(-100%);
+  }
+
+  &.icon-tooltip--top-right {
+    position-area: none;
+    left: anchor(left);
+    top: auto;
+    bottom: anchor(top);
+  }
+
   &:popover-open {
     opacity: 1;
     translate: 0 0;
