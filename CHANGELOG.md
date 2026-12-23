@@ -1,5 +1,6 @@
 ## v7.1.0
 
+- Fixed: the family names in the Edit Icons Meta Details list are shown in title case, like the icon names (for example `Ant Design`).
 - Improved: the webview scripts and style sheet are bundled and minified into out/webview/ for the package, which has no source maps. The loose files in media/ are no longer packaged, except the walkthroughs.
 - Improved: the built-in svg files are packed into one compressed file per family (icons/.packs) when the extension is packaged. The package has about 140 files instead of about 58,000 and is about 13 MB instead of 56 MB.
 - Changed: Edit icon on a built-in icon opens its svg as a new unsaved document, because the file is no longer on disk.

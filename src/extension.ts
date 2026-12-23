@@ -7,7 +7,7 @@ import LocalStorageService from './LocalStorageService';
 import { Settings } from './Settings';
 import { Commands, IconSnippet } from './enum.constants.modal';
 import { getIconFamilies, isFamilyDisabled } from './utilities';
-import { getSnippet, hasSnippet } from './iconSnippets';
+import { getSnippet, hasSnippet, toLabel } from './iconSnippets';
 import { readIconSvgs, ICONS_FOLDER, META_FILE, setErrorReporter } from './iconFiles';
 import { registerIconsMcpServer } from './mcp/IconsMcpServer';
 import { logger } from './logger';
@@ -127,9 +127,9 @@ export async function activate(context: vscode.ExtensionContext) {
             const found = folders
                 .filter((folder) => folder.isDirectory() && fs.existsSync(path.join(root, folder.name, META_FILE)))
                 .sort((a, b) => a.name.localeCompare(b.name))
-                .map((folder) => ({ label: folder.name, description: source, detail: path.join(root, folder.name, META_FILE), metaFile: path.join(root, folder.name, META_FILE) }));
+                .map((folder) => ({ label: toLabel(folder.name), description: source, detail: path.join(root, folder.name, META_FILE), metaFile: path.join(root, folder.name, META_FILE) }));
             const rootMeta = path.join(root, META_FILE);
-            if (fs.existsSync(rootMeta)) found.unshift({ label: path.basename(root) || root, description: source, detail: rootMeta, metaFile: rootMeta });
+            if (fs.existsSync(rootMeta)) found.unshift({ label: toLabel(path.basename(root) || root), description: source, detail: rootMeta, metaFile: rootMeta });
             items.push(...found);
         };
         await addFamilies(ICONS_FOLDER, "Built-in");
