@@ -1,5 +1,6 @@
 ## v7.1.0
 
+- Improved - Converting a png or jpg to svg decodes the image with the small pngjs and jpeg-js libraries instead of jimp, which removes about 15 MB from the package. The image libraries are loaded the first time an image is converted and not while the extension starts.
 - Improved - Saving an icon as .png uses a small WebAssembly renderer (resvg) instead of the native sharp library, which removes about 28 MB from the package, works on every platform (Windows, macOS and Linux) and is loaded only when a .png is saved.
 - Improved: changing the enabled icon families or reloading the icons no longer rebuilds the whole view. The open view only receives the families that changed, so the search text, filters and focus stay and the update is much faster. The selected icon is stored as a name and family only.
 - Added a **Getting started** walkthrough (**Font Awesome: Getting Started**, also in the view title menu) and a clear empty state: when no icons can be shown, the view explains why and offers buttons to reload the icons, show the log, add a custom icons folder or manage the icon families.

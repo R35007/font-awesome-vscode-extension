@@ -8,17 +8,6 @@ import { listIconSetFiles, scanFamilyIcons, scanLooseIcons, mergeIconSets, syncF
 
 import * as vscode from "vscode";
 
-// This may throw an error in mac.
-let potrace: any;
-let jimp: any;
-try {
-  potrace = require("potrace");
-  ({ Jimp: jimp } = require("jimp"));
-} catch (err) {
-  potrace = undefined;
-  logger.error("Could not load the image conversion libraries", err);
-}
-
 const iconsFolder = path.join(__dirname, "..", "icons");
 
 const builtInIcons = new WeakSet<object>();
@@ -160,19 +149,44 @@ const getSVGTextFromSVGFile = (filePath: string): Promise<string> => fs.promises
 
 const tracedImages = new Map<string, string>();
 
+interface DecodedImage {
+  width: number;
+  height: number;
+  data: Uint8Array;
+}
+
+/** Decodes a png or a jpg (found by its first bytes, not by its extension) to RGBA pixels. */
+const decodeImage = (file: Buffer): DecodedImage => {
+  if (file.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]))) {
+    const { PNG } = require("pngjs");
+    return PNG.sync.read(file);
+  }
+  if (file[0] === 0xff && file[1] === 0xd8) {
+    const jpeg = require("jpeg-js");
+    return jpeg.decode(file, { useTArray: true, formatAsRGBA: true, maxMemoryUsageInMB: 1024 });
+  }
+  throw new Error("the image is not a valid png or jpg file");
+};
+
 /** Traces a png / jpg into an svg. Throws a readable reason when the image cannot be converted. */
 const getSVGTextFromImageFile = async (filePath: string): Promise<string> => {
-  if (!potrace || !jimp) throw new Error("image conversion is not available on this platform");
   // The result is kept until the file or the fill color changes, so the image is not traced again on every refresh.
   const { mtimeMs, size } = await fs.promises.stat(filePath);
   const cacheKey = `${filePath}\u0000${mtimeMs}\u0000${size}\u0000${Settings.fillColor}`;
   const cached = tracedImages.get(cacheKey);
   if (cached) return cached;
 
-  // potrace@2 expects the Jimp 0.x API; jimp is overridden to a patched 1.x release, so decode here and pass the bitmap to potrace.
-  const image = await jimp.read(filePath);
-  const tracer = new potrace.Potrace({ color: Settings.fillColor });
-  tracer._processLoadedImage(image);
+  // The image libraries are loaded here, the first time an image is traced, and not while the extension starts.
+  const { Potrace } = require("potrace");
+  const bitmap = decodeImage(await fs.promises.readFile(filePath));
+  const tracer = new Potrace({ color: Settings.fillColor });
+  // potrace reads the decoded pixels through the small part of the Jimp image API that is rebuilt here.
+  tracer._processLoadedImage({
+    bitmap,
+    scan: (x: number, y: number, w: number, h: number, visit: (x: number, y: number, index: number) => void) => {
+      for (let row = y; row < y + h; row++) for (let column = x; column < x + w; column++) visit(column, row, (row * bitmap.width + column) * 4);
+    },
+  });
   const svg = tracer.getSVG();
   if (!svg) throw new Error("no shape could be traced from the image");
   tracedImages.set(cacheKey, svg);

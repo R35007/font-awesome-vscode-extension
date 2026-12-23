@@ -917,12 +917,6 @@
     "typescript-eslint": "^8.76.0"
   },
   "dependencies": {
-    "jimp": "^1.7.0",
     "potrace": "^2.1.8"
-  },
-  "overrides": {
-    "potrace": {
-      "jimp": "$jimp"
-    }
   }
 }
