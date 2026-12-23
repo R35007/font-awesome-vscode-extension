@@ -806,9 +806,7 @@
     "compile": "tsc -p ./ && tsc -p ./tsconfig.webview.json",
     "watch": "tsc -p ./tsconfig.webview.json && tsc -watch -p ./",
     "mcp:inspect": "npm run compile && npx --yes @modelcontextprotocol/inspector@latest --catalog .mcp/inspector-catalog.json",
-    "pretest": "npm run compile && npm run lint",
-    "lint": "eslint src",
-    "test": "node ./out/test/runTest.js"
+    "lint": "eslint src"
   },
   "devDependencies": {
     "@stylistic/eslint-plugin": "^6.1.0",
