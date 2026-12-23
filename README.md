@@ -93,9 +93,9 @@ The svg files in `icons/` are the source of truth. Drop an `.svg` file into `ico
 
 ## Building and packaging
 
-Run `npm ci` to install the exact dependency versions from `package-lock.json`, then `npm run compile` to build. `npm run clean` removes the build output, and `vscode:prepublish` runs it before every package so that no stale files are shipped.
+Run `npm ci` to install the exact dependency versions from `package-lock.json`, then `npm run compile` to build. The build (`scripts/build.mjs`, esbuild) bundles the extension and the MCP server into `out/extension.js` and `out/mcp/server.js`, so the package contains no `node_modules`; every library is a dev dependency. `npm run watch` rebuilds on every change. `npm run clean` removes the build output, and `vscode:prepublish` runs it and creates the minified build before every package so that no stale files are shipped.
 
-Check what a package contains with `npx @vscode/vsce ls`. The `svgs/`, `scripts/` and `docs/` folders are left out on purpose. The image conversion uses [sharp](https://sharp.pixelplumbing.com/), which ships a native binary for each platform, so build the package on the platform it is meant for (or use `vsce package --target <platform>`).
+Check what a package contains with `npx @vscode/vsce ls`. The `svgs/`, `scripts/` and `docs/` folders are left out on purpose. Nothing in the package is platform specific, so one package works on Windows, macOS and Linux.
 
 ## AI chat tools
 

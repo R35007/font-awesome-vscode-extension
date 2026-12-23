@@ -897,10 +897,12 @@
     ]
   },
   "scripts": {
-    "vscode:prepublish": "npm run clean && npm run compile",
+    "vscode:prepublish": "npm run clean && npm run typecheck && npm run build:webview && node scripts/build.mjs",
     "clean": "node -e \"for (const dir of ['out', 'media/generated']) require('fs').rmSync(dir, { recursive: true, force: true })\"",
-    "compile": "tsc -p ./ && tsc -p ./tsconfig.webview.json && node -e \"require('fs').copyFileSync('node_modules/@resvg/resvg-wasm/index_bg.wasm', 'out/resvg.wasm')\"",
-    "watch": "tsc -p ./tsconfig.webview.json && tsc -watch -p ./",
+    "typecheck": "tsc -p ./ --noEmit",
+    "build:webview": "tsc -p ./tsconfig.webview.json",
+    "compile": "npm run typecheck && npm run build:webview && node scripts/build.mjs --dev",
+    "watch": "npm run build:webview && node scripts/build.mjs --watch",
     "mcp:inspect": "npm run compile && npx --yes @modelcontextprotocol/inspector@latest --catalog .mcp/inspector-catalog.json",
     "lint": "eslint src"
   },
@@ -913,10 +915,8 @@
     "eslint": "^10.17.0",
     "jpeg-js": "^0.4.4",
     "pngjs": "^7.0.0",
+    "potrace": "^2.1.8",
     "typescript": "~5.7.3",
     "typescript-eslint": "^8.76.0"
-  },
-  "dependencies": {
-    "potrace": "^2.1.8"
   }
 }

@@ -1,5 +1,8 @@
 ## v7.1.0
 
+- Improved - The extension and its MCP server are bundled and minified with esbuild into two files and no 
+ode_modules is packaged any more. The code is read about 50 times faster when VS Code starts the extension, and the package needs no platform specific build. 
+pm run watch rebuilds on every change.
 - Improved - Converting a png or jpg to svg decodes the image with the small pngjs and jpeg-js libraries instead of jimp, which removes about 15 MB from the package. The image libraries are loaded the first time an image is converted and not while the extension starts.
 - Improved - Saving an icon as .png uses a small WebAssembly renderer (resvg) instead of the native sharp library, which removes about 28 MB from the package, works on every platform (Windows, macOS and Linux) and is loaded only when a .png is saved.
 - Improved: changing the enabled icon families or reloading the icons no longer rebuilds the whole view. The open view only receives the families that changed, so the search text, filters and focus stay and the update is much faster. The selected icon is stored as a name and family only.
