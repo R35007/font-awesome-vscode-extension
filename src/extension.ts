@@ -18,10 +18,11 @@ export async function activate(context: vscode.ExtensionContext) {
 
     const icons = await getIcons();
 
-    const storage = new LocalStorageService(context.workspaceState);
+    const storage = new LocalStorageService(context.workspaceState, context.globalState);
     const favorites = new IconCollectionStore(context.globalStorageUri, storage, "favorites");
     const recent = new IconCollectionStore(context.globalStorageUri, storage, "recentIcons", 20);
     await Promise.all([favorites.init(), recent.init()]);
+    context.subscriptions.push(favorites, recent);
     const iconsView = new IconsView(context.extensionUri, storage, favorites, recent, icons);
     pendingFlush = () => iconsView.flushCollections();
 

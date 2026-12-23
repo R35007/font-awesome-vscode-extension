@@ -2,13 +2,25 @@
 
 import { Memento } from "vscode";
 
+/** View preferences that follow the user into every workspace. The other keys describe the current session and stay per workspace. */
+const GLOBAL_KEYS = new Set([
+  "showIconName", "showCategoryBadge", "sortByFeature", "copySnippetAs", "snippetMode",
+  "viewType", "matchWholeWord", "iconSize", "isInverted",
+]);
+
 export default class LocalStorageService {
-  constructor(private storage: Memento) { }
+  constructor(private workspace: Memento, private global?: Memento) { }
+
   public getValue<T>(key: string, defaultValue: T): T {
-    return this.storage.get<T>(key, defaultValue);
+    if (this.global && GLOBAL_KEYS.has(key)) {
+      // A value saved by an earlier version lives in the workspace until the preference is changed once.
+      return this.global.get<T>(key) ?? this.workspace.get<T>(key, defaultValue);
+    }
+    return this.workspace.get<T>(key, defaultValue);
   }
+
   /** Resolves when the value is stored. */
   public setValue<T>(key: string, value: T): Thenable<void> {
-    return this.storage.update(key, value);
+    return (this.global && GLOBAL_KEYS.has(key) ? this.global : this.workspace).update(key, value);
   }
 }

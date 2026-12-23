@@ -74,6 +74,11 @@ export default class IconCollectionStore {
     this._timer = setTimeout(() => void this.flush(), SAVE_DELAY_MS);
   }
 
+  /** Saves a change that is still waiting for its delay, so no timer outlives the extension. */
+  public dispose() {
+    void this.flush();
+  }
+
   /** Writes any change that is still waiting for the delay to pass. */
   public async flush() {
     clearTimeout(this._timer);

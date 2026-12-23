@@ -11,7 +11,6 @@
 
 ## Preview
 
-<!-- TODO: Replace the placeholder below with the preview gif -->
 <img src="https://raw.githubusercontent.com/R35007/Assets/main/Font_Awesome/demo_v7.gif" width="100%" alt="Font Awesome extension preview" />
 
 

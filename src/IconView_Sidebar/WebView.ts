@@ -1,3 +1,4 @@
+import * as crypto from "crypto";
 import * as vscode from "vscode";
 import { IconSnippet } from "../enum.constants.modal";
 import { readIconSvgSync } from "../iconFiles";
@@ -26,10 +27,7 @@ const COPY_TYPES = ["name", "svg", "base64", "react", "tsx", "jsx", "class", "ht
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-const getNonce = () => {
-    const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-    return Array.from({ length: 32 }, () => chars.charAt(Math.floor(Math.random() * chars.length))).join("");
-};
+const getNonce = () => crypto.randomBytes(16).toString("base64");
 
 const escapeHtml = (value: unknown) => `${value ?? ""}`.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
