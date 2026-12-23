@@ -1,5 +1,7 @@
 ## v7.1.0
 
+- Improved: the built-in svg files are packed into one compressed file per family (icons/.packs) when the extension is packaged. The package has about 140 files instead of about 58,000 and is about 13 MB instead of 56 MB.
+- Changed: Edit icon on a built-in icon opens its svg as a new unsaved document, because the file is no longer on disk.
 - Improved - The extension and its MCP server are bundled and minified with esbuild into two files and no 
 ode_modules is packaged any more. The code is read about 50 times faster when VS Code starts the extension, and the package needs no platform specific build. 
 pm run watch rebuilds on every change.

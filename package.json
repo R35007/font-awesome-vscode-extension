@@ -898,7 +898,7 @@
   },
   "scripts": {
     "vscode:prepublish": "npm run clean && npm run typecheck && npm run build:webview && node scripts/build.mjs",
-    "clean": "node -e \"for (const dir of ['out', 'media/generated']) require('fs').rmSync(dir, { recursive: true, force: true })\"",
+    "clean": "node -e \"for (const dir of ['out', 'media/generated', 'icons/.packs']) require('fs').rmSync(dir, { recursive: true, force: true })\"",
     "typecheck": "tsc -p ./ --noEmit",
     "build:webview": "tsc -p ./tsconfig.webview.json",
     "compile": "npm run typecheck && npm run build:webview && node scripts/build.mjs --dev",

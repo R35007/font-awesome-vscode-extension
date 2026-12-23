@@ -1,9 +1,14 @@
 /**
  * The built-in icons keep their svg in `icons/<family>/<name>.svg`; the `icons/<family>/_meta.json` file next to them holds everything else.
+ * In the published package the svg files of a family are packed into `icons/.packs/<family>.svgs` (see `scripts/pack-icons.mjs`) and read from there:
+ * 56 thousand small files take far longer to install and to list than a few large ones, and they compress much better together.
+ * Without the packs (when the extension runs from its sources) the loose svg files are used.
  * This file must stay free of `vscode` imports: it is also used by the MCP server, which runs in its own process.
  */
 import * as fs from "fs";
 import * as path from "path";
+import * as zlib from "zlib";
+import { promisify } from "util";
 
 let reportError: (message: string) => void = (message) => console.error(message);
 
@@ -16,6 +21,89 @@ export const ICONS_FOLDER = path.join(__dirname, "..", "icons");
 
 /** Reading this many files at once keeps a large export from running out of file handles. */
 const MAX_PARALLEL_READS = 64;
+
+const brotliDecompress = promisify(zlib.brotliDecompress);
+const PACK_FOLDER = ".packs";
+/** The decompressed svgs of this many bytes at most are kept in memory, the least recently used family goes first. */
+const MAX_UNPACKED_BYTES = 24 * 1024 * 1024;
+
+/** Where each svg of a pack is, by its path in the family folder: `[offset, length]` in the unpacked bytes. */
+type PackIndex = Map<string, [number, number]>;
+
+const packIndexes = new Map<string, PackIndex | null>();
+const unpacked = new Map<string, Buffer | Promise<Buffer>>();
+
+const packFile = (root: string, family: string, extension: string) => path.join(root, PACK_FOLDER, family + extension);
+
+const parsePackIndex = (compressed: Buffer): PackIndex => new Map((JSON.parse(zlib.brotliDecompressSync(compressed).toString("utf8")) as [string, number, number][]).map(([file, offset, length]) => [file, [offset, length]]));
+
+/** The index of the packed svgs of a family; undefined when the family is not packed. */
+const getPackIndex = async (root: string, family: string): Promise<PackIndex | undefined> => {
+  const key = packFile(root, family, ".index");
+  if (!packIndexes.has(key)) {
+    try {
+      packIndexes.set(key, parsePackIndex(await fs.promises.readFile(key)));
+    } catch {
+      packIndexes.set(key, null);
+    }
+  }
+  return packIndexes.get(key) ?? undefined;
+};
+
+const getPackIndexSync = (root: string, family: string): PackIndex | undefined => {
+  const key = packFile(root, family, ".index");
+  if (!packIndexes.has(key)) {
+    try {
+      packIndexes.set(key, parsePackIndex(fs.readFileSync(key)));
+    } catch {
+      packIndexes.set(key, null);
+    }
+  }
+  return packIndexes.get(key) ?? undefined;
+};
+
+const keepUnpacked = (key: string, body: Buffer) => {
+  unpacked.delete(key);
+  unpacked.set(key, body);
+  let total = 0;
+  for (const value of unpacked.values()) total += Buffer.isBuffer(value) ? value.length : 0;
+  for (const [oldKey, value] of unpacked) {
+    if (total <= MAX_UNPACKED_BYTES || unpacked.size <= 1) break;
+    if (oldKey === key || !Buffer.isBuffer(value)) continue;
+    unpacked.delete(oldKey);
+    total -= value.length;
+  }
+};
+
+const getUnpacked = async (root: string, family: string): Promise<Buffer> => {
+  const key = packFile(root, family, ".svgs");
+  const cached = unpacked.get(key);
+  if (cached) {
+    if (Buffer.isBuffer(cached)) keepUnpacked(key, cached);
+    return cached;
+  }
+  const loading = fs.promises.readFile(key).then(brotliDecompress).then((body) => {
+    keepUnpacked(key, body);
+    return body;
+  }, (error) => {
+    unpacked.delete(key);
+    throw error;
+  });
+  unpacked.set(key, loading);
+  return loading;
+};
+
+const getUnpackedSync = (root: string, family: string): Buffer => {
+  const key = packFile(root, family, ".svgs");
+  const cached = unpacked.get(key);
+  if (Buffer.isBuffer(cached)) {
+    keepUnpacked(key, cached);
+    return cached;
+  }
+  const body = zlib.brotliDecompressSync(fs.readFileSync(key));
+  keepUnpacked(key, body);
+  return body;
+};
 
 export interface SvgSource {
   name: string;
@@ -154,7 +242,8 @@ export const scanFamilyIcons = async (root = ICONS_FOLDER): Promise<ScannedIcon[
   const families = (await fs.promises.readdir(root, { withFileTypes: true })).filter((entry) => entry.isDirectory() && !entry.name.startsWith("."));
   const perFamily = await Promise.all(
     families.map(async ({ name: family }) => {
-      const files = await walkSvgFiles(path.join(root, family)).catch(() => [] as string[][]);
+      const packed = await getPackIndex(root, family);
+      const files = packed ? [...packed.keys()].map((file) => file.split("/")) : await walkSvgFiles(path.join(root, family)).catch(() => [] as string[][]);
       const sorted = files.map((parts) => ({ parts, key: parts.join("/") })).sort((a, b) => comparePaths(a.key, b.key));
       const seen = new Set<string>();
       const icons: ScannedIcon[] = [];
@@ -274,36 +363,45 @@ export const listIconSetFiles = async (root = ICONS_FOLDER): Promise<string[]> =
   return [...entries.filter((entry) => entry.isFile() && isJson(entry.name)).map((entry) => entry.name), ...nested.flat()].sort();
 };
 
-/** The path of the svg file of an icon. Undefined when the family or the name could point outside the icons folder. */
-export const getSvgPath = (icon: SvgSource, root = ICONS_FOLDER): string | undefined => {
-  const { family, name, svgPath } = icon;
+/** The family of an icon and the path of its svg inside the family folder. Undefined when they could point outside the icons folder. */
+const getSvgLocation = ({ family, name, svgPath }: SvgSource): { family: string; segments: string[] } | undefined => {
   if (!family || isUnsafeSegment(family)) return undefined;
-  if (svgPath !== undefined) {
-    const segments = String(svgPath).split("/");
-    return segments.some(isUnsafeSegment) ? undefined : path.join(root, family, ...segments);
-  }
-  return name && !isUnsafeSegment(name) ? path.join(root, family, `${name}.svg`) : undefined;
+  const segments = svgPath !== undefined ? String(svgPath).split("/") : [`${name}.svg`];
+  if (svgPath === undefined && !name) return undefined;
+  return segments.some(isUnsafeSegment) ? undefined : { family, segments };
 };
 
+/** The path of the svg file of an icon. Undefined when the family or the name could point outside the icons folder. */
+export const getSvgPath = (icon: SvgSource, root = ICONS_FOLDER): string | undefined => {
+  const location = getSvgLocation(icon);
+  return location && path.join(root, location.family, ...location.segments);
+};
+
+const sliceSvg = (body: Buffer, [offset, length]: [number, number]) => body.toString("utf8", offset, offset + length);
+
 /** The svg of the icon, or an empty string when it has none. */
-export const readIconSvg = async (icon: SvgSource, root?: string): Promise<string> => {
+export const readIconSvg = async (icon: SvgSource, root = ICONS_FOLDER): Promise<string> => {
   if (icon.svg !== undefined) return icon.svg;
-  const file = getSvgPath(icon, root);
-  if (!file) return "";
+  const location = getSvgLocation(icon);
+  if (!location) return "";
   try {
-    return await fs.promises.readFile(file, "utf8");
+    const entry = (await getPackIndex(root, location.family))?.get(location.segments.join("/"));
+    if (entry) return sliceSvg(await getUnpacked(root, location.family), entry);
+    return await fs.promises.readFile(path.join(root, location.family, ...location.segments), "utf8");
   } catch {
     return "";
   }
 };
 
 /** The same as `readIconSvg`, for the few places that cannot wait, such as building the page. */
-export const readIconSvgSync = (icon: SvgSource, root?: string): string => {
+export const readIconSvgSync = (icon: SvgSource, root = ICONS_FOLDER): string => {
   if (icon.svg !== undefined) return icon.svg;
-  const file = getSvgPath(icon, root);
-  if (!file) return "";
+  const location = getSvgLocation(icon);
+  if (!location) return "";
   try {
-    return fs.readFileSync(file, "utf8");
+    const entry = getPackIndexSync(root, location.family)?.get(location.segments.join("/"));
+    if (entry) return sliceSvg(getUnpackedSync(root, location.family), entry);
+    return fs.readFileSync(path.join(root, location.family, ...location.segments), "utf8");
   } catch {
     return "";
   }

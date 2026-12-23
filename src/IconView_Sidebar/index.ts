@@ -461,15 +461,22 @@ export class IconsView implements vscode.WebviewViewProvider {
   private async editIcon(reference: IconReference) {
     const icon = typeof reference?.name === "string" && typeof reference?.family === "string" ? this.findIcon(reference) : undefined;
     const file = icon && getIconFile(icon);
-    if (!icon || !file) {
-      vscode.window.showWarningMessage(`${icon ? labelOf(icon) : "This icon"} has no svg file to edit.`);
+    if (!icon) {
+      vscode.window.showWarningMessage("This icon has no svg to edit.");
       return;
     }
     try {
+      // A built-in icon is packed in the package and has no file on disk: its svg opens as a new document.
+      if (!file || !fs.existsSync(file)) {
+        const { svg } = await withSvg(icon);
+        const document = await vscode.workspace.openTextDocument({ language: "xml", content: svg });
+        await vscode.window.showTextDocument(document, { preview: false });
+        return;
+      }
       await vscode.window.showTextDocument(vscode.Uri.file(file), { preview: false });
     } catch (error) {
-      logger.error(`Could not open ${file}`, error);
-      vscode.window.showErrorMessage(`Could not open ${path.basename(file)}: ${error instanceof Error ? error.message : String(error)}`);
+      logger.error(`Could not open the svg of ${labelOf(icon)}`, error);
+      vscode.window.showErrorMessage(`Could not open the svg of ${labelOf(icon)}: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
 

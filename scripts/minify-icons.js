@@ -6,7 +6,8 @@
  * Icons that no longer hold their svg keep it in that file, so running the script again changes nothing.
  * The svg files are the source of truth for which icons exist: the script reports svg files without a meta entry and meta entries without an svg file.
  *
- * Usage: npm run compile && node scripts/minify-icons.js [--write] [--verbose] [file ...]
+ * Needs the loose svg files and the per-file output of `tsc`, because the bundle has no `out/iconSnippets.js`.
+ * Usage: npm run clean && npx tsc --outDir out && node scripts/minify-icons.js [--write] [--verbose] [file ...]
  * Without `--write` the files are only analysed and a parity report is printed.
  */
 const fs = require("fs");

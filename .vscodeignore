@@ -3,6 +3,7 @@
 .mcp/**
 src/**
 node_modules/**
+icons/**/*.svg
 .gitignore
 .yarnrc
 vsc-extension-quickstart.md

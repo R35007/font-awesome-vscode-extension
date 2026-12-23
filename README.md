@@ -95,6 +95,8 @@ The svg files in `icons/` are the source of truth. Drop an `.svg` file into `ico
 
 Run `npm ci` to install the exact dependency versions from `package-lock.json`, then `npm run compile` to build. The build (`scripts/build.mjs`, esbuild) bundles the extension and the MCP server into `out/extension.js` and `out/mcp/server.js`, so the package contains no `node_modules`; every library is a dev dependency. `npm run watch` rebuilds on every change. `npm run clean` removes the build output, and `vscode:prepublish` runs it and creates the minified build before every package so that no stale files are shipped.
 
+The production build also packs the built-in svg files into one compressed file per family in `icons/.packs` (about 70 files instead of 56,000), and the package leaves the loose svg files out. `npm run compile` and `npm run watch` delete the packs and read the loose svg files, so edits to `icons/` take effect right away. The `_meta.json` files always stay loose.
+
 Check what a package contains with `npx @vscode/vsce ls`. The `svgs/`, `scripts/` and `docs/` folders are left out on purpose. Nothing in the package is platform specific, so one package works on Windows, macOS and Linux.
 
 ## AI chat tools
