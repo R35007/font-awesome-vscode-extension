@@ -6,7 +6,15 @@ import { IconReference, iconReferenceKey, parseFavoritesFile, toIconReference } 
 
 const SAVE_DELAY_MS = 300;
 
-/** Stores icon references in global storage, migrating the previous workspace-state list when needed. */
+/** The global state key of the favorites. It is the only key in Settings Sync, so favorites follow the user to other machines. */
+export const SYNCED_FAVORITES_KEY = "font-awesome.favoriteIcons";
+const FAVORITES_MIGRATED_KEY = "font-awesome.favoriteIconsMigrated";
+
+/**
+ * Stores icon references. With a `synced` memento (the favorites) the list lives in global state, which Settings Sync can
+ * carry to other machines; without it (the recent icons) the list is a file in global storage, which stays on this machine.
+ * The previous file and the previous workspace-state list are migrated when needed.
+ */
 export default class IconCollectionStore {
   private _items: IconReference[] = [];
   private _timer?: NodeJS.Timeout;
@@ -17,7 +25,8 @@ export default class IconCollectionStore {
     private readonly _directory: vscode.Uri,
     private readonly _legacy: LocalStorageService,
     private readonly _collection: "favorites" | "recentIcons",
-    private readonly _limit = Infinity
+    private readonly _limit = Infinity,
+    private readonly _synced?: vscode.Memento
   ) { }
 
   private get file() {
@@ -33,6 +42,27 @@ export default class IconCollectionStore {
   }
 
   public async init() {
+    if (this._synced) return this.initSynced(this._synced);
+    await this.initFromFile();
+  }
+
+  /** Reads the synced list, then adds once the favorites that only exist in the file or workspace state of this machine. */
+  private async initSynced(memento: vscode.Memento) {
+    const stored = memento.get<unknown>(SYNCED_FAVORITES_KEY);
+    const synced = Array.isArray(stored) ? stored.flatMap((icon) => toIconReference(icon) ?? []) : [];
+    if (memento.get<boolean>(FAVORITES_MIGRATED_KEY)) {
+      this._items = IconCollectionStore.unique(synced).slice(0, this._limit);
+      return;
+    }
+    await this.initFromFile();
+    this._items = IconCollectionStore.unique([...synced, ...this._items]).slice(0, this._limit);
+    if (await this.write()) {
+      await memento.update(FAVORITES_MIGRATED_KEY, true);
+      this._legacy.setValue(this.legacyKey, undefined);
+    }
+  }
+
+  private async initFromFile() {
     try {
       const text = new TextDecoder().decode(await vscode.workspace.fs.readFile(this.file));
       const data = this._collection === "favorites" ? parseFavoritesFile(text) : JSON.parse(text)?.recentIcons;
@@ -51,9 +81,8 @@ export default class IconCollectionStore {
       }
       const legacy = this._legacy.getValue<Partial<IconReference>[]>(this.legacyKey, []);
       this._items = IconCollectionStore.unique(legacy.flatMap((icon) => toIconReference(icon) ?? [])).slice(0, this._limit);
-      if (this._items.length) {
-        if (await this.write()) this._legacy.setValue(this.legacyKey, undefined);
-      }
+      // The synced favorites are written, and the workspace list removed, by initSynced after it merged them.
+      if (this._items.length && !this._synced && (await this.write())) this._legacy.setValue(this.legacyKey, undefined);
     }
   }
 
@@ -92,16 +121,21 @@ export default class IconCollectionStore {
   }
 
   private write() {
-    const content = new TextEncoder().encode(JSON.stringify({ version: 1, [this._collection]: this._items }, null, 2));
+    const items = this._items;
+    const content = new TextEncoder().encode(JSON.stringify({ version: 1, [this._collection]: items }, null, 2));
     let saved = false;
     // Writes run one after another so an older list can never overwrite a newer one.
     this._writing = this._writing.then(async () => {
       try {
-        await vscode.workspace.fs.createDirectory(this._directory);
-        await vscode.workspace.fs.writeFile(this.file, content);
+        if (this._synced) {
+          await this._synced.update(SYNCED_FAVORITES_KEY, items);
+        } else {
+          await vscode.workspace.fs.createDirectory(this._directory);
+          await vscode.workspace.fs.writeFile(this.file, content);
+        }
         saved = true;
       } catch (error) {
-        logger.error(`Could not write ${this.file.fsPath}`, error);
+        logger.error(`Could not save the ${this._collection}`, error);
         vscode.window.showErrorMessage(`Could not save the ${this._collection === "favorites" ? "favorite" : "recent"} icons: ${error instanceof Error ? error.message : String(error)}`);
       }
     });

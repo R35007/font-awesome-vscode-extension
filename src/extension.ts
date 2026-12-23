@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
 import { IconsView } from './IconView_Sidebar';
-import IconCollectionStore from './IconCollectionStore';
+import IconCollectionStore, { SYNCED_FAVORITES_KEY } from './IconCollectionStore';
 import LocalStorageService from './LocalStorageService';
 import { Settings } from './Settings';
 import { Commands, IconSnippet } from './enum.constants.modal';
@@ -21,7 +21,9 @@ export async function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_LOG, () => logger.show()));
 
     const storage = new LocalStorageService(context.workspaceState, context.globalState);
-    const favorites = new IconCollectionStore(context.globalStorageUri, storage, "favorites");
+    // Only the favorites are synced between machines; view preferences and recent icons stay on this machine.
+    context.globalState.setKeysForSync([SYNCED_FAVORITES_KEY]);
+    const favorites = new IconCollectionStore(context.globalStorageUri, storage, "favorites", Infinity, context.globalState);
     const recent = new IconCollectionStore(context.globalStorageUri, storage, "recentIcons", 20);
     // The collections start empty when they cannot be read, so the commands and the view are still registered.
     await Promise.all([favorites.init(), recent.init()]).catch((error) => logger.error("Could not read the favorite and recent icons", error));

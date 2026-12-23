@@ -24,7 +24,7 @@
 - 🖱️ **Quick copy**: Right-click an icon to choose an available snippet.
 - 💾 **Save icons**: Export icons as PNG, SVG, JSX, TSX or ZIP.
 - 🖼️ **Image to SVG**: Convert PNG and JPG images to SVG or Base64.
-- ⭐ **Favorites and recents**: Save favorites and revisit your 20 most recent icons.
+- ⭐ **Favorites and recents**: Save favorites and revisit your 20 most recent icons. Favorites are included in VS Code Settings Sync (turn on **UI State** in the Settings Sync configuration), so they follow you to your other machines. Recent icons stay on the machine.
 - 📂 **Custom icons**: Add icons from your own folders, archives or objects.
 - 🗂️ **Icon families**: Enable or disable families in the gallery and suggestions.
 - ⚡ **Editor suggestions**: Type `fa:` and press `Ctrl+Space` to insert icon snippets.
