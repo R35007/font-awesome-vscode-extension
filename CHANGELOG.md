@@ -1,5 +1,6 @@
 ## v7.1.0
 
+- Improved: clearing the recently used icons asks for confirmation first, like removing all favorites, and says so when there is nothing to clear.
 - Fixed: while the icons are being read after start-up, the view shows the same big icon loader that switches at random, instead of the plain text Loading icons....
 - Fixed: the family names in the Edit Icons Meta Details list are shown in title case, like the icon names (for example `Ant Design`).
 - Improved: the webview scripts and style sheet are bundled and minified into out/webview/ for the package, which has no source maps. The loose files in media/ are no longer packaged, except the walkthroughs.

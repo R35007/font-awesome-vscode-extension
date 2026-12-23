@@ -341,9 +341,20 @@ export class IconsView implements vscode.WebviewViewProvider {
     this.menuAction("UpdateRecentIcons", this._recent.items);
   }
 
-  public clearRecentIcons() {
+  public async clearRecentIcons() {
+    const count = this._recent.items.length;
+    if (!count) {
+      vscode.window.showInformationMessage("There are no recently used icons to clear.");
+      return;
+    }
+
+    const clear = "Clear All";
+    const choice = await vscode.window.showWarningMessage(`Clear all ${count} recently used icon${count === 1 ? "" : "s"}? This cannot be undone.`, { modal: true }, clear);
+    if (choice !== clear) return;
+
     this._recent.set([]);
     this.menuAction("UpdateRecentIcons", this._recent.items);
+    await this._recent.flush();
     vscode.window.showInformationMessage("Recently used icons cleared.");
   }
 
