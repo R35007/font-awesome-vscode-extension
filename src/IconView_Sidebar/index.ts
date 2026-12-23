@@ -5,7 +5,7 @@ import { TextEncoder } from "util";
 import * as vscode from "vscode";
 import LocalStorageService from "../LocalStorageService";
 import { Settings } from "../Settings";
-import { Action, ICONS_VIEW, IconSnippet, WebViewAPIMessage, WebViewAPIMessagePayload } from "../enum.constants.modal";
+import { Action, Commands, ICONS_VIEW, IconSnippet, WebViewAPIMessage, WebViewAPIMessagePayload } from "../enum.constants.modal";
 import IconCollectionStore from "../IconCollectionStore";
 import { IconReference, filterEnabledIcons, getIconFile, getIcons, iconReferenceKey, isFamilyDisabled, migrateFamily, toIconReference } from "../utilities";
 
@@ -16,6 +16,15 @@ import { logger } from "../logger";
 import getWebView, { getStatusView } from "./WebView";
 
 const RENDER_DELAY_MS = 150;
+
+/** The buttons of the status page can only run these commands. */
+const STATUS_ACTION_COMMANDS: Record<string, string> = {
+  manageFamilies: Commands.MANAGE_ICON_FAMILIES,
+  openSettings: Commands.OPEN_SETTINGS,
+  reload: Commands.REFRESH_VIEW,
+  showLog: Commands.SHOW_LOG,
+  addCustomIconsFolder: Commands.ADD_CUSTOM_ICONS_FOLDER,
+};
 const FILTERED_ICONS_TIMEOUT_MS = 3000;
 
 let sharp: any;
@@ -211,9 +220,19 @@ export class IconsView implements vscode.WebviewViewProvider {
   }
 
   private buildHtml(webview: vscode.Webview) {
-    return this._loaded
-      ? getWebView(webview, this._extensionUri, this._icons, this.viewState)
-      : getStatusView(webview, this._extensionUri, "Loading icons...");
+    if (!this._loaded) return getStatusView(webview, this._extensionUri, "Loading icons...");
+    if (this._icons.length) return getWebView(webview, this._extensionUri, this._icons, this.viewState);
+    // A page without any icon is of no use, so it explains why and offers what can fix it.
+    return this._catalog.length
+      ? getStatusView(webview, this._extensionUri, "Every icon family is turned off, so there are no icons to show.", [
+        { id: "manageFamilies", label: "Manage icon families" },
+        { id: "openSettings", label: "Open settings" },
+      ])
+      : getStatusView(webview, this._extensionUri, "No icons were found. They could not be read, or the icons folder is empty.", [
+        { id: "reload", label: "Reload icons" },
+        { id: "showLog", label: "Show log" },
+        { id: "addCustomIconsFolder", label: "Add custom icons folder" },
+      ]);
   }
 
   /** Reads the icons in the background after the extension started. The view shows a loading message until they are ready. */
@@ -383,6 +402,11 @@ export class IconsView implements vscode.WebviewViewProvider {
       case Action.FILTERED_ICONS: {
         const { requestId, icons } = data.payload as unknown as { requestId: number; icons: IconReference[] };
         this._filterRequests.get(requestId)?.(icons);
+        break;
+      }
+      case Action.STATUS_ACTION: {
+        const command = STATUS_ACTION_COMMANDS[data.payload?.key];
+        if (command) await vscode.commands.executeCommand(command);
         break;
       }
       case Action.GET_ICON_SVGS: {

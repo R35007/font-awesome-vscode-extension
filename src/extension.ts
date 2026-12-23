@@ -19,6 +19,9 @@ export async function activate(context: vscode.ExtensionContext) {
     setErrorReporter((message) => logger.error(message));
     context.subscriptions.push({ dispose: () => logger.dispose() });
     context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_LOG, () => logger.show()));
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.OPEN_WALKTHROUGH, () =>
+        vscode.commands.executeCommand('workbench.action.openWalkthrough', `${context.extension.id}#font-awesome.gettingStarted`, false)
+    ));
 
     const storage = new LocalStorageService(context.workspaceState, context.globalState);
     // Only the favorites are synced between machines; view preferences and recent icons stay on this machine.

@@ -75,21 +75,39 @@ const getLoaderIcons = (icons: IconSnippet[]): string[] => {
 };
 
 /** A small page that tells the user what is happening, e.g. while the icons are still being read. */
-export const getStatusView = (webview: vscode.Webview, extensionUri: vscode.Uri, message: string) => {
+/** A button of the status page. The `id` is one of the actions the host accepts in a STATUS_ACTION message. */
+export interface StatusAction {
+    id: string;
+    label: string;
+}
+
+export const getStatusView = (webview: vscode.Webview, extensionUri: vscode.Uri, message: string, actions: StatusAction[] = []) => {
     const stylesheet = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, "media", "main.css"));
+    const nonce = getNonce();
+    const buttons = actions.map(({ id, label }) => `<button type="button" class="status-action" data-action="${escapeHtml(id)}">${escapeHtml(label)}</button>`).join("");
+    const script = actions.length
+        ? `<script nonce="${nonce}">
+    const vscode = acquireVsCodeApi();
+    document.querySelectorAll(".status-action").forEach((button) => {
+      button.addEventListener("click", () => vscode.postMessage({ type: "STATUS_ACTION", payload: { key: button.dataset.action } }));
+    });
+  </script>`
+        : "";
     return /* html */`<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource};">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
   <link href="${stylesheet}" rel="stylesheet">
   <title>Font Awesome</title>
 </head>
 <body>
   <main class="status-view" role="status">
     <p>${escapeHtml(message)}</p>
+    ${buttons ? `<div class="status-actions">${buttons}</div>` : ""}
   </main>
+  ${script}
 </body>
 </html>`;
 };

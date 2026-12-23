@@ -149,6 +149,8 @@ To try the server with the MCP Inspector, run `npm run mcp:inspect`.
 
 ## Troubleshooting
 
+When a first-time walkthrough is wanted again, run **Font Awesome: Getting Started** from the Command Palette. If the view has no icons to show, it explains why and offers buttons to reload the icons, open the log, add a custom icons folder or manage the icon families.
+
 Run **Font Awesome: Show Log** from the Command Palette to open the **Font Awesome** output channel. It lists icons and folders that could not be read, files that could not be saved and similar problems.
 
 ## Author

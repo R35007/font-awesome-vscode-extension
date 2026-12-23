@@ -25,6 +25,7 @@ export enum Commands {
     HIDE_ANIMATIONS = 'font-awesome.hideAnimations',
     OPEN_SETTINGS = 'font-awesome.openSettings',
     SHOW_LOG = 'font-awesome.showLog',
+    OPEN_WALKTHROUGH = 'font-awesome.openWalkthrough',
     SHOW_RECENT_ICONS = 'font-awesome.showRecentIcons',
     HIDE_RECENT_ICONS = 'font-awesome.hideRecentIcons',
     CLEAR_RECENT_ICONS = 'font-awesome.clearRecentIcons',
@@ -50,6 +51,7 @@ export enum Action {
     WEBVIEW_READY = "WEBVIEW_READY",
     FILTERED_ICONS = "FILTERED_ICONS",
     GET_ICON_SVGS = "GET_ICON_SVGS",
+    STATUS_ACTION = "STATUS_ACTION",
 }
 
 export interface WebViewAPIMessagePayload {

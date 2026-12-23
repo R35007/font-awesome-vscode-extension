@@ -328,6 +328,41 @@
         }
       ]
     },
+    "walkthroughs": [
+      {
+        "id": "font-awesome.gettingStarted",
+        "title": "Get started with Font Awesome",
+        "description": "Find an icon and use it in your code.",
+        "steps": [
+          {
+            "id": "browse",
+            "title": "Browse the icons",
+            "description": "Open the Font Awesome view and search for an icon.\n[Open the view](command:font-awesome.icons-view.focus)",
+            "media": { "markdown": "media/walkthroughs/browse.md" },
+            "completionEvents": [ "onView:font-awesome.icons-view" ]
+          },
+          {
+            "id": "use",
+            "title": "Copy, insert or save an icon",
+            "description": "Copy a snippet, insert it into the open file or save the icon as a file.",
+            "media": { "markdown": "media/walkthroughs/use.md" }
+          },
+          {
+            "id": "suggestions",
+            "title": "Get suggestions while you type",
+            "description": "Type `fa:` in a file to see icon suggestions.",
+            "media": { "markdown": "media/walkthroughs/suggestions.md" }
+          },
+          {
+            "id": "custom",
+            "title": "Add your own icons",
+            "description": "Show your own icons next to the Font Awesome ones.\n[Add a custom icons folder](command:font-awesome.addCustomIconsFolder)",
+            "media": { "markdown": "media/walkthroughs/custom.md" },
+            "completionEvents": [ "onCommand:font-awesome.addCustomIconsFolder" ]
+          }
+        ]
+      }
+    ],
     "commands": [
       {
         "command": "font-awesome.saveIcon",
@@ -418,6 +453,11 @@
       {
         "command": "font-awesome.openSettings",
         "title": "Settings",
+        "category": "Font Awesome"
+      },
+      {
+        "command": "font-awesome.openWalkthrough",
+        "title": "Getting Started",
         "category": "Font Awesome"
       },
       {
@@ -780,6 +820,11 @@
         {
           "command": "font-awesome.openSettings",
           "group": "z@1",
+          "when": "view == font-awesome.icons-view"
+        },
+        {
+          "command": "font-awesome.openWalkthrough",
+          "group": "z@2",
           "when": "view == font-awesome.icons-view"
         },
         {

@@ -1,5 +1,6 @@
 ## v7.1.0
 
+- Added a **Getting started** walkthrough (**Font Awesome: Getting Started**, also in the view title menu) and a clear empty state: when no icons can be shown, the view explains why and offers buttons to reload the icons, show the log, add a custom icons folder or manage the icon families.
 - Added Settings Sync for favorites: they are stored in VS Code's global state, which Settings Sync carries to your other machines (the newest list wins; it is read when VS Code starts). Existing favorites are migrated and merged once. Recent icons stay on the machine.
 - Improved error handling: problems are written to a new **Font Awesome** output channel (open it with **Font Awesome: Show Log**) instead of the developer console. Icons that cannot be loaded at startup are summarized in one message with a **Show Log** button, a failing message from the view can no longer leave an unhandled error, and only actions you start show their own error message.
 - Improved builds and packaging: `package-lock.json` is committed (use `npm ci`), packages are built from a clean `out` folder, `svgs/`, `scripts/` and `docs/` are no longer shipped, TypeScript is updated to 5.7 and the build now reports unused locals and missing returns.
