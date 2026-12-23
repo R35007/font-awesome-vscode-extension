@@ -157,10 +157,7 @@ new ResizeObserver(updateBadgesToggle).observe(dom.badges);
 const favoriteKeys = new Set(viewState.favoriteIcons.map(iconKey));
 
 const renderFavorite = (card, label, favorite) => {
-  const button = card.querySelector(".fav-btn");
-  button.setAttribute("aria-pressed", favorite);
-  button.setAttribute("aria-label", `${favorite ? "Remove" : "Add"} ${label} ${favorite ? "from" : "to"} favorites`);
-  button.title = favorite ? "Remove from favorites" : "Add to favorites";
+  card.querySelector(".fav-btn").title = favorite ? "Remove from favorites" : "Add to favorites";
   card.ariaLabel = `${label} (${card.dataset.iconFamily})${favorite ? ", favorite" : ""}`;
   card.classList.toggle("favorite", favorite);
 };
@@ -312,10 +309,9 @@ let tabStopCard = null;
 
 const setCardTabStop = (card, active) => {
   card.tabIndex = active ? 0 : -1;
-  card.querySelector(".fav-btn").tabIndex = active ? 0 : -1;
 };
 
-/** The list is a single tab stop (roving tabindex): arrow keys move inside it and the active card's favorite button follows it in the tab order. */
+/** The list is a single tab stop (roving tabindex): arrow keys move inside it. */
 export const setTabStop = (card) => {
   if (tabStopCard === card) return;
   if (tabStopCard) setCardTabStop(tabStopCard, false);
@@ -346,9 +342,11 @@ const getCard = (icon) => {
     card = document.createElement("li");
     card.className = "icon-item";
     card.role = "option";
+    // An option cannot hold a button, so the star is only a mouse shortcut; the keyboard and screen readers use the F key.
+    card.setAttribute("aria-keyshortcuts", "F");
     card.dataset.iconName = icon.name;
     card.dataset.iconFamily = icon.family;
-    card.innerHTML = `<div class="icon"></div><div class="icon-name"></div><button type="button" class="fav-btn" tabindex="-1">${star}${starFilled}</button>`;
+    card.innerHTML = `<div class="icon"></div><div class="icon-name"></div><span class="fav-btn" aria-hidden="true">${star}${starFilled}</span>`;
     card.querySelector(".icon-name").textContent = icon.label;
     const image = card.firstElementChild;
     const svg = peekSvg(icon);

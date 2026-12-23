@@ -40,6 +40,7 @@ export const iconKey = ({ name, family }) => `${family}\u0000${name}`;
 
 // The svg of the built-in icons stays in the icon files; the page asks the extension for the icons it is about to show.
 const MAX_CACHED_SVGS = 1500;
+const SVG_TIMEOUT_MS = 15000;
 const svgCache = new Map();
 const pendingSvgs = new Map();
 let svgBatch = [];
@@ -74,6 +75,11 @@ export const loadSvg = (icon) => {
   if (!pending) {
     let resolve;
     pending = { promise: new Promise((done) => (resolve = done)), resolve };
+    // When the extension never answers the card shows no icon, and the next render asks again because nothing was cached.
+    pending.timer = setTimeout(() => {
+      pendingSvgs.delete(key);
+      resolve("");
+    }, SVG_TIMEOUT_MS);
     pendingSvgs.set(key, pending);
     if (!svgBatch.length) setTimeout(flushSvgRequests);
     svgBatch.push({ name: icon.name, family: icon.family });
@@ -81,12 +87,15 @@ export const loadSvg = (icon) => {
   return pending.promise;
 };
 
-window.addEventListener("message", ({ data: { type, value } }) => {
-  if (type !== "IconSvgs") return;
-  for (const { name, family, svg } of value) {
+window.addEventListener("message", ({ data }) => {
+  if (data?.type !== "IconSvgs" || !Array.isArray(data.value)) return;
+  for (const { name, family, svg = "" } of data.value) {
     const key = iconKey({ name, family });
-    if (svg) cacheSvg(key, svg);
-    pendingSvgs.get(key)?.resolve(svg);
+    // An icon whose svg cannot be read is remembered too, so it is not asked for again on every render.
+    cacheSvg(key, svg);
+    const pending = pendingSvgs.get(key);
+    clearTimeout(pending?.timer);
+    pending?.resolve(svg);
     pendingSvgs.delete(key);
   }
 });

@@ -160,17 +160,22 @@ a:focus-visible,
       pointer-events: none;
     }
 
-    svg:last-child,
-    &[aria-pressed="true"] svg:first-child {
+    svg:last-child {
       display: none;
-    }
-
-    &[aria-pressed="true"] svg:last-child {
-      display: block;
     }
 
     &:hover {
       background: #ffffff26;
+    }
+  }
+
+  .icon-item.favorite .fav-btn {
+    svg:first-child {
+      display: none;
+    }
+
+    svg:last-child {
+      display: block;
     }
   }
 

@@ -54,17 +54,17 @@ export const allCategories = [...new Set([...categoriesByFamily.values()].flat()
 
 const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
+/** Exact name or label first, then names or labels that start with the text, then the ones that contain it, then the rest. */
+const searchRank = ({ nameText, labelText }, text) =>
+  nameText === text || labelText === text ? 0 : nameText.startsWith(text) || labelText.startsWith(text) ? 1 : nameText.includes(text) || labelText.includes(text) ? 2 : 3;
+
+// The rank is worked out once per icon; a comparator that looks at both sides at once is not a consistent order. The sort is stable, so equal ranks keep the list order.
 const sortBySearch = (list, searchText) => {
   const text = normalize(searchText);
-  return list.toSorted((a, b) => {
-    if (a.nameText === text || a.labelText === text) return -1;
-    if (b.nameText === text || b.labelText === text) return 1;
-    if ((a.nameText.startsWith(text) && !b.nameText.startsWith(text)) || (a.labelText.startsWith(text) && !b.labelText.startsWith(text))) return -1;
-    if ((!a.nameText.startsWith(text) && b.nameText.startsWith(text)) || (!a.labelText.startsWith(text) && b.labelText.startsWith(text))) return 1;
-    if ((a.nameText.includes(text) && !b.nameText.includes(text)) || (a.labelText.includes(text) && !b.labelText.includes(text))) return -1;
-    if ((!a.nameText.includes(text) && b.nameText.includes(text)) || (!a.labelText.includes(text) && b.labelText.includes(text))) return 1;
-    return 0;
-  });
+  return list
+    .map((entry) => ({ entry, rank: searchRank(entry, text) }))
+    .sort((a, b) => a.rank - b.rank)
+    .map(({ entry }) => entry);
 };
 
 const rankBy = (list, categories) => {

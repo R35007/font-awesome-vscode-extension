@@ -22,12 +22,46 @@ const activate = (selectedIcon = viewState.selectedIcon) =>
 
 const focusSibling = (element, sibling) => element?.[sibling]?.focus();
 
+/** The card in the row above or below that is the closest to the middle of the card. The rows are read from the layout, so it works for the wrapped (staggered) view as well as the grids. */
+const findVerticalNeighbor = (card, direction) => {
+  const rect = card.getBoundingClientRect();
+  const middle = rect.left + rect.width / 2;
+  const sign = direction === "nextElementSibling" ? 1 : -1;
+  let rowTop;
+  let best = null;
+  let bestDistance = Infinity;
+
+  for (let item = card[direction]; item; item = item[direction]) {
+    const itemRect = item.getBoundingClientRect();
+    if ((itemRect.top - rect.top) * sign <= 1) continue;
+    rowTop ??= itemRect.top;
+    // The row has been passed once a card starts lower (or higher, going up) than its first card.
+    if ((itemRect.top - rowTop) * sign > 1) break;
+    const distance = Math.abs(itemRect.left + itemRect.width / 2 - middle);
+    if (distance < bestDistance) {
+      best = item;
+      bestDistance = distance;
+    }
+  }
+  return best;
+};
+
+const SELECTED_POST_DELAY_MS = 250;
+let selectedTimer;
+
+/** Arrow keys select every card they pass, so the extension is told about the icon once the focus has settled. */
+const saveSelectedIcon = (icon) => {
+  viewState.selectedIcon = icon;
+  clearTimeout(selectedTimer);
+  selectedTimer = setTimeout(() => post("SET_VIEW_STATE", { key: "selectedIcon", value: viewState.selectedIcon }), SELECTED_POST_DELAY_MS);
+};
+
 const selectIcon = (card) => {
   const { iconName, iconFamily } = card.dataset;
   if (iconKey(viewState.selectedIcon) === iconKey({ name: iconName, family: iconFamily })) return;
   const icon = findIcon(iconName, iconFamily);
   if (!icon) return;
-  setViewState("selectedIcon", icon);
+  saveSelectedIcon(icon);
   selectCard(card);
   showSelected(true);
 };
@@ -215,7 +249,8 @@ const bindIconsList = () => {
     tooltipTimer = setTimeout(showTooltip, delay, card);
   };
 
-  window.addEventListener("message", ({ data: { type, value } }) => {
+  window.addEventListener("message", ({ data }) => {
+    const { type, value } = data ?? {};
     if (type === "ToggleAnimations") {
       document.documentElement.classList.toggle("reduce-motion", value === false);
       return;
@@ -256,7 +291,7 @@ const bindIconsList = () => {
     const card = cardOf(event);
     if (!card) return;
     setTabStop(card);
-    if (!event.target.closest(".fav-btn")) selectIcon(card);
+    selectIcon(card);
     if (card.matches(":focus-visible")) scheduleTip(card, 100);
   });
   dom.list.addEventListener("focusout", (event) => {
@@ -284,10 +319,11 @@ const bindIconsList = () => {
     const card = cardOf(event);
     if (!card) return;
 
-    const onFavorite = event.target.closest(".fav-btn");
-    if (onFavorite && (event.key === "Enter" || event.key === " ")) return;
-
-    if (event.key === "Enter") return activate();
+    if (event.key === "Enter" || event.key === " ") {
+      // Space would scroll the page otherwise.
+      event.preventDefault();
+      return activate();
+    }
     if (event.key.toLowerCase() === "f" && !event.ctrlKey && !event.metaKey && !event.altKey) return toggleFavorite(card);
     if (event.key === "ArrowRight") return focusSibling(card, "nextElementSibling");
     if (event.key === "ArrowLeft") return focusSibling(card, "previousElementSibling");
@@ -300,15 +336,13 @@ const bindIconsList = () => {
     if (!direction) return;
     event.preventDefault();
 
-    const columns = getComputedStyle(dom.list).gridTemplateColumns.replace(" 0px", "").split(" ").length;
-    let target = card;
-    for (let i = 0; i < columns && target[direction]; i++) target = target[direction];
-    target.focus();
+    (findVerticalNeighbor(card, direction) ?? card).focus();
   });
 };
 
 const bindExtensionMessages = () => {
-  window.addEventListener("message", ({ data: { type, value } }) => {
+  window.addEventListener("message", ({ data }) => {
+    const { type, value } = data ?? {};
     switch (type) {
       case "ToggleIconName":
         viewState.showIconName = value;
