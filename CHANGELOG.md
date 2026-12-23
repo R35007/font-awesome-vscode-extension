@@ -1,5 +1,6 @@
 ## v7.1.0
 
+- Improved error handling: problems are written to a new **Font Awesome** output channel (open it with **Font Awesome: Show Log**) instead of the developer console. Icons that cannot be loaded at startup are summarized in one message with a **Show Log** button, a failing message from the view can no longer leave an unhandled error, and only actions you start show their own error message.
 - Improved builds and packaging: `package-lock.json` is committed (use `npm ci`), packages are built from a clean `out` folder, `svgs/`, `scripts/` and `docs/` are no longer shipped, TypeScript is updated to 5.7 and the build now reports unused locals and missing returns.
 - Improved startup: commands and the view are registered immediately and the icons load in the background (the view shows "Loading icons..." until they are ready), so a slow icon folder can no longer delay or block activation.
 - Fixed smaller issues: the webview nonce now uses `crypto`, view preferences (view type, icon size, snippet format and similar) follow you across workspaces, pending favorites are saved when the extension is disposed, the duplicate `LICENSE.md` and a leftover README comment were removed.

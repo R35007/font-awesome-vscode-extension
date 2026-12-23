@@ -1,5 +1,6 @@
 import { TextDecoder, TextEncoder } from "util";
 import * as vscode from "vscode";
+import { logger } from "./logger";
 import LocalStorageService from "./LocalStorageService";
 import { IconReference, iconReferenceKey, parseFavoritesFile, toIconReference } from "./utilities";
 
@@ -42,6 +43,7 @@ export default class IconCollectionStore {
         // A file that cannot be read must not stop the extension: keep a copy of it and start with an empty list.
         this._items = [];
         const backup = await this.backupUnreadableFile();
+        logger.error(`Could not read ${this.file.fsPath}`, error);
         vscode.window.showWarningMessage(
           `Could not read the ${this._collection === "favorites" ? "favorite" : "recent"} icons, so the list was reset: ${error instanceof Error ? error.message : String(error)}${backup ? ` A copy of the file was saved as ${backup}.` : ""}`
         );
@@ -99,6 +101,7 @@ export default class IconCollectionStore {
         await vscode.workspace.fs.writeFile(this.file, content);
         saved = true;
       } catch (error) {
+        logger.error(`Could not write ${this.file.fsPath}`, error);
         vscode.window.showErrorMessage(`Could not save the ${this._collection === "favorites" ? "favorite" : "recent"} icons: ${error instanceof Error ? error.message : String(error)}`);
       }
     });

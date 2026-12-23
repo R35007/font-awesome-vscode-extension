@@ -12,6 +12,7 @@ import { IconReference, filterEnabledIcons, getIconFile, getIcons, iconReference
 import { ZipEntry, ZipLayout, countZipTargets, formatZipSummary, getZipEntries, summarizeZipEntries, toSafeFileName, writeIconsZip, createIconsZip } from "../iconZip";
 import { SNIPPET_TYPES, SnippetType, getLabel as labelOf, getSnippet } from "../iconSnippets";
 import { readIconSvgs, withSvg } from "../iconFiles";
+import { logger } from "../logger";
 import getWebView, { getStatusView } from "./WebView";
 
 const RENDER_DELAY_MS = 150;
@@ -21,7 +22,7 @@ let sharp: any;
 try {
   sharp = require("sharp");
 } catch (err) {
-  console.error(err);
+  logger.info(`sharp is not available, saving icons as .png falls back to another converter: ${err}`);
 }
 
 const ViewType = {
@@ -217,14 +218,19 @@ export class IconsView implements vscode.WebviewViewProvider {
 
   /** Reads the icons in the background after the extension started. The view shows a loading message until they are ready. */
   public async load() {
+    const problemsBefore = logger.problemCount;
     try {
-      await this.refreshView();
+      // Nothing was asked for yet, so problems are logged and summarized in one message below.
+      await this.refreshView(undefined, false);
     } catch (error) {
-      console.error("Could not load the icons:", error);
+      logger.error("Could not load the icons", error);
       this._loaded = true;
       this.scheduleRender();
     } finally {
       this._resolveLoaded();
+    }
+    if (logger.problemCount > problemsBefore) {
+      vscode.window.showWarningMessage("Some icons could not be loaded.", "Show Log").then((choice) => choice && logger.show());
     }
   }
 
@@ -242,6 +248,7 @@ export class IconsView implements vscode.WebviewViewProvider {
       this.addRecentIcon(payload.selectedIcon);
       vscode.window.showInformationMessage(`${labelOf(payload.selectedIcon)} icon - ${payload.copyType} copied to clipboard 📋`);
     } catch (error) {
+      logger.error("Could not copy the icon snippet", error);
       vscode.window.showErrorMessage(`Could not copy the icon snippet: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
@@ -317,6 +324,7 @@ export class IconsView implements vscode.WebviewViewProvider {
       this.addRecentIcon(selectedIcon);
       await vscode.commands.executeCommand("vscode.open", savedPathUri);
     } catch (error) {
+      logger.error("Could not save the icon", error);
       vscode.window.showErrorMessage(`Could not save the icon: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
@@ -330,9 +338,17 @@ export class IconsView implements vscode.WebviewViewProvider {
       | undefined;
   }
 
-  // On receive any message from webview.
-  private onDidReceiveMessage = (data: WebViewAPIMessage) => {
-    switch (data.type) {
+  // On receive any message from webview. A failing message is logged and never affects the next ones.
+  private onDidReceiveMessage = async (data: WebViewAPIMessage) => {
+    try {
+      await this.handleMessage(data);
+    } catch (error) {
+      logger.error(`Could not handle the "${data?.type}" message of the view`, error);
+    }
+  };
+
+  private async handleMessage(data: WebViewAPIMessage) {
+    switch (data?.type) {
       case Action.WEBVIEW_READY: {
         this.menuAction("ToggleIconHover", Settings.showIconHover !== false);
         this.menuAction("ToggleAnimations", Settings.showAnimations !== false);
@@ -349,19 +365,19 @@ export class IconsView implements vscode.WebviewViewProvider {
         break;
       }
       case Action.COPY: {
-        this.copyIcon(data.payload);
+        await this.copyIcon(data.payload);
         break;
       }
       case Action.INSERT: {
-        this.insertIcon(data.payload);
+        await this.insertIcon(data.payload);
         break;
       }
       case Action.EDIT: {
-        this.editIcon(data.payload.selectedIcon);
+        await this.editIcon(data.payload.selectedIcon);
         break;
       }
       case Action.SAVE: {
-        this.saveIcon(data.payload.selectedIcon).catch((error) => console.error(error));
+        await this.saveIcon(data.payload.selectedIcon);
         break;
       }
       case Action.FILTERED_ICONS: {
@@ -370,11 +386,11 @@ export class IconsView implements vscode.WebviewViewProvider {
         break;
       }
       case Action.GET_ICON_SVGS: {
-        this.sendIconSvgs(data.payload as unknown as { icons: IconReference[] });
+        await this.sendIconSvgs(data.payload as unknown as { icons: IconReference[] });
         break;
       }
     }
-  };
+  }
 
   /** Opens the svg file of the icon in an editor. The page only sends the name and family; the file comes from the icons of the host. */
   private async editIcon(reference: IconReference) {
@@ -387,6 +403,7 @@ export class IconsView implements vscode.WebviewViewProvider {
     try {
       await vscode.window.showTextDocument(vscode.Uri.file(file), { preview: false });
     } catch (error) {
+      logger.error(`Could not open ${file}`, error);
       vscode.window.showErrorMessage(`Could not open ${path.basename(file)}: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
@@ -405,7 +422,10 @@ export class IconsView implements vscode.WebviewViewProvider {
   private async sendIconSvgs({ icons }: { icons: IconReference[] }) {
     const requested = (Array.isArray(icons) ? icons : []).filter((icon) => typeof icon?.name === "string" && typeof icon?.family === "string");
     // Every requested icon is answered, even when its file cannot be read, so the page never waits for it.
-    const svgs = await readIconSvgs(requested.map((reference) => this.findIcon(reference) ?? reference)).catch(() => requested.map(() => ""));
+    const svgs = await readIconSvgs(requested.map((reference) => this.findIcon(reference) ?? reference)).catch((error) => {
+      logger.error("Could not read the svg of the requested icons", error);
+      return requested.map(() => "");
+    });
     this.menuAction("IconSvgs", requested.map(({ name, family }, index) => ({ name, family, svg: svgs[index] })));
   }
 
@@ -552,11 +572,11 @@ export class IconsView implements vscode.WebviewViewProvider {
     vscode.window.showInformationMessage("All favorite icons removed.");
   }
 
-  public async refreshView(icons?: IconSnippet[]) {
+  public async refreshView(icons?: IconSnippet[], notify = true) {
     // The current page keeps its loader up while the icons are read; the new page shows its own once it replaces this one.
     this.menuAction("ShowLoader", true);
     try {
-      this._catalog = icons ?? await getIcons();
+      this._catalog = icons ?? await getIcons(notify);
     } catch (error) {
       this.menuAction("HideLoader", true);
       throw error;

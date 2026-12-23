@@ -8,19 +8,23 @@ import { Settings } from './Settings';
 import { Commands, IconSnippet } from './enum.constants.modal';
 import { getIconFamilies, isFamilyDisabled } from './utilities';
 import { getSnippet, hasSnippet } from './iconSnippets';
-import { readIconSvgs, ICONS_FOLDER, META_FILE } from './iconFiles';
+import { readIconSvgs, ICONS_FOLDER, META_FILE, setErrorReporter } from './iconFiles';
 import { registerIconsMcpServer } from './mcp/IconsMcpServer';
+import { logger } from './logger';
 
 // Lets deactivate() save collection changes that are still waiting for their delay.
 let pendingFlush: (() => Promise<void>) | undefined;
 
 export async function activate(context: vscode.ExtensionContext) {
+    setErrorReporter((message) => logger.error(message));
+    context.subscriptions.push({ dispose: () => logger.dispose() });
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_LOG, () => logger.show()));
 
     const storage = new LocalStorageService(context.workspaceState, context.globalState);
     const favorites = new IconCollectionStore(context.globalStorageUri, storage, "favorites");
     const recent = new IconCollectionStore(context.globalStorageUri, storage, "recentIcons", 20);
     // The collections start empty when they cannot be read, so the commands and the view are still registered.
-    await Promise.all([favorites.init(), recent.init()]).catch((error) => console.error("Could not read the favorite and recent icons:", error));
+    await Promise.all([favorites.init(), recent.init()]).catch((error) => logger.error("Could not read the favorite and recent icons", error));
     context.subscriptions.push(favorites, recent);
     const iconsView = new IconsView(context.extensionUri, storage, favorites, recent);
     pendingFlush = () => iconsView.flushCollections();
@@ -151,6 +155,7 @@ export async function activate(context: vscode.ExtensionContext) {
         try {
             await iconsView.refreshView();
         } catch (error) {
+            logger.error('Could not reload the icons', error);
             vscode.window.showErrorMessage(`Could not reload the icons: ${error instanceof Error ? error.message : String(error)}`);
         }
     }));
@@ -306,7 +311,7 @@ export async function activate(context: vscode.ExtensionContext) {
     try {
         registerIconsMcpServer(context, iconsView);
     } catch (error) {
-        console.error("Could not register the icon tools:", error);
+        logger.error("Could not register the icon tools", error);
     }
 
     // Reading thousands of icon files takes a while, so it runs after everything above is registered.

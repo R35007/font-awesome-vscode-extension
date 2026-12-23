@@ -421,6 +421,11 @@
         "category": "Font Awesome"
       },
       {
+        "command": "font-awesome.showLog",
+        "title": "Show Log",
+        "category": "Font Awesome"
+      },
+      {
         "command": "font-awesome.copyIconSnippet.name",
         "title": "Copy Name"
       },

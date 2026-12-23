@@ -1,6 +1,7 @@
 import * as fs from "fs";
 import * as path from "path";
 import { Settings } from "./Settings";
+import { logger } from "./logger";
 import { IconSnippet, PathDetails } from "./enum.constants.modal";
 import { toLabel } from "./iconSnippets";
 import { listIconSetFiles, scanFamilyIcons, scanLooseIcons, mergeIconSets, syncFamilyMeta, toMetaRecords, getSvgPath, FamilyMetaEntry, MetaRecord } from "./iconFiles";
@@ -15,7 +16,7 @@ try {
   ({ Jimp: jimp } = require("jimp"));
 } catch (err) {
   potrace = undefined;
-  console.error(err);
+  logger.error("Could not load the image conversion libraries", err);
 }
 
 const iconsFolder = path.join(__dirname, "..", "icons");
@@ -33,7 +34,13 @@ export const getIconFile = (icon: IconSnippet): string | undefined =>
   customIconFiles.get(icon) ?? (builtInIcons.has(icon) ? getSvgPath(icon, iconsFolder) : undefined);
 
 /** The svg files of the icons folder are the icons; `icons/<family>/_meta.json` only adds details (categories, keywords, ...) to the icons it names. */
-const getBuiltInIcons = async (): Promise<IconSnippet[]> => {
+/** Always logs the problem, and shows it to the user only when the user asked for the icons to be loaded (not at startup). */
+const report = (notify: boolean, message: string) => {
+  logger.error(message);
+  if (notify) vscode.window.showErrorMessage(message);
+};
+
+const getBuiltInIcons = async (notify: boolean): Promise<IconSnippet[]> => {
   const files = await listIconSetFiles(iconsFolder);
 
   const sets = await Promise.all(
@@ -42,7 +49,7 @@ const getBuiltInIcons = async (): Promise<IconSnippet[]> => {
         const parsed = JSON.parse(await fs.promises.readFile(path.join(iconsFolder, file), "utf-8"));
         return toMetaRecords<IconSnippet>(parsed, file, () => undefined);
       } catch (err: any) {
-        vscode.window.showErrorMessage(`Could not load icons/${file}: ${err.message}`);
+        report(notify, `Could not load icons/${file}: ${err.message}`);
         return [];
       }
     })
@@ -175,11 +182,13 @@ const getSVGTextFromImageFile = async (filePath: string): Promise<string> => {
 const errorMessage = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /** Custom icon problems are collected while loading and reported in one message, instead of being dropped silently. */
-const reportSkipped = (skipped: string[]) => {
+const reportSkipped = (skipped: string[], notify: boolean) => {
   if (!skipped.length) return;
   const preview = skipped.slice(0, 5).join("; ");
   const more = skipped.length > 5 ? ` and ${skipped.length - 5} more` : "";
-  vscode.window.showWarningMessage(`Skipped ${skipped.length} custom icon${skipped.length > 1 ? "s" : ""}: ${preview}${more}`);
+  const message = `Skipped ${skipped.length} custom icon${skipped.length > 1 ? "s" : ""}: ${preview}${more}`;
+  logger.warn(message);
+  if (notify) vscode.window.showWarningMessage(message);
 };
 
 const toMetaName = (fileName: string) => fileName.trim().replace(/\s+/g, "-").toLowerCase();
@@ -235,7 +244,7 @@ const getCustomIconSetsFromFolder = async (customIconsFolderPath: string, skippe
   try {
     svgIconPaths = await getAllSVGIcons(customIconsFolderPath);
     metaEntries = await syncCustomMetaFiles(customIconsFolderPath).catch((err) => {
-      console.error(`Could not update the _meta.json files of ${customIconsFolderPath}: ${errorMessage(err)}`);
+      logger.error(`Could not update the _meta.json files of ${customIconsFolderPath}`, err);
       return metaEntries;
     });
   } catch (err) {
@@ -311,7 +320,7 @@ const toCustomIcon = (icon: Record<string, any>): IconSnippet | undefined => {
 };
 
 /** Each source (settings object, folders, archives) is loaded on its own, so one broken source never hides the others. */
-const getCustomIconSets = async (): Promise<IconSnippet[]> => {
+const getCustomIconSets = async (notify: boolean): Promise<IconSnippet[]> => {
   const skipped: string[] = [];
 
   const folderIcons = await Promise.all(Settings.customIconsFolderPaths.map((folder) => getCustomIconSetsFromFolder(folder, skipped)));
@@ -323,23 +332,24 @@ const getCustomIconSets = async (): Promise<IconSnippet[]> => {
     return customIcon ? [customIcon] : [];
   });
 
-  reportSkipped(skipped);
+  reportSkipped(skipped, notify);
   return icons;
 };
 
-export const getIcons = async (): Promise<IconSnippet[]> => {
-  const builtInIcons = await getBuiltInIcons().catch((err: any) => {
-    vscode.window.showErrorMessage(`Could not read the icons folder: ${err.message}`);
+/** Reads every icon. `notify` is false for the load at startup: problems are then only logged. */
+export const getIcons = async (notify = true): Promise<IconSnippet[]> => {
+  const builtInIcons = await getBuiltInIcons(notify).catch((err: any) => {
+    report(notify, `Could not read the icons folder: ${err.message}`);
     return [] as IconSnippet[];
   });
 
   try {
-    const customIcons: IconSnippet[] = await getCustomIconSets();
+    const customIcons: IconSnippet[] = await getCustomIconSets(notify);
     const icons: IconSnippet[] = [...builtInIcons, ...customIcons];
     const uniqueIcons = [...new Map(icons.map((icon) => [`${icon.family}\u0000${icon.name}`, icon])).values()];
     return uniqueIcons;
   } catch (err: any) {
-    vscode.window.showErrorMessage(err.message);
+    report(notify, err.message);
     return builtInIcons;
   }
 };

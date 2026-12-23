@@ -5,6 +5,13 @@
 import * as fs from "fs";
 import * as path from "path";
 
+let reportError: (message: string) => void = (message) => console.error(message);
+
+/** This file is also used outside VS Code (the MCP server), so the extension plugs in its own log. */
+export const setErrorReporter = (reporter: (message: string) => void) => {
+  reportError = reporter;
+};
+
 export const ICONS_FOLDER = path.join(__dirname, "..", "icons");
 
 /** Reading this many files at once keeps a large export from running out of file handles. */
@@ -106,7 +113,7 @@ export const syncFamilyMeta = async (folder: string, family: string, icons: Fami
   } catch (error) {
     existing = undefined;
     unreadable = (error as NodeJS.ErrnoException)?.code !== "ENOENT";
-    if (unreadable) console.error(`Could not read ${file}: ${error instanceof Error ? error.message : String(error)}`);
+    if (unreadable) reportError(`Could not read ${file}: ${error instanceof Error ? error.message : String(error)}`);
   }
 
   const known = new Map((existing?.icons ?? []).map((entry) => [entry.name, entry]));
@@ -120,7 +127,7 @@ export const syncFamilyMeta = async (folder: string, family: string, icons: Fami
       const { legacy: _legacy, icons: _icons, ...details } = existing ?? { legacy: false, icons: [] };
       await fs.promises.writeFile(file, formatMetaFile({ ...details, family, icons: entries }));
     } catch (error) {
-      console.error(`Could not write ${file}: ${error instanceof Error ? error.message : String(error)}`);
+      reportError(`Could not write ${file}: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
   return entries;

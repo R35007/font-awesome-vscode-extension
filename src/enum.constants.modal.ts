@@ -24,6 +24,7 @@ export enum Commands {
     SHOW_ANIMATIONS = 'font-awesome.showAnimations',
     HIDE_ANIMATIONS = 'font-awesome.hideAnimations',
     OPEN_SETTINGS = 'font-awesome.openSettings',
+    SHOW_LOG = 'font-awesome.showLog',
     SHOW_RECENT_ICONS = 'font-awesome.showRecentIcons',
     HIDE_RECENT_ICONS = 'font-awesome.hideRecentIcons',
     CLEAR_RECENT_ICONS = 'font-awesome.clearRecentIcons',

@@ -147,6 +147,10 @@ To try the server with the MCP Inspector, run `npm run mcp:inspect`.
 | `font-awesome.settings.customIconsArchivePaths` | Archive `.json` files that contain your custom icons                                                                                                                               |
 | `font-awesome.settings.customIcons`             | Custom icons object                                                                                                                                                                |
 
+## Troubleshooting
+
+Run **Font Awesome: Show Log** from the Command Palette to open the **Font Awesome** output channel. It lists icons and folders that could not be read, files that could not be saved and similar problems.
+
 ## Author
 
 Sivaraman - [sendmsg2siva.siva@gmail.com](mailto:sendmsg2siva.siva@gmail.com)

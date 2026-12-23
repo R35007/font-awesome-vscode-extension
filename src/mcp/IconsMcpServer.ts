@@ -3,6 +3,7 @@ import * as path from "path";
 import * as vscode from "vscode";
 import { IconsView } from "../IconView_Sidebar";
 import { Settings } from "../Settings";
+import { logger } from "../logger";
 import { isBuiltInIcon, migrateFamily } from "../utilities";
 
 const PROVIDER_ID = "font-awesome.iconsMcpServer";
@@ -63,7 +64,7 @@ export function registerIconsMcpServer(context: vscode.ExtensionContext, iconsVi
 
   /** Writes run one after the other; a failure only affects the icon tools and is reported when the server asks for its definition. */
   const syncState = () => {
-    pending = pending.then(writeState).catch((error) => console.error("Could not write the icon tools state:", error));
+    pending = pending.then(writeState).catch((error) => logger.error("Could not write the icon tools state", error));
     return pending;
   };
 
