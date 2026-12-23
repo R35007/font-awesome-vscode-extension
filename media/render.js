@@ -54,8 +54,12 @@ const setIconContext = (element, icon) => {
   element.dataset.vscodeContext = JSON.stringify(context);
 };
 
-export const showSelected = () => {
+let previewTransition = null;
+let previewRevision = 0;
+
+export const showSelected = (animate = false) => {
   const icon = viewState.selectedIcon;
+  const revision = ++previewRevision;
 
   const categories = [...(icon.categories ?? [])].sort().map((category) =>
     Object.assign(document.createElement("button"), { type: "button", className: "badge", textContent: category })
@@ -66,8 +70,31 @@ export const showSelected = () => {
   dom.badges.replaceChildren(list, dom.badgesToggle);
   updateBadgesToggle();
 
-  dom.image.innerHTML = icon.svg ?? "";
   setIconContext(dom.image, icon);
+  const updateImage = () => {
+    if (revision === previewRevision) dom.image.innerHTML = icon.svg ?? "";
+  };
+
+  previewTransition?.skipTransition();
+  previewTransition = null;
+  if (!animate || !canAnimate() || !dom.image.getClientRects().length || !dom.image.querySelector("svg")) {
+    dom.image.classList.remove("selected-icon-image--transitioning");
+    updateImage();
+    return;
+  }
+
+  dom.image.classList.add("selected-icon-image--transitioning");
+  previewTransition = document.startViewTransition(updateImage);
+  previewTransition.ready.catch((error) => {
+    if (error.name !== "AbortError") console.error("Icon preview transition could not start", error);
+  });
+  previewTransition.finished.catch((error) => {
+    if (error.name !== "AbortError") console.error("Icon preview transition failed", error);
+  }).finally(() => {
+    if (revision !== previewRevision) return;
+    previewTransition = null;
+    dom.image.classList.remove("selected-icon-image--transitioning");
+  });
 };
 
 // ---------- Category badges (one line, "Show more" / "Show less") ----------

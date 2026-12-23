@@ -29,7 +29,7 @@ const selectIcon = (card) => {
   if (!icon) return;
   setViewState("selectedIcon", icon);
   selectCard(card);
-  showSelected();
+  showSelected(true);
 };
 
 const setMode = (mode) => {

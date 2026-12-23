@@ -404,6 +404,39 @@ main:has(.icons-list--transitioning) {
   }
 }
 
+.selected-icon-image--transitioning > svg {
+  view-transition-name: selected-icon-preview;
+}
+
+::view-transition-old(selected-icon-preview),
+::view-transition-new(selected-icon-preview) {
+  animation-duration: 0.22s;
+  animation-timing-function: ease-out;
+  animation-fill-mode: both;
+}
+
+::view-transition-old(selected-icon-preview) {
+  animation-name: selected-icon-slide-out;
+}
+
+::view-transition-new(selected-icon-preview) {
+  animation-name: selected-icon-slide-in;
+}
+
+@keyframes selected-icon-slide-out {
+  to {
+    opacity: 0;
+    transform: translateX(-30%);
+  }
+}
+
+@keyframes selected-icon-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(30%);
+  }
+}
+
 /* The big icon is only shown in the tablet view and wider. */
 @media (max-width: 600px) {
   .selected-icon-image {
