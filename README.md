@@ -3,7 +3,9 @@
     <span>Font Awesome</span>
 </h1>
 
-> Browse, search, copy and save **50,000+ icons** from your favorite icon libraries without ever leaving VS Code.
+> Browse **50,000+ icons** from Font Awesome and other popular libraries right inside VS Code.
+> MCP tools let AI find and use these icons while building your pages.
+> Search, copy and save icons in your preferred format, or add your own folders, archives and icon objects.
 
 [![Buy Me a Coffee](https://r35007.github.io/Siva_Profile/images//buymeacoffee.png)](https://buymeacoffee.com/r35007)
 
@@ -12,11 +14,6 @@
 <!-- TODO: Replace the placeholder below with the preview gif -->
 <img src="https://raw.githubusercontent.com/R35007/Assets/main/Font_Awesome/demo_v7.gif" width="100%" alt="Font Awesome extension preview" />
 
-## What is this?
-
-Browse **50,000+ icons** from Font Awesome and other popular libraries right inside VS Code.
-MCP tools let AI find and use these icons while building your pages.
-Search, copy and save icons in your preferred format, or add your own folders, archives and icon objects.
 
 ## Features
 

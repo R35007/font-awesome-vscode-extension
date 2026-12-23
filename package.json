@@ -1,7 +1,7 @@
 {
   "name": "font-awesome",
   "displayName": "Font Awesome",
-  "description": "Copy Font awesome Icons as HTML, React, Vue, SVG, Base64 or Unicode code snippet. Save icon as png, svg or react component. Crete new icons from image.",
+  "description": "Browse 50,000+ icons from Font Awesome and popular libraries in VS Code. MCP tools help AI find and use icons in your pages. Search, copy, save, or add custom folders, archives, and icon objects.",
   "version": "7.0.0",
   "icon": "images/logo.png",
   "publisher": "Thinker",
