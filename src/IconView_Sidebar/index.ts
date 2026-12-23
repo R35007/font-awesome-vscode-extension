@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/naming-convention */
+import * as os from "os";
 import * as path from "path";
 import { TextDecoder, TextEncoder } from "util";
 import * as vscode from "vscode";
@@ -27,6 +28,33 @@ const ViewType = {
   Staggered: "staggered",
   List: "list",
   Grid: "grid",
+};
+
+const PNG_COLORS = { Black: "#000000", Gray: "#808080", White: "#ffffff" };
+
+/** The folder the save dialogs open in: the first workspace folder, otherwise the home folder. */
+const getDefaultSaveFolder = () => vscode.workspace.workspaceFolders?.[0]?.uri ?? vscode.Uri.file(os.homedir());
+
+const getSvgSize = (svg: string) => {
+  const root = /<svg\b[^>]*>/i.exec(svg)?.[0] ?? "";
+  const viewBox = /\bviewBox\s*=\s*["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(root);
+  const width = Number(viewBox?.[1] ?? /\bwidth\s*=\s*["']([\d.]+)/i.exec(root)?.[1]);
+  const height = Number(viewBox?.[2] ?? /\bheight\s*=\s*["']([\d.]+)/i.exec(root)?.[1]);
+  return Math.max(width || 0, height || 0) || 512;
+};
+
+/**
+ * Renders the svg as a png that fits in the given size. The svg is rasterized at the density that gives the target size
+ * (instead of its own size, which is blurry once enlarged) and the icon is colored through the `fill` of the svg.
+ */
+const renderPng = (svg: string, color: string, { width, height }: { width: number; height: number }): Promise<Buffer> => {
+  const colored = svg.replace(/<svg\b[^>]*>/i, (root) => root.replace(/\sfill\s*=\s*("[^"]*"|'[^']*')/i, "").replace(/<svg\b/i, `<svg fill="${color}"`));
+  const target = Math.max(width || 0, height || 0, 1);
+  const density = Math.min(10000, Math.max(72, (72 * target) / getSvgSize(svg)));
+  return sharp(Buffer.from(colored), { density })
+    .resize({ width, height, fit: "inside" })
+    .png()
+    .toBuffer();
 };
 
 
@@ -229,66 +257,53 @@ export class IconsView implements vscode.WebviewViewProvider {
   }
 
   public async saveIcon(icon: IconSnippet = this.viewState.selectedIcon) {
-    const selectedIcon = await withSvg(icon);
-    const savedPathUri = await vscode.window.showSaveDialog({
-      defaultUri: vscode.Uri.parse(`./${selectedIcon.name}`),
-      filters: sharp ? { Vector: ["svg"], Image: ["png"], React: ["jsx", "tsx"] } : { Vector: ["svg"], React: ["jsx", "tsx"] },
-      title: `Save ${labelOf(selectedIcon)} (${selectedIcon.name}) icon`,
-    });
+    if (!icon?.name) {
+      vscode.window.showWarningMessage("Select an icon to save first.");
+      return;
+    }
 
-    if (!savedPathUri) return;
+    try {
+      const selectedIcon = await withSvg(icon);
+      const savedPathUri = await vscode.window.showSaveDialog({
+        defaultUri: vscode.Uri.joinPath(getDefaultSaveFolder(), toSafeFileName(selectedIcon.name)),
+        filters: sharp ? { Vector: ["svg"], Image: ["png"], React: ["jsx", "tsx"] } : { Vector: ["svg"], React: ["jsx", "tsx"] },
+        title: `Save ${labelOf(selectedIcon)} (${selectedIcon.name}) icon`,
+      });
 
-    const extension = path.extname(savedPathUri.fsPath);
+      if (!savedPathUri) return;
 
-    // Save as .png file
-    if (extension === ".png" && sharp) {
-      let iconColor: string | undefined = Settings.pngIconColor;
+      const extension = path.extname(savedPathUri.fsPath).toLowerCase();
+      let content: Uint8Array;
 
-      if (Settings.pngIconColor === "Prompt") {
-        iconColor = await vscode.window.showQuickPick(["Black", "Gray", "White"], {
-          title: "Icon Color",
-          placeHolder: "Pick a icon color to save",
-        });
+      if (extension === ".png") {
+        if (!sharp) throw new Error("saving as .png is not available on this platform");
+        const iconColor = await this.pickPngColor();
+        if (!iconColor) return;
+        content = await renderPng(selectedIcon.svg, PNG_COLORS[iconColor], Settings.pngDimensions);
+      } else if (extension === ".svg") {
+        content = new TextEncoder().encode(selectedIcon.svg);
+      } else if (extension === ".jsx" || extension === ".tsx") {
+        content = new TextEncoder().encode(getSnippet(selectedIcon, extension.slice(1) as SnippetType));
+      } else {
+        vscode.window.showWarningMessage(`Nothing was saved: "${extension || savedPathUri.fsPath}" is not supported. Save the icon as .svg, .png, .jsx or .tsx.`);
+        return;
       }
 
-      if (!iconColor) return;
-
-      const color: any = {
-        Black: -100,
-        White: 100,
-        Gray: 50,
-      };
-
-      const png = await sharp(Buffer.from(selectedIcon.svg))
-        .resize({
-          width: Settings.pngDimensions.width,
-          height: Settings.pngDimensions.height,
-          fit: "inside",
-        })
-        .modulate({ lightness: color[iconColor] })
-        .png()
-        .toBuffer();
-
-      await vscode.workspace.fs.writeFile(savedPathUri, png);
+      await vscode.workspace.fs.writeFile(savedPathUri, content);
+      this.addRecentIcon(selectedIcon);
+      await vscode.commands.executeCommand("vscode.open", savedPathUri);
+    } catch (error) {
+      vscode.window.showErrorMessage(`Could not save the icon: ${error instanceof Error ? error.message : String(error)}`);
     }
+  }
 
-    // Save as .svg file
-    if (extension === ".svg") {
-      await vscode.workspace.fs.writeFile(savedPathUri, new TextEncoder().encode(selectedIcon.svg));
-    }
-
-    // Save as .jsx file
-    if (extension === ".jsx") {
-      await vscode.workspace.fs.writeFile(savedPathUri, new TextEncoder().encode(getSnippet(selectedIcon, "jsx")));
-    }
-
-    // Save as .tsx file
-    if (extension === ".tsx") {
-      await vscode.workspace.fs.writeFile(savedPathUri, new TextEncoder().encode(getSnippet(selectedIcon, "tsx")));
-    }
-
-    this.addRecentIcon(selectedIcon);
-    await vscode.commands.executeCommand("vscode.open", savedPathUri);
+  /** The color of a saved png: the `pngIconColor` setting, or the choice of the user when it is "Prompt". */
+  private async pickPngColor(): Promise<keyof typeof PNG_COLORS | undefined> {
+    const setting = Settings.pngIconColor;
+    if (setting in PNG_COLORS) return setting as keyof typeof PNG_COLORS;
+    return (await vscode.window.showQuickPick(Object.keys(PNG_COLORS), { title: "Icon Color", placeHolder: "Pick a icon color to save" })) as
+      | keyof typeof PNG_COLORS
+      | undefined;
   }
 
   // On receive any message from webview.
@@ -322,7 +337,7 @@ export class IconsView implements vscode.WebviewViewProvider {
         break;
       }
       case Action.SAVE: {
-        this.saveIcon(data.payload.selectedIcon);
+        this.saveIcon(data.payload.selectedIcon).catch((error) => console.error(error));
         break;
       }
       case Action.FILTERED_ICONS: {
@@ -460,7 +475,7 @@ export class IconsView implements vscode.WebviewViewProvider {
 
     const fileName = [this.favoritesOnly ? "favorites" : this.viewState.showOnlyRecentIcons ? "recent" : "all", iconFamily, iconCategory, layout === "flat" ? "flat" : "all"].filter((value) => value !== "all").map((value) => toSafeFileName(value)).join("-") || "font-awesome-icons";
     const savedPathUri = await vscode.window.showSaveDialog({
-      defaultUri: vscode.Uri.parse(`./${fileName}.zip`),
+      defaultUri: vscode.Uri.joinPath(getDefaultSaveFolder(), `${fileName}.zip`),
       filters: { ZIP: ["zip"] },
       title: `Save ${icons.length} icon${icons.length === 1 ? "" : "s"} as ZIP`,
     });
