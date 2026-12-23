@@ -5,13 +5,12 @@ import * as vscode from "vscode";
 import LocalStorageService from "../LocalStorageService";
 import { Settings } from "../Settings";
 import { Action, ICONS_VIEW, IconSnippet, WebViewAPIMessage, WebViewAPIMessagePayload } from "../enum.constants.modal";
-import FavoritesStore from "../FavoritesStore";
+import IconCollectionStore from "../IconCollectionStore";
 import { IconReference, filterEnabledIcons, getIcons, getJsxComponentSnippet, getTsxComponentSnippet, iconReferenceKey, isFamilyDisabled, migrateFamily, toIconReference } from "../utilities";
 
 import { ZipEntry, ZipLayout, countZipTargets, createIconsZip, formatZipSummary, getZipEntries, summarizeZipEntries, toSafeFileName } from "../iconZip";
 import getWebView from "./WebView";
 
-const MAX_RECENT_ICONS = 20;
 const RENDER_DELAY_MS = 150;
 const FILTERED_ICONS_TIMEOUT_MS = 3000;
 
@@ -39,6 +38,7 @@ export class IconsView implements vscode.WebviewViewProvider {
   public readonly onDidChangeCatalog = this._onDidChangeCatalog.event;
   defaultViewState = {
     showOnlyFavoriteIcons: false,
+    showOnlyRecentIcons: false,
     showIconName: true,
     showCategoryBadge: false,
     sortByFeature: true,
@@ -61,7 +61,8 @@ export class IconsView implements vscode.WebviewViewProvider {
   constructor(
     private readonly _extensionUri: vscode.Uri,
     private readonly _storage: LocalStorageService,
-    private readonly _favorites: FavoritesStore,
+    private readonly _favorites: IconCollectionStore,
+    private readonly _recent: IconCollectionStore,
     private _icons: IconSnippet[]
   ) {
     this._catalog = _icons;
@@ -80,6 +81,7 @@ export class IconsView implements vscode.WebviewViewProvider {
 
   public get viewState() {
     const showOnlyFavoriteIcons = this._storage.getValue("showOnlyFavoriteIcons", this.defaultViewState.showOnlyFavoriteIcons);
+    const showOnlyRecentIcons = this._storage.getValue("showOnlyRecentIcons", this.defaultViewState.showOnlyRecentIcons);
     const showIconName = this._storage.getValue("showIconName", this.defaultViewState.showIconName);
     const showCategoryBadge = this._storage.getValue("showCategoryBadge", this.defaultViewState.showCategoryBadge);
     const sortByFeature = this._storage.getValue("sortByFeature", this.defaultViewState.sortByFeature);
@@ -108,6 +110,7 @@ export class IconsView implements vscode.WebviewViewProvider {
 
     return {
       showOnlyFavoriteIcons,
+      showOnlyRecentIcons,
       showIconName,
       showCategoryBadge,
       showIconHover: Settings.showIconHover !== false,
@@ -124,6 +127,7 @@ export class IconsView implements vscode.WebviewViewProvider {
       isInverted,
       selectedIcon,
       favoriteIcons,
+      recentIcons: this._recent.items,
     };
   }
 
@@ -207,45 +211,18 @@ export class IconsView implements vscode.WebviewViewProvider {
     }
   }
 
-  private get recentIcons(): IconReference[] {
-    return this._storage.getValue<IconReference[]>("recentIcons", []).flatMap((icon) => toIconReference(icon) ?? []);
-  }
-
   /** Keeps the most recently used icons first, without duplicates. */
   private addRecentIcon(icon: IconSnippet | undefined) {
     const reference = toIconReference(icon);
     if (!reference) return;
-    const recent = [reference, ...this.recentIcons.filter((item) => iconReferenceKey(item) !== iconReferenceKey(reference))];
-    this._storage.setValue("recentIcons", recent.slice(0, MAX_RECENT_ICONS));
-  }
-
-  public async showRecentIcons() {
-    const catalog = new Map(this._allIcons.map((icon) => [iconReferenceKey(icon), icon]));
-    const items = this.recentIcons.flatMap((reference) => {
-      const icon = catalog.get(iconReferenceKey(reference));
-      return icon ? [{ label: icon.label, description: icon.family, detail: icon.name, icon }] : [];
-    });
-
-    if (!items.length) {
-      vscode.window.showInformationMessage("No recently used icons yet. Copy, insert or save an icon to see it here.");
-      return;
-    }
-
-    const { snippetMode, copySnippetAs } = this.viewState;
-    const picked = await vscode.window.showQuickPick(items, {
-      title: "Recently used icons",
-      placeHolder: `Pick an icon to ${snippetMode === "insert" ? "insert" : "copy"} as ${copySnippetAs}`,
-      matchOnDescription: true,
-      matchOnDetail: true,
-    });
-    if (!picked) return;
-
-    const payload = { selectedIcon: picked.icon, copyType: copySnippetAs, key: "", value: undefined };
-    await (snippetMode === "insert" ? this.insertIcon(payload) : this.copyIcon(payload));
+    const recent = [reference, ...this._recent.items.filter((item) => iconReferenceKey(item) !== iconReferenceKey(reference))];
+    this._recent.set(recent);
+    this.menuAction("UpdateRecentIcons", this._recent.items);
   }
 
   public clearRecentIcons() {
-    this._storage.setValue("recentIcons", []);
+    this._recent.set([]);
+    this.menuAction("UpdateRecentIcons", this._recent.items);
     vscode.window.showInformationMessage("Recently used icons cleared.");
   }
 
@@ -325,6 +302,12 @@ export class IconsView implements vscode.WebviewViewProvider {
       case Action.WEBVIEW_READY: {
         this.menuAction("ToggleIconHover", Settings.showIconHover !== false);
         this.menuAction("ToggleAnimations", Settings.showAnimations !== false);
+        this.menuAction("SyncCollections", {
+          showOnlyFavoriteIcons: this.viewState.showOnlyFavoriteIcons,
+          showOnlyRecentIcons: this.viewState.showOnlyRecentIcons,
+          favoriteIcons: this._favorites.items,
+          recentIcons: this._recent.items,
+        });
         break;
       }
       case Action.SET_VIEW_STATE: {
@@ -395,16 +378,19 @@ export class IconsView implements vscode.WebviewViewProvider {
 
   /** The icons shown in the view: the page's answer, or the stored family, category and favorites filters when the page can't answer. */
   private async getVisibleIcons(): Promise<IconSnippet[]> {
-    const { iconFamily, iconCategory, favoriteIcons } = this.viewState;
+    const { iconFamily, iconCategory, favoriteIcons, showOnlyRecentIcons, recentIcons } = this.viewState;
     const favorites = this.favoritesOnly ? new Set(favoriteIcons.map(iconReferenceKey)) : undefined;
+    const recent = showOnlyRecentIcons ? new Set(recentIcons.map(iconReferenceKey)) : undefined;
 
     const shown = await this.requestFilteredIcons();
     if (shown) {
       const catalog = new Map(this._allIcons.map((icon) => [iconReferenceKey(icon), icon]));
-      return shown.flatMap((reference) => (!favorites || favorites.has(iconReferenceKey(reference)) ? catalog.get(iconReferenceKey(reference)) : undefined) ?? []);
+      return shown.flatMap((reference) => ((!favorites || favorites.has(iconReferenceKey(reference))) && (!recent || recent.has(iconReferenceKey(reference))) ? catalog.get(iconReferenceKey(reference)) : undefined) ?? []);
     }
 
-    return this._allIcons.filter((icon) =>
+    const catalog = new Map(this._allIcons.map((icon) => [iconReferenceKey(icon), icon]));
+    const source = recent ? recentIcons.flatMap((reference) => catalog.get(iconReferenceKey(reference)) ?? []) : this._allIcons;
+    return source.filter((icon) =>
       (iconFamily === "all" || icon.family === iconFamily) &&
       (iconCategory === "all" || icon.categories.some((category) => category.toLowerCase() === iconCategory.toLowerCase())) &&
       (!favorites || favorites.has(iconReferenceKey(icon)))
@@ -460,7 +446,7 @@ export class IconsView implements vscode.WebviewViewProvider {
     if (!chosen) return;
     const { layout, entries } = chosen;
 
-    const fileName = [this.favoritesOnly ? "favorites" : "all", iconFamily, iconCategory, layout === "flat" ? "flat" : "all"].filter((value) => value !== "all").map((value) => toSafeFileName(value)).join("-") || "font-awesome-icons";
+    const fileName = [this.favoritesOnly ? "favorites" : this.viewState.showOnlyRecentIcons ? "recent" : "all", iconFamily, iconCategory, layout === "flat" ? "flat" : "all"].filter((value) => value !== "all").map((value) => toSafeFileName(value)).join("-") || "font-awesome-icons";
     const savedPathUri = await vscode.window.showSaveDialog({
       defaultUri: vscode.Uri.parse(`./${fileName}.zip`),
       filters: { ZIP: ["zip"] },
@@ -503,8 +489,8 @@ export class IconsView implements vscode.WebviewViewProvider {
     if (choice !== remove) return;
 
     this.setViewState("favoriteIcons", []);
+    this.menuAction("UpdateFavoriteIcons", this._favorites.items);
     await this._favorites.flush();
-    await this.refreshView(this._catalog);
     vscode.window.showInformationMessage("All favorite icons removed.");
   }
 
@@ -529,9 +515,9 @@ export class IconsView implements vscode.WebviewViewProvider {
     this.scheduleRender();
   }
 
-  /** Writes any favorite change that is still waiting to be saved. */
-  public flushFavorites() {
-    return this._favorites.flush();
+  /** Writes collection changes that are still waiting to be saved. */
+  public async flushCollections() {
+    await Promise.all([this._favorites.flush(), this._recent.flush()]);
   }
 
   public menuAction(key: string, value: any) {
@@ -541,6 +527,10 @@ export class IconsView implements vscode.WebviewViewProvider {
   /** Switches between all icons and the favorites inside the page, which already holds every icon, so nothing is rebuilt or reloaded. */
   public showFavoritesFilter(value: boolean) {
     this.menuAction("ToggleFavorites", value);
+  }
+
+  public showRecentFilter(value: boolean) {
+    this.menuAction("ToggleRecentIcons", value);
   }
 
   public async copyContextSnippet(type: string) {

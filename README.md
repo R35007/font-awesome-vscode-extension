@@ -28,7 +28,7 @@ Search, copy and save icons in your preferred format, or add your own folders, a
 - 🖱️ **Quick copy**: Right-click an icon to choose an available snippet.
 - 💾 **Save icons**: Export icons as PNG, SVG, JSX, TSX or ZIP.
 - 🖼️ **Image to SVG**: Convert PNG and JPG images to SVG or Base64.
-- ⭐ **Favorites and recents**: Save favorites and quickly revisit recently used icons.
+- ⭐ **Favorites and recents**: Save favorites and revisit your 20 most recent icons.
 - 📂 **Custom icons**: Add icons from your own folders, archives or objects.
 - 🗂️ **Icon families**: Enable or disable families in the gallery and suggestions.
 - ⚡ **Editor suggestions**: Type `fa:` and press `Ctrl+Space` to insert icon snippets.

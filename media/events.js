@@ -2,7 +2,7 @@ import { viewState, setViewState, post, iconKey } from "./state.js";
 import { startLoader, stopLoader } from "./loader.js";
 import { reducedMotion } from "./motion.js";
 import { filterAndSort } from "./filter.js";
-import { dom, refresh, renderCategoryOptions, showSelected, updateSliderFill, toggleFavorite, showTooltip, hideTooltip, isTooltipFor, setBadgesExpanded, isBadgeHidden, selectCard, setTabStop, findIcon, withTransition, canAnimate, updateIconTitles } from "./render.js";
+import { dom, refresh, renderCategoryOptions, showSelected, updateSliderFill, toggleFavorite, syncFavoriteIcons, showTooltip, hideTooltip, isTooltipFor, setBadgesExpanded, isBadgeHidden, selectCard, setTabStop, findIcon, withTransition, canAnimate, updateIconTitles } from "./render.js";
 
 const VIEWS = ["staggered", "list", "grid"];
 const VIEW_NAMES = { staggered: "staggered", list: "list", grid: "compact" };
@@ -296,8 +296,33 @@ const bindExtensionMessages = () => {
       case "ToggleFavorites":
         // The extension has already saved the choice; the page filters the icons it already holds.
         viewState.showOnlyFavoriteIcons = value;
+        if (value) viewState.showOnlyRecentIcons = false;
         refresh(true);
         break;
+      case "ToggleRecentIcons":
+        viewState.showOnlyRecentIcons = value;
+        if (value) viewState.showOnlyFavoriteIcons = false;
+        refresh(true);
+        break;
+      case "UpdateRecentIcons":
+        viewState.recentIcons = value;
+        if (viewState.showOnlyRecentIcons) refresh(false, true);
+        break;
+      case "UpdateFavoriteIcons":
+        syncFavoriteIcons(value);
+        if (viewState.showOnlyFavoriteIcons) refresh(false, true);
+        break;
+      case "SyncCollections": {
+        const favoritesChanged = JSON.stringify(viewState.favoriteIcons) !== JSON.stringify(value.favoriteIcons);
+        const changed = viewState.showOnlyFavoriteIcons !== value.showOnlyFavoriteIcons ||
+          viewState.showOnlyRecentIcons !== value.showOnlyRecentIcons ||
+          (favoritesChanged && value.showOnlyFavoriteIcons) ||
+          JSON.stringify(viewState.recentIcons) !== JSON.stringify(value.recentIcons);
+        if (favoritesChanged) syncFavoriteIcons(value.favoriteIcons);
+        Object.assign(viewState, value);
+        if (changed) refresh(false, true);
+        break;
+      }
       case "GetFilteredIcons":
         // `value` is the request id, so the extension can match the answer to its request.
         post("FILTERED_ICONS", { requestId: value, icons: filterAndSort().map(({ name, family }) => ({ name, family })) });

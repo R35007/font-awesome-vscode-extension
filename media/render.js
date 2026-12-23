@@ -139,6 +139,16 @@ const renderFavorite = (card, label, favorite) => {
   card.classList.toggle("favorite", favorite);
 };
 
+export const syncFavoriteIcons = (favorites) => {
+  viewState.favoriteIcons = favorites;
+  favoriteKeys.clear();
+  favorites.forEach((icon) => favoriteKeys.add(iconKey(icon)));
+  for (const card of dom.list.children) {
+    const icon = findIcon(card.dataset.iconName, card.dataset.iconFamily);
+    if (icon) renderFavorite(card, icon.label, favoriteKeys.has(iconKey(icon)));
+  }
+};
+
 export const toggleFavorite = (card) => {
   const icon = findIcon(card.dataset.iconName, card.dataset.iconFamily);
   if (!icon) return;
@@ -387,11 +397,13 @@ export const withTransition = (update) => {
 };
 
 /** Filters, sorts and renders the icons. `selectFirst` also selects the first match and scrolls to top. */
-export const refresh = (selectFirst) => {
+export const refresh = (selectFirst, preserveFocus = false) => {
   hideTooltip();
   const result = filterAndSort();
+  const focused = preserveFocus && dom.list.contains(document.activeElement) ? document.activeElement : null;
 
   const apply = () => {
+    const restoreFocus = focused && document.activeElement === focused;
     dom.totalIcons.textContent = result.length;
 
     if (selectFirst && result[0]) {
@@ -407,6 +419,10 @@ export const refresh = (selectFirst) => {
     tabStopCard = null;
     dom.list.replaceChildren();
     appendChunk();
+    if (restoreFocus) {
+      if (dom.list.contains(focused)) setTabStop(focused.closest(".icon-item"));
+      (dom.list.contains(focused) ? focused : dom.search).focus({ preventScroll: true });
+    }
     showEmptyState(!result.length);
     if (transitioning) nameVisibleCards();
   };

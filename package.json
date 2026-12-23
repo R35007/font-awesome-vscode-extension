@@ -330,6 +330,19 @@
       {
         "command": "font-awesome.showRecentIcons",
         "title": "Show Recently Used Icons",
+        "icon": {
+          "light": "images/recent-outline-light.svg",
+          "dark": "images/recent-outline-dark.svg"
+        },
+        "category": "Font Awesome"
+      },
+      {
+        "command": "font-awesome.hideRecentIcons",
+        "title": "Hide Recently Used Icons",
+        "icon": {
+          "light": "images/recent-filled-light.svg",
+          "dark": "images/recent-filled-dark.svg"
+        },
         "category": "Font Awesome"
       },
       {
@@ -507,6 +520,10 @@
           "when": "false"
         },
         {
+          "command": "font-awesome.hideRecentIcons",
+          "when": "false"
+        },
+        {
           "command": "font-awesome.showIconName",
           "when": "false"
         },
@@ -627,6 +644,16 @@
           "group": "navigation@0"
         },
         {
+          "command": "font-awesome.showRecentIcons",
+          "when": "view == font-awesome.icons-view && !showOnlyRecentIcons",
+          "group": "navigation@1"
+        },
+        {
+          "command": "font-awesome.hideRecentIcons",
+          "when": "view == font-awesome.icons-view && showOnlyRecentIcons",
+          "group": "navigation@1"
+        },
+        {
           "command": "font-awesome.download",
           "group": "c@1",
           "when": "view == font-awesome.icons-view"
@@ -638,12 +665,12 @@
         },
         {
           "command": "font-awesome.saveIcon",
-          "group": "navigation@1",
+          "group": "navigation@2",
           "when": "view == font-awesome.icons-view"
         },
         {
           "command": "font-awesome.refreshView",
-          "group": "navigation@2",
+          "group": "navigation@3",
           "when": "view == font-awesome.icons-view"
         },
         {
@@ -657,7 +684,7 @@
           "when": "view == font-awesome.icons-view"
         },
         {
-          "command": "font-awesome.showRecentIcons",
+          "command": "font-awesome.clearRecentIcons",
           "group": "d@1",
           "when": "view == font-awesome.icons-view"
         },

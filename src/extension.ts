@@ -1,14 +1,14 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import { IconsView } from './IconView_Sidebar';
-import FavoritesStore from './FavoritesStore';
+import IconCollectionStore from './IconCollectionStore';
 import LocalStorageService from './LocalStorageService';
 import { Settings } from './Settings';
 import { Commands } from './enum.constants.modal';
 import { getIconFamilies, getIcons, isFamilyDisabled } from './utilities';
 import { registerIconsMcpServer } from './mcp/IconsMcpServer';
 
-// Lets deactivate() save a favorites change that is still waiting for its delay.
+// Lets deactivate() save collection changes that are still waiting for their delay.
 let pendingFlush: (() => Promise<void>) | undefined;
 
 export async function activate(context: vscode.ExtensionContext) {
@@ -16,10 +16,11 @@ export async function activate(context: vscode.ExtensionContext) {
     const icons = await getIcons();
 
     const storage = new LocalStorageService(context.workspaceState);
-    const favorites = new FavoritesStore(context.globalStorageUri, storage);
-    await favorites.init();
-    const iconsView = new IconsView(context.extensionUri, storage, favorites, icons);
-    pendingFlush = () => iconsView.flushFavorites();
+    const favorites = new IconCollectionStore(context.globalStorageUri, storage, "favorites");
+    const recent = new IconCollectionStore(context.globalStorageUri, storage, "recentIcons", 20);
+    await Promise.all([favorites.init(), recent.init()]);
+    const iconsView = new IconsView(context.extensionUri, storage, favorites, recent, icons);
+    pendingFlush = () => iconsView.flushCollections();
 
     const setContext = (key: string, value: any) => {
         storage.setValue(key, value);
@@ -49,13 +50,24 @@ export async function activate(context: vscode.ExtensionContext) {
     }));
 
     setContext('showOnlyFavoriteIcons', false); // The favorites filter always starts off, because the view starts with every icon
+    setContext('showOnlyRecentIcons', false);
     setContext('showIconName', storage.getValue('showIconName', true)); // Show Icon name by default, keeping the saved choice
     setContext('showCategoryBadge', storage.getValue('showCategoryBadge', false)); // Hide Category badges by default, keeping the saved choice
     setContext('sortByFeature', storage.getValue('sortByFeature', true)); // Sort by Features by default, keeping the saved choice
 
     context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_ONLY_FAVORITE_ICONS, () => {
+        setContext('showOnlyRecentIcons', false);
         setContext('showOnlyFavoriteIcons', true);
         iconsView.showFavoritesFilter(true);
+    }));
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_RECENT_ICONS, () => {
+        setContext('showOnlyFavoriteIcons', false);
+        setContext('showOnlyRecentIcons', true);
+        iconsView.showRecentFilter(true);
+    }));
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.HIDE_RECENT_ICONS, () => {
+        setContext('showOnlyRecentIcons', false);
+        iconsView.showRecentFilter(false);
     }));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_ALL_ICONS, () => {
         setContext('showOnlyFavoriteIcons', false);
@@ -98,7 +110,6 @@ export async function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(vscode.commands.registerCommand(Commands.DOWNLOAD_ARCHIVE, () => iconsView.downloadIconArchive()));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.DOWNLOAD_ZIP, () => iconsView.downloadZip()));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.CLEAR_FAVORITES, () => iconsView.clearFavorites()));
-    context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_RECENT_ICONS, () => iconsView.showRecentIcons()));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.CLEAR_RECENT_ICONS, () => iconsView.clearRecentIcons()));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.ADD_CUSTOM_ICONS_FOLDER, async () => {
         const configuration = Settings.iconsConfiguration;
