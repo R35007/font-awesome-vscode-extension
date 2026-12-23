@@ -17,11 +17,20 @@ function loadServerIcons(): { src: string; mimeType: string; sizes: string[] }[]
   }
 }
 
+// The version of the server is the version of the extension, which ships `package.json` next to `out/`.
+function loadServerVersion(): string {
+  try {
+    return String(JSON.parse(fs.readFileSync(path.join(__dirname, "..", "..", "package.json"), "utf-8")).version);
+  } catch {
+    return "0.0.0";
+  }
+}
+
 const SERVER_ICONS = loadServerIcons();
 const SERVER_INFO = {
   name: "font-awesome-icons",
   title: "Font Awesome Icons",
-  version: "1.0.0",
+  version: loadServerVersion(),
   ...(SERVER_ICONS.length ? { icons: SERVER_ICONS } : {}),
 };
 // Servers of the 2026-07-28 revision are stateless: every request carries its protocol version in `_meta`. The earlier revisions use the `initialize` handshake. Both are served.
@@ -32,6 +41,7 @@ const META_SERVER_INFO = "io.modelcontextprotocol/serverInfo";
 const META_SUBSCRIPTION_ID = "io.modelcontextprotocol/subscriptionId";
 const UNSUPPORTED_PROTOCOL_VERSION = -32022;
 const STATE_POLL_MS = 1000;
+const STATE_CHANGE_DELAY_MS = 150;
 const TOOL_SEARCH = "fa_search_icons";
 const TOOL_LIST = "fa_list_icon_families_and_categories";
 const TOOL_SHOW = "fa_show_icons";
@@ -540,7 +550,14 @@ process.stdin.on("data", (chunk: string) => {
     if (!line) continue;
     try {
       const message = JSON.parse(line);
-      for (const request of Array.isArray(message) ? message : [message]) void handle(request);
+      const batch = Array.isArray(message);
+      // An empty batch or an item that is not a request is an invalid request; the other items of a batch are still served.
+      if (batch && !message.length) fail(null, -32600, "Invalid Request");
+      for (const request of batch ? message : [message]) {
+        if (request && typeof request === "object" && typeof request.method === "string") void handle(request);
+        // Responses to requests of the server (they have no method) need no answer.
+        else if (!(request && typeof request === "object" && ("result" in request || "error" in request))) fail(null, -32600, "Invalid Request");
+      }
     } catch {
       fail(null, -32700, "Parse error");
     }
@@ -549,8 +566,37 @@ process.stdin.on("data", (chunk: string) => {
 process.stdin.on("end", () => process.exit(0));
 
 // The extension rewrites the state file when the disabled families or the custom icons change, which changes the allowed family and category values.
-fs.watchFile(stateFile, { interval: STATE_POLL_MS, persistent: false }, (current, previous) => {
-  if (current.mtimeMs === previous.mtimeMs && current.size === previous.size) return;
+const notifyToolsChanged = () => {
   if (legacySession) send({ method: "notifications/tools/list_changed" });
   for (const subscriptionId of toolSubscriptions) send({ method: "notifications/tools/list_changed", params: { _meta: { [META_SUBSCRIPTION_ID]: subscriptionId } } });
-});
+};
+
+const watchStateFile = () => {
+  let timer: NodeJS.Timeout | undefined;
+  const changed = () => {
+    clearTimeout(timer);
+    timer = setTimeout(notifyToolsChanged, STATE_CHANGE_DELAY_MS);
+  };
+
+  // The extension replaces the file by a rename, so the folder is watched: a watch on the file itself is lost with the old file.
+  try {
+    const stateName = path.basename(stateFile);
+    const watcher = fs.watch(path.dirname(stateFile), { persistent: false }, (_event, fileName) => {
+      if (!fileName || fileName.toString() === stateName) changed();
+    });
+    watcher.on("error", () => {
+      watcher.close();
+      pollStateFile(changed);
+    });
+  } catch {
+    pollStateFile(changed);
+  }
+};
+
+/** Used when the folder cannot be watched, for example when it does not exist yet. */
+const pollStateFile = (changed: () => void) =>
+  fs.watchFile(stateFile, { interval: STATE_POLL_MS, persistent: false }, (current, previous) => {
+    if (current.mtimeMs !== previous.mtimeMs || current.size !== previous.size) changed();
+  });
+
+watchStateFile();

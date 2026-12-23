@@ -261,7 +261,9 @@ export class IconCatalog {
           customIcons: Array.isArray(data?.customIcons) ? data.customIcons : [],
         };
       } catch (error) {
+        // A half written or locked file is read again on the next request; until then the last good state stays in use.
         console.error(`Could not read ${this.stateFile}: ${errorMessage(error)}`);
+        return;
       }
     }
     this.state = state;

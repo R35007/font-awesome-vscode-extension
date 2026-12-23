@@ -8,6 +8,8 @@ import { isBuiltInIcon, migrateFamily } from "../utilities";
 const PROVIDER_ID = "font-awesome.iconsMcpServer";
 const STATE_FILE_NAME = "mcp-state.json";
 const SYNC_DELAY_MS = 400;
+const RENAME_ATTEMPTS = 5;
+const RENAME_RETRY_MS = 50;
 const SNIPPET_FIELDS = ["svg", "base64", "react", "tsx", "jsx", "class", "html", "vue", "unicode"] as const;
 
 /**
@@ -43,12 +45,18 @@ export function registerIconsMcpServer(context: vscode.ExtensionContext, iconsVi
     await fs.promises.mkdir(path.dirname(stateFile), { recursive: true });
     const temporaryFile = `${stateFile}.${process.pid}.tmp`;
     await fs.promises.writeFile(temporaryFile, state, "utf-8");
-    try {
-      await fs.promises.rename(temporaryFile, stateFile);
-    } catch {
-      // Windows can refuse to replace a file that the server is reading right now.
-      await fs.promises.writeFile(stateFile, state, "utf-8");
-      await fs.promises.rm(temporaryFile, { force: true });
+    // Windows can refuse to replace a file that the server is reading right now, so the rename is tried a few times.
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await fs.promises.rename(temporaryFile, stateFile);
+        break;
+      } catch (error) {
+        if (attempt === RENAME_ATTEMPTS) {
+          await fs.promises.rm(temporaryFile, { force: true }).catch(() => undefined);
+          throw error;
+        }
+        await new Promise((resolve) => setTimeout(resolve, RENAME_RETRY_MS * attempt));
+      }
     }
     lastState = state;
   };
