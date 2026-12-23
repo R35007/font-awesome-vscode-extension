@@ -449,6 +449,14 @@ main:has(.icons-list--transitioning) {
   gap: 8px;
   margin: 0;
 
+  #snippet-mode.is-wrapped {
+    flex: 1 0 100%;
+
+    button {
+      flex: 1;
+    }
+  }
+
   /* The type dropdown stays compact so the size control fits on the same row. */
   select {
     flex: 0 1 6.5rem;
@@ -744,6 +752,66 @@ input[type="range"] {
 
 .search-container {
   align-items: stretch;
+  flex-wrap: nowrap;
+
+  > button {
+    flex: none;
+  }
+
+  > button.search-action--overflow {
+    display: none;
+  }
+}
+
+@media (max-width: 240px) {
+  .filters,
+  .compact-options {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .filters {
+    gap: 8px;
+  }
+
+  .icon-header {
+    margin-bottom: 8px;
+  }
+
+  .filter {
+    label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    select {
+      margin-top: 0;
+    }
+  }
+
+  .compact-options {
+    select {
+      flex: none;
+    }
+
+    .segmented button {
+      flex: 1;
+    }
+  }
+
+  .search-container {
+    flex-wrap: nowrap;
+
+    > button:not(.icon-options-toggle) {
+      display: none;
+    }
+  }
 }
 
 .search {

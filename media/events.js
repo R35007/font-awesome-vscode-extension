@@ -84,6 +84,36 @@ const bindToolbar = () => {
     dom.optionsToggle.title = label;
   });
 
+  const narrowView = window.matchMedia("(max-width: 240px)");
+  const searchContainer = dom.search.closest(".search-container");
+  const search = dom.search.closest(".search");
+  const searchActions = [
+    dom.optionsToggle,
+    ...[...searchContainer.querySelectorAll(":scope > button")].filter((button) => button !== dom.optionsToggle),
+  ];
+  const updateResponsiveControls = () => {
+    dom.mode.classList.remove("is-wrapped");
+    const mode = dom.mode.getBoundingClientRect();
+    const snippet = dom.snippetType.getBoundingClientRect();
+    dom.mode.classList.toggle("is-wrapped", !narrowView.matches && !dom.options.hidden && snippet.top >= mode.bottom - 1);
+
+    searchActions.forEach((button) => button.classList.remove("search-action--overflow"));
+    let remainingWidth = searchContainer.clientWidth - parseFloat(getComputedStyle(search).flexBasis);
+    for (const button of searchActions) {
+      if (getComputedStyle(button).display === "none") continue;
+      const width = button.getBoundingClientRect().width;
+      if (width <= remainingWidth) {
+        remainingWidth -= width;
+      } else {
+        if (document.activeElement === button) dom.search.focus();
+        button.classList.add("search-action--overflow");
+      }
+    }
+  };
+  new ResizeObserver(updateResponsiveControls).observe(searchContainer.closest(".info-container"));
+  const visibilityObserver = new MutationObserver(updateResponsiveControls);
+  for (const button of searchActions) visibilityObserver.observe(button, { attributes: true, attributeFilter: ["hidden"] });
+
   dom.slider.addEventListener("input", () => {
     const size = Number(dom.slider.value);
     dom.iconSize.textContent = `${size}px`;
