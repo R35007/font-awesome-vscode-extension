@@ -93,7 +93,7 @@ The svg files in `icons/` are the source of truth. Drop an `.svg` file into `ico
 
 ## Building and packaging
 
-Run `npm ci` to install the exact dependency versions from `package-lock.json`, then `npm run compile` to build. The build (`scripts/build.mjs`, esbuild) bundles the extension and the MCP server into `out/extension.js` and `out/mcp/server.js`, so the package contains no `node_modules`; every library is a dev dependency. `npm run watch` rebuilds on every change. `npm run clean` removes the build output, and `vscode:prepublish` runs it and creates the minified build before every package so that no stale files are shipped.
+Run `npm ci` to install the exact dependency versions from `package-lock.json`, then `npm run compile` to build. The build (`scripts/build.mjs`, esbuild) bundles the extension, the MCP server and the webview (`media/*.js`, `media/main.css`) into `out/extension.js`, `out/mcp/server.js` and `out/webview/`, so the package contains no `node_modules`; every library is a dev dependency. A normal build and a package are minified and have no source map; only `npm run compile` and `npm run watch` write source maps. `npm run watch` rebuilds on every change. `npm run clean` removes the build output, and `vscode:prepublish` runs it and creates the minified build before every package so that no stale files are shipped.
 
 The production build also packs the built-in svg files into one compressed file per family in `icons/.packs` (about 70 files instead of 56,000), and the package leaves the loose svg files out. `npm run compile` and `npm run watch` delete the packs and read the loose svg files, so edits to `icons/` take effect right away. The `_meta.json` files always stay loose.
 

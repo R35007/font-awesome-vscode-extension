@@ -4,6 +4,9 @@
 src/**
 node_modules/**
 icons/**/*.svg
+media/*.js
+media/*.css
+media/generated/**
 .gitignore
 .yarnrc
 vsc-extension-quickstart.md

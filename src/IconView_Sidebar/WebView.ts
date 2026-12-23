@@ -82,7 +82,7 @@ export interface StatusAction {
 }
 
 export const getStatusView = (webview: vscode.Webview, extensionUri: vscode.Uri, message: string, actions: StatusAction[] = []) => {
-    const stylesheet = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, "media", "main.css"));
+    const stylesheet = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, "out", "webview", "main-css.css"));
     const nonce = getNonce();
     const buttons = actions.map(({ id, label }) => `<button type="button" class="status-action" data-action="${escapeHtml(id)}">${escapeHtml(label)}</button>`).join("");
     const script = actions.length
@@ -113,7 +113,7 @@ export const getStatusView = (webview: vscode.Webview, extensionUri: vscode.Uri,
 };
 
 export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconSnippet[], viewState: any) => {
-    const asUri = (file: string) => webview.asWebviewUri(vscode.Uri.joinPath(_extensionUri, "media", file));
+    const asUri = (file: string) => webview.asWebviewUri(vscode.Uri.joinPath(_extensionUri, "out", "webview", file));
     const {
         iconFamily,
         iconSize,
@@ -157,7 +157,7 @@ export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconS
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; img-src ${webview.cspSource} data:; script-src 'nonce-${nonce}' ${webview.cspSource};">
-  <link href="${asUri("main.css")}" rel="stylesheet">
+  <link href="${asUri("main-css.css")}" rel="stylesheet">
   <title>Font Awesome</title>
 </head>
 <body>

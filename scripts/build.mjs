@@ -1,5 +1,5 @@
-// Bundles the extension and its MCP server into single files, so no `node_modules` has to be packaged, and packs the icons (not with `--dev`).
-// Usage: `node scripts/build.mjs [--watch] [--dev]` (`--dev` keeps the code readable and writes source maps).
+// Bundles the extension, its MCP server and the webview (`media/*.js`, `media/main.css`) into `out/`, so no `node_modules` has to be packaged, and packs the icons (not with `--dev`).
+// A normal build is minified and has no source maps. Usage: `node scripts/build.mjs [--watch] [--dev]` (`--dev` keeps the code readable and writes source maps).
 import { copyFileSync, mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,6 +28,25 @@ const options = {
   outdir: "out",
 };
 
+/** @type {import("esbuild").BuildOptions} */
+const webviewOptions = {
+  absWorkingDir: root,
+  bundle: true,
+  splitting: true,
+  platform: "browser",
+  target: "es2022",
+  format: "esm",
+  minify: !dev,
+  sourcemap: dev,
+  legalComments: "none",
+  logLevel: "info",
+  // main.js loads app.js with a dynamic import, which becomes a chunk that is requested after the loader is painted.
+  entryPoints: { main: "media/main.js", "main-css": "media/main.css" },
+  entryNames: "[name]",
+  chunkNames: "chunk-[hash]",
+  outdir: "out/webview",
+};
+
 mkdirSync(resolve(root, "out"), { recursive: true });
 copyFileSync(resolve(root, "node_modules/@resvg/resvg-wasm/index_bg.wasm"), resolve(root, "out/resvg.wasm"));
 
@@ -39,7 +58,7 @@ else {
 }
 
 if (watch) {
-  await (await esbuild.context(options)).watch();
+  await Promise.all([esbuild.context(options), esbuild.context(webviewOptions)].map(async (context) => (await context).watch()));
 } else {
-  await esbuild.build(options);
+  await Promise.all([esbuild.build(options), esbuild.build(webviewOptions)]);
 }
