@@ -118,6 +118,19 @@ a:focus-visible,
     border-radius: 4px;
     fill: currentColor;
     pointer-events: none;
+
+    /* Placeholder and fade-in while the svg file is read; only with motion allowed. */
+    @media (prefers-reduced-motion: no-preference) {
+      &.icon--loading {
+        background: color-mix(in srgb, currentColor 15%, transparent);
+        opacity: 0.6;
+        animation: icon-pulse 1.2s ease-in-out infinite;
+      }
+
+      &.icon--reveal svg {
+        animation: icon-reveal 0.3s ease-out both;
+      }
+    }
   }
 
   .icon-name {
@@ -241,6 +254,19 @@ a:focus-visible,
         scale: 0.9;
       }
     }
+  }
+}
+
+@keyframes icon-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@keyframes icon-reveal {
+  from {
+    opacity: 0;
+    scale: 0.7;
   }
 }
 
@@ -1195,6 +1221,16 @@ html.reduce-motion {
     .icon,
     .icon-name {
       scale: none;
+    }
+
+    .icon.icon--loading {
+      background: none;
+      opacity: 1;
+      animation: none;
+    }
+
+    .icon.icon--reveal svg {
+      animation: none;
     }
   }
 

@@ -333,7 +333,13 @@ const getCard = (icon) => {
     const image = card.firstElementChild;
     const svg = peekSvg(icon);
     if (svg !== undefined) image.innerHTML = svg;
-    else loadSvg(icon).then((loaded) => (image.innerHTML = loaded));
+    else {
+      image.classList.add("icon--loading");
+      loadSvg(icon).then((loaded) => {
+        image.innerHTML = loaded;
+        image.classList.replace("icon--loading", "icon--reveal");
+      });
+    }
     setIconContext(card, icon);
     cards.set(key, card);
   }
