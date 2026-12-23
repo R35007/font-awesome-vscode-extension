@@ -7,3 +7,4 @@ package-lock.json
 **.css.map
 svgs
 media/generated
+docs
