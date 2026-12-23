@@ -711,6 +711,10 @@ input[type="range"] {
 /* Mobile view: the slider is replaced by the A- / A+ buttons, which stay on the row while there is room. */
 @media (max-width: 600px) {
   .compact-options {
+    select {
+      flex: 1 1 6rem;
+    }
+
     input[type="range"] {
       display: none;
     }
@@ -729,15 +733,11 @@ input[type="range"] {
   }
 }
 
-/* Extra small view: the size buttons are hidden and the type dropdown fills the row. */
+/* Extra small view: the size buttons are hidden. */
 @media (max-width: 400px) {
   .compact-options {
     .size-control {
       display: none;
-    }
-
-    select {
-      flex: 1 1 6rem;
     }
   }
 }
