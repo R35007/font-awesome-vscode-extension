@@ -188,7 +188,7 @@ export class IconsView implements vscode.WebviewViewProvider {
     try {
       await vscode.env.clipboard.writeText(snippet);
       this.addRecentIcon(payload.selectedIcon);
-      vscode.window.showInformationMessage(`${labelOf(payload.selectedIcon)} icon - ${payload.copyType} copied to clipboard ðŸ“‹`);
+      vscode.window.showInformationMessage(`${labelOf(payload.selectedIcon)} icon - ${payload.copyType} copied to clipboard 📋`);
     } catch (error) {
       vscode.window.showErrorMessage(`Could not copy the icon snippet: ${error instanceof Error ? error.message : String(error)}`);
     }
