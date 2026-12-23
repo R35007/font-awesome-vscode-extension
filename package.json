@@ -2,7 +2,7 @@
   "name": "font-awesome",
   "displayName": "Font Awesome",
   "description": "Browse 50,000+ free icons from multiple popular libraries in VS Code. MCP tools help AI find and use icons in your pages. Search, copy, save, or add custom folders, archives, and icon objects.",
-  "version": "7.0.0",
+  "version": "7.1.0",
   "icon": "images/logo.png",
   "publisher": "Thinker",
   "license": "MIT",

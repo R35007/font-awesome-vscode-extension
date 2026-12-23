@@ -1,11 +1,14 @@
+## v7.1.0
+
+- Improved - The icon files are 79% smaller (277 MB to 56 MB), which lowers memory use. They only hold `name`, `objectID`, `unicode`, `ranking`, `family`, `categories`, `class` and `keywords`; the label, `html`, `base64`, `react`, `vue`, `tsx` and `jsx` are generated when needed. Run `npm run compile && node scripts/minify-icons.js --write` to shrink a full icon file.
+- Improved - The svg of the built-in icons is no longer stored in the icon files (56 MB to 13 MB). Each svg is its own file, `icons/<family>/<name>.svg`, and is only read when it is shown, copied, inserted, saved or exported. The converter script moves the svg of a full icon file into these files.
+
 ## v7.0.0
 
 - **Added (new in v7):** Font Awesome Icons MCP server for searching icons and showing visual galleries in AI chat.
 - Added animation controls, icon-family filtering, ZIP export, and bulk favorite removal.
 - Changed favorites storage to share favorites across workspaces; switching between all icons and favorites is faster.
 - Improved loading and empty-search views.
-- Improved - The icon files are 79% smaller (277 MB to 56 MB), which lowers memory use. They only hold `name`, `objectID`, `unicode`, `ranking`, `family`, `categories`, `class` and `keywords`; the label, `html`, `base64`, `react`, `vue`, `tsx` and `jsx` are generated when needed. Run `npm run compile && node scripts/minify-icons.js --write` to shrink a full icon file.
-- Improved - The svg of the built-in icons is no longer stored in the icon files (56 MB to 13 MB). Each svg is its own file, `icons/<family>/<name>.svg`, and is only read when it is shown, copied, inserted, saved or exported. The converter script moves the svg of a full icon file into these files.
 - Changed - Labels are Title Case, and the `tsx` and `jsx` snippets of Font Awesome, Bootstrap and custom icons are valid JSX.
 - Changed - Custom icons only need a `name` and an `svg`.
 - Removed Reset and favorite import/export commands; moved Clear Recently Used to the Command Palette.
