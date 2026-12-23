@@ -11,6 +11,7 @@
 const fs = require("fs");
 const path = require("path");
 const { getSnippet } = require("../out/iconSnippets.js");
+const { getSetFamily } = require("../out/iconFiles.js");
 
 const iconsDir = path.join(__dirname, "..", "icons");
 const args = process.argv.slice(2);
@@ -31,7 +32,14 @@ const getSvgFile = (family, name) => {
   return path.join(iconsDir, family, `${name}.svg`);
 };
 
-const files = fs.readdirSync(iconsDir).filter((file) => file.endsWith(".json") && (!only.length || only.includes(file)));
+// The sets live in `icons/<family>/_meta.json`; a set left directly in `icons/` is still read.
+const listSets = () => {
+  const entries = fs.readdirSync(iconsDir, { withFileTypes: true });
+  const nested = entries.filter((entry) => entry.isDirectory()).flatMap((folder) => fs.readdirSync(path.join(iconsDir, folder.name)).filter((file) => file.endsWith(".json")).map((file) => path.join(folder.name, file)));
+  return [...entries.filter((entry) => entry.isFile() && entry.name.endsWith(".json")).map((entry) => entry.name), ...nested].sort();
+};
+
+const files = listSets().filter((file) => !only.length || only.includes(file) || only.includes(path.basename(file)));
 let totalBefore = 0;
 let totalAfter = 0;
 let svgFiles = 0;
@@ -44,7 +52,7 @@ for (const file of files) {
   const samples = {};
 
   const minified = icons.map((icon) => {
-    const family = icon.family || path.basename(file, ".json");
+    const family = icon.family || getSetFamily(file);
     const svgFile = getSvgFile(family, icon.name);
     // The snippets are derived from the svg, which is either still in the icon or already in its file.
     const svg = typeof icon.svg === "string" ? icon.svg : fs.existsSync(svgFile) ? fs.readFileSync(svgFile, "utf8") : "";

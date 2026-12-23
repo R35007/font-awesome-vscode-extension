@@ -1,5 +1,5 @@
 /**
- * The built-in icons keep their svg in `icons/<family>/<name>.svg`; the `icons/*.json` files hold everything else.
+ * The built-in icons keep their svg in `icons/<family>/<name>.svg`; the `icons/<family>/_meta.json` file next to them holds everything else.
  * This file must stay free of `vscode` imports: it is also used by the MCP server, which runs in its own process.
  */
 import * as fs from "fs";
@@ -18,6 +18,24 @@ export interface SvgSource {
 }
 
 const isUnsafeSegment = (segment: string) => !segment || /[\\/\0]/.test(segment) || /^\.+$/.test(segment);
+
+/** The family of an icon set that does not name one: its folder, or its file name when it sits directly in the icons folder. */
+export const getSetFamily = (setFile: string): string => {
+  const folder = path.dirname(setFile);
+  return folder === "." ? path.basename(setFile, ".json") : path.basename(folder);
+};
+
+/** The icon sets of the icons folder as paths relative to it: each `icons/<family>/_meta.json`, plus any `icons/<set>.json`. */
+export const listIconSetFiles = async (root = ICONS_FOLDER): Promise<string[]> => {
+  const isJson = (file: string) => file.toLowerCase().endsWith(".json");
+  const entries = await fs.promises.readdir(root, { withFileTypes: true });
+  const nested = await Promise.all(
+    entries
+      .filter((entry) => entry.isDirectory())
+      .map(async (folder) => (await fs.promises.readdir(path.join(root, folder.name))).filter(isJson).map((file) => path.join(folder.name, file)))
+  );
+  return [...entries.filter((entry) => entry.isFile() && isJson(entry.name)).map((entry) => entry.name), ...nested.flat()].sort();
+};
 
 /** The path of the svg file of an icon. Undefined when the family or the name could point outside the icons folder. */
 export const getSvgPath = (icon: SvgSource, root = ICONS_FOLDER): string | undefined => {

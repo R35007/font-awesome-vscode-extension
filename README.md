@@ -73,7 +73,7 @@ Bring your own icons and they will show up automatically in the gallery.
 
 An icon needs only a `name` and an `svg`. The label (Title Case of the name) and the `html`, `base64`, `react`, `vue`, `tsx` and `jsx` snippets are generated when you copy or insert the icon. Add any of these fields to an icon to use your own value instead.
 
-The built-in icons are different: their svg is not in the `icons/*.json` files but in `icons/<family>/<name>.svg`, and is read when it is needed.
+The built-in icons are different: their svg is not in the `icons/<family>/_meta.json` files but next to them in `icons/<family>/<name>.svg`, and is read when it is needed.
 
 ## AI chat tools
 

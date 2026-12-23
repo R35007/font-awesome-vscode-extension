@@ -3,6 +3,7 @@ import * as path from "path";
 import { Settings } from "./Settings";
 import { IconSnippet, PathDetails } from "./enum.constants.modal";
 import { toLabel } from "./iconSnippets";
+import { listIconSetFiles, getSetFamily } from "./iconFiles";
 
 import * as vscode from "vscode";
 
@@ -24,16 +25,16 @@ const builtInIcons = new WeakSet<object>();
 /** Whether the icon comes from the icons folder of the extension (not from the custom icon sources). */
 export const isBuiltInIcon = (icon: object) => builtInIcons.has(icon);
 
-/** Reads every `*.json` icon set in the icons folder, so adding a file there is enough to list its icons. */
+/** Reads every icon set (`icons/<family>/_meta.json`), so adding a file there is enough to list its icons. */
 const getBuiltInIcons = async (): Promise<IconSnippet[]> => {
-  const files = (await fs.promises.readdir(iconsFolder)).filter((file) => file.toLowerCase().endsWith(".json")).sort();
+  const files = await listIconSetFiles(iconsFolder);
 
   const sets = await Promise.all(
     files.map(async (file): Promise<IconSnippet[]> => {
       try {
         const icons = JSON.parse(await fs.promises.readFile(path.join(iconsFolder, file), "utf-8"));
         if (!Array.isArray(icons)) throw new Error("expected a list of icons");
-        const fallbackFamily = path.basename(file, ".json");
+        const fallbackFamily = getSetFamily(file);
         return icons.map((icon: IconSnippet) => {
           icon.family ||= fallbackFamily;
           icon.categories = icon.categories?.length ? icon.categories : ["others"];

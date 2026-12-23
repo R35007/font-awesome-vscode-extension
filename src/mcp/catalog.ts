@@ -5,7 +5,7 @@
 import * as fs from "fs";
 import * as path from "path";
 import { SNIPPET_TYPES, SnippetType, getLabel, getSnippet as generateSnippet, hasSnippet } from "../iconSnippets";
-import { readIconSvg } from "../iconFiles";
+import { readIconSvg, listIconSetFiles, getSetFamily } from "../iconFiles";
 
 export { SNIPPET_TYPES, SnippetType };
 
@@ -262,7 +262,7 @@ export class IconCatalog {
     this.builtIn ??= (async () => {
       let fileNames: string[] = [];
       try {
-        fileNames = (await fs.promises.readdir(this.iconsFolder)).filter((file) => file.toLowerCase().endsWith(".json")).sort();
+        fileNames = await listIconSetFiles(this.iconsFolder);
       } catch (error) {
         console.error(`Could not read ${this.iconsFolder}: ${errorMessage(error)}`);
       }
@@ -276,7 +276,7 @@ export class IconCatalog {
         try {
           const icons = JSON.parse(await fs.promises.readFile(path.join(this.iconsFolder, fileName), "utf-8"));
           if (!Array.isArray(icons)) throw new Error("expected a list of icons");
-          const fallbackFamily = path.basename(fileName, ".json");
+          const fallbackFamily = getSetFamily(fileName);
           icons.forEach((icon: StateIcon, position: number) => {
             const entry = toEntry(icon, fallbackFamily, position, fileName);
             if (entry) entries.push(entry);
