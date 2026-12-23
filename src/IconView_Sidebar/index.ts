@@ -12,7 +12,7 @@ import { IconReference, filterEnabledIcons, getIconFile, getIcons, iconReference
 import { ZipEntry, ZipLayout, countZipTargets, formatZipSummary, getZipEntries, summarizeZipEntries, toSafeFileName, writeIconsZip, createIconsZip } from "../iconZip";
 import { SNIPPET_TYPES, SnippetType, getLabel as labelOf, getSnippet } from "../iconSnippets";
 import { readIconSvgs, withSvg } from "../iconFiles";
-import getWebView from "./WebView";
+import getWebView, { getStatusView } from "./WebView";
 
 const RENDER_DELAY_MS = 150;
 const FILTERED_ICONS_TIMEOUT_MS = 3000;
@@ -83,6 +83,11 @@ export class IconsView implements vscode.WebviewViewProvider {
     isInverted: false,
   };
 
+  private _loaded = false;
+  private _resolveLoaded!: () => void;
+  /** Settles once the first attempt to read the icons is over, so other features can wait for the catalog without failing. */
+  public readonly whenLoaded = new Promise<void>((resolve) => { this._resolveLoaded = resolve; });
+
   private _allIcons: IconSnippet[];
   private _catalog: IconSnippet[];
   private _filterRequests = new Map<number, (icons: IconReference[]) => void>();
@@ -93,7 +98,7 @@ export class IconsView implements vscode.WebviewViewProvider {
     private readonly _storage: LocalStorageService,
     private readonly _favorites: IconCollectionStore,
     private readonly _recent: IconCollectionStore,
-    private _icons: IconSnippet[]
+    private _icons: IconSnippet[] = []
   ) {
     this._catalog = _icons;
     this._allIcons = this._icons = filterEnabledIcons(_icons);
@@ -183,7 +188,7 @@ export class IconsView implements vscode.WebviewViewProvider {
       localResourceRoots: [this._extensionUri],
     };
 
-    this._view.webview.html = getWebView(this._view.webview, this._extensionUri, this._icons, this.viewState);
+    this._view.webview.html = this.buildHtml(this._view.webview);
 
     this._view.onDidDispose(() => {
       clearTimeout(this._renderTimer);
@@ -200,8 +205,27 @@ export class IconsView implements vscode.WebviewViewProvider {
   private scheduleRender() {
     clearTimeout(this._renderTimer);
     this._renderTimer = setTimeout(() => {
-      if (this._view) this._view.webview.html = getWebView(this._view.webview, this._extensionUri, this._icons, this.viewState);
+      if (this._view) this._view.webview.html = this.buildHtml(this._view.webview);
     }, RENDER_DELAY_MS);
+  }
+
+  private buildHtml(webview: vscode.Webview) {
+    return this._loaded
+      ? getWebView(webview, this._extensionUri, this._icons, this.viewState)
+      : getStatusView(webview, this._extensionUri, "Loading icons...");
+  }
+
+  /** Reads the icons in the background after the extension started. The view shows a loading message until they are ready. */
+  public async load() {
+    try {
+      await this.refreshView();
+    } catch (error) {
+      console.error("Could not load the icons:", error);
+      this._loaded = true;
+      this.scheduleRender();
+    } finally {
+      this._resolveLoaded();
+    }
   }
 
   private async getSnippet({ selectedIcon, copyType }: WebViewAPIMessagePayload) {
@@ -538,6 +562,7 @@ export class IconsView implements vscode.WebviewViewProvider {
       throw error;
     }
     this._icons = this._allIcons = filterEnabledIcons(this._catalog);
+    this._loaded = true;
     this.scheduleRender();
     this._onDidChangeCatalog.fire();
   }

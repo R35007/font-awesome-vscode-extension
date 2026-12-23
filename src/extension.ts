@@ -5,8 +5,8 @@ import { IconsView } from './IconView_Sidebar';
 import IconCollectionStore from './IconCollectionStore';
 import LocalStorageService from './LocalStorageService';
 import { Settings } from './Settings';
-import { Commands } from './enum.constants.modal';
-import { getIconFamilies, getIcons, isFamilyDisabled } from './utilities';
+import { Commands, IconSnippet } from './enum.constants.modal';
+import { getIconFamilies, isFamilyDisabled } from './utilities';
 import { getSnippet, hasSnippet } from './iconSnippets';
 import { readIconSvgs, ICONS_FOLDER, META_FILE } from './iconFiles';
 import { registerIconsMcpServer } from './mcp/IconsMcpServer';
@@ -16,14 +16,13 @@ let pendingFlush: (() => Promise<void>) | undefined;
 
 export async function activate(context: vscode.ExtensionContext) {
 
-    const icons = await getIcons();
-
     const storage = new LocalStorageService(context.workspaceState, context.globalState);
     const favorites = new IconCollectionStore(context.globalStorageUri, storage, "favorites");
     const recent = new IconCollectionStore(context.globalStorageUri, storage, "recentIcons", 20);
-    await Promise.all([favorites.init(), recent.init()]);
+    // The collections start empty when they cannot be read, so the commands and the view are still registered.
+    await Promise.all([favorites.init(), recent.init()]).catch((error) => console.error("Could not read the favorite and recent icons:", error));
     context.subscriptions.push(favorites, recent);
-    const iconsView = new IconsView(context.extensionUri, storage, favorites, recent, icons);
+    const iconsView = new IconsView(context.extensionUri, storage, favorites, recent);
     pendingFlush = () => iconsView.flushCollections();
 
     const setContext = (key: string, value: any) => {
@@ -310,12 +309,15 @@ export async function activate(context: vscode.ExtensionContext) {
         console.error("Could not register the icon tools:", error);
     }
 
+    // Reading thousands of icon files takes a while, so it runs after everything above is registered.
+    void iconsView.load();
+
     const snippetTypes = ["class", "html", "react", "vue", "svg", "base64"] as const;
     // The catalog holds tens of thousands of icons, so items are only created for the icons matching what was typed after `fa:`.
     const MAX_COMPLETION_ITEMS = 300;
     // Family names such as "Font Awesome 7 - solid" are turned into a single hyphenated word, e.g. "font-awesome-7-solid".
     const slugify = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "");
-    let completionIndex: { source: typeof icons; entries: { icon: typeof icons[0]; family: string; key: string }[] } | undefined;
+    let completionIndex: { source: IconSnippet[]; entries: { icon: IconSnippet; family: string; key: string }[] } | undefined;
     const getCompletionEntries = () => {
         const enabledIcons = iconsView.allIcons;
         if (completionIndex?.source !== enabledIcons) {
@@ -334,7 +336,7 @@ export async function activate(context: vscode.ExtensionContext) {
     const getIconSnippets = async (position: vscode.Position, typed: string): Promise<vscode.CompletionList> => {
         const text = typed.slice(3).toLowerCase();
         const range = new vscode.Range(position.line, position.character - typed.length, position.line, position.character);
-        const candidates: { icon: typeof icons[0]; family: string; type: typeof snippetTypes[number]; rank: number }[] = [];
+        const candidates: { icon: IconSnippet; family: string; type: typeof snippetTypes[number]; rank: number }[] = [];
 
         for (const { icon, family, key } of getCompletionEntries()) {
             // Exact names come first, then names that start with the text, then the rest.

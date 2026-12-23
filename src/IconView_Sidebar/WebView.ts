@@ -74,6 +74,26 @@ const getLoaderIcons = (icons: IconSnippet[]): string[] => {
     return markups;
 };
 
+/** A small page that tells the user what is happening, e.g. while the icons are still being read. */
+export const getStatusView = (webview: vscode.Webview, extensionUri: vscode.Uri, message: string) => {
+    const stylesheet = webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, "media", "main.css"));
+    return /* html */`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource};">
+  <link href="${stylesheet}" rel="stylesheet">
+  <title>Font Awesome</title>
+</head>
+<body>
+  <main class="status-view" role="status">
+    <p>${escapeHtml(message)}</p>
+  </main>
+</body>
+</html>`;
+};
+
 export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconSnippet[], viewState: any) => {
     const asUri = (file: string) => webview.asWebviewUri(vscode.Uri.joinPath(_extensionUri, "media", file));
     const {

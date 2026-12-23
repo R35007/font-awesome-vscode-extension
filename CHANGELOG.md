@@ -1,5 +1,6 @@
 ## v7.1.0
 
+- Improved startup: commands and the view are registered immediately and the icons load in the background (the view shows "Loading icons..." until they are ready), so a slow icon folder can no longer delay or block activation.
 - Fixed smaller issues: the webview nonce now uses `crypto`, view preferences (view type, icon size, snippet format and similar) follow you across workspaces, pending favorites are saved when the extension is disposed, the duplicate `LICENSE.md` and a leftover README comment were removed.
 - Fixed webview accessibility and keyboard handling: the favorite star is no longer a nested button (press `F` on a card instead), Space activates a card, Up/Down moves by visual row in every view, arrow navigation saves the selection debounced, search ranking is consistent, SVG loads time out after 15 s, and malformed messages are ignored.
 - Fixed - Icon tools (MCP server): the server reports the extension version, a change of the settings file is picked up with a folder watch instead of polling every second, the settings file is replaced with a few rename retries and the last good state is kept when it cannot be read, and a bad item in a JSON-RPC batch gets its own "Invalid Request" error while the other items are still answered.

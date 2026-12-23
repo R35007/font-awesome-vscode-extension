@@ -84,6 +84,7 @@ export function registerIconsMcpServer(context: vscode.ExtensionContext, iconsVi
       onDidChangeMcpServerDefinitions: definitionsChanged.event,
       provideMcpServerDefinitions: async () => {
         if (!Settings.enableMcpServer) return [];
+        await iconsView.whenLoaded;
         await syncState();
         return [
           new vscode.McpStdioServerDefinition(
