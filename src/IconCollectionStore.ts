@@ -39,14 +39,30 @@ export default class IconCollectionStore {
       this._items = IconCollectionStore.unique(data.flatMap((icon) => toIconReference(icon) ?? [])).slice(0, this._limit);
     } catch (error) {
       if (!(error instanceof vscode.FileSystemError) || error.code !== "FileNotFound") {
-        vscode.window.showErrorMessage(`Could not read the ${this._collection === "favorites" ? "favorite" : "recent"} icons: ${error instanceof Error ? error.message : String(error)}`);
-        throw error;
+        // A file that cannot be read must not stop the extension: keep a copy of it and start with an empty list.
+        this._items = [];
+        const backup = await this.backupUnreadableFile();
+        vscode.window.showWarningMessage(
+          `Could not read the ${this._collection === "favorites" ? "favorite" : "recent"} icons, so the list was reset: ${error instanceof Error ? error.message : String(error)}${backup ? ` A copy of the file was saved as ${backup}.` : ""}`
+        );
+        return;
       }
       const legacy = this._legacy.getValue<Partial<IconReference>[]>(this.legacyKey, []);
       this._items = IconCollectionStore.unique(legacy.flatMap((icon) => toIconReference(icon) ?? [])).slice(0, this._limit);
       if (this._items.length) {
         if (await this.write()) this._legacy.setValue(this.legacyKey, undefined);
       }
+    }
+  }
+
+  /** Copies the unreadable file next to the original so its content is not lost when the list is saved again. */
+  private async backupUnreadableFile() {
+    try {
+      const name = `${this._collection === "favorites" ? "favorites" : "recent-icons"}.corrupt-${Date.now()}.json`;
+      await vscode.workspace.fs.copy(this.file, vscode.Uri.joinPath(this._directory, name), { overwrite: true });
+      return name;
+    } catch {
+      return undefined;
     }
   }
 
