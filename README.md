@@ -67,6 +67,7 @@ The right-click menu on an icon also offers `name`, `TSX`, `JSX` and `Unicode` (
 Bring your own icons and they will show up automatically in the gallery.
 
 - Select **Manage Custom Icons Folders** from the view title menu to remove folders you no longer want (trash icon on each folder), or to browse for new ones.
+- Right-click an icon and choose **Edit Icon** (below the copy items) to open its svg file and edit it. Reload the window after saving to see the change in the view.
 - Select **Edit Icons Meta Details** from the view title menu to pick an icon family and edit its `_meta.json` (categories, keywords, ...). Reload the window after saving, as the notification suggests.
 - Add folder paths in `font-awesome.settings.customIconsFolderPaths`. The folders can contain `.jpeg`, `.png` or `.svg` icons. Each top-level folder is an icon family, and the icons that sit directly in the folder you add (no family folder) are one more family named after that folder. A `_meta.json` that lists the svg icons of the folder is created in it when it is missing, and rewritten when its icons no longer match the svg files (one was added, removed or renamed). Icons that are still there keep their `categories` and `keywords`, so you can edit them by hand. If the folder is read-only the file is not written and the icons still load.
 - Add archive paths in `font-awesome.settings.customIconsArchivePaths`. The archives are `.json` files such as `archive.json`.

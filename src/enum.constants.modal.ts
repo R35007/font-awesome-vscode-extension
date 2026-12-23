@@ -42,6 +42,7 @@ export interface PathDetails {
 
 export enum Action {
     COPY = "COPY",
+    EDIT = "EDIT",
     INSERT = "INSERT",
     SAVE = "SAVE",
     SET_VIEW_STATE = "SET_VIEW_STATE",

@@ -57,6 +57,24 @@ const setIconContext = (element, icon) => {
 let previewTransition = null;
 let previewRevision = 0;
 
+// While a view transition runs, the page under the pointer is hit-tested as the root element, which has no
+// data-vscode-context, so a right-click showed Cut / Copy / Paste instead of our menu. A right-button press
+// therefore ends the running transition and the selection it causes is not animated.
+let contextPress = false;
+let contextPressTimer;
+document.addEventListener(
+  "pointerdown",
+  (event) => {
+    clearTimeout(contextPressTimer);
+    contextPress = event.button === 2;
+    if (!contextPress) return;
+    document.activeViewTransition?.skipTransition();
+    previewTransition?.skipTransition();
+    contextPressTimer = setTimeout(() => (contextPress = false), 1000);
+  },
+  true
+);
+
 export const showSelected = (animate = false) => {
   const icon = viewState.selectedIcon;
   const revision = ++previewRevision;
@@ -84,7 +102,7 @@ export const showSelected = (animate = false) => {
     loadSvg(icon).then((svg) => updateImage(svg));
     return;
   }
-  if (!animate || !canAnimate() || !dom.image.getClientRects().length || !dom.image.querySelector("svg")) {
+  if (!animate || contextPress || !canAnimate() || !dom.image.getClientRects().length || !dom.image.querySelector("svg")) {
     dom.image.classList.remove("selected-icon-image--transitioning");
     updateImage(known);
     return;

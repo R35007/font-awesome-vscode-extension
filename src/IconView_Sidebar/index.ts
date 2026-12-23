@@ -6,7 +6,7 @@ import LocalStorageService from "../LocalStorageService";
 import { Settings } from "../Settings";
 import { Action, ICONS_VIEW, IconSnippet, WebViewAPIMessage, WebViewAPIMessagePayload } from "../enum.constants.modal";
 import IconCollectionStore from "../IconCollectionStore";
-import { IconReference, filterEnabledIcons, getIcons, iconReferenceKey, isFamilyDisabled, migrateFamily, toIconReference } from "../utilities";
+import { IconReference, filterEnabledIcons, getIconFile, getIcons, iconReferenceKey, isFamilyDisabled, migrateFamily, toIconReference } from "../utilities";
 
 import { ZipEntry, ZipLayout, countZipTargets, createIconsZip, formatZipSummary, getZipEntries, summarizeZipEntries, toSafeFileName } from "../iconZip";
 import { SNIPPET_TYPES, SnippetType, getLabel as labelOf, getSnippet } from "../iconSnippets";
@@ -317,6 +317,10 @@ export class IconsView implements vscode.WebviewViewProvider {
         this.insertIcon(data.payload);
         break;
       }
+      case Action.EDIT: {
+        this.editIcon(data.payload.selectedIcon);
+        break;
+      }
       case Action.SAVE: {
         this.saveIcon(data.payload.selectedIcon);
         break;
@@ -332,6 +336,21 @@ export class IconsView implements vscode.WebviewViewProvider {
       }
     }
   };
+
+  /** Opens the svg file of the icon in an editor. The page only sends the name and family; the file comes from the icons of the host. */
+  private async editIcon(reference: IconReference) {
+    const icon = typeof reference?.name === "string" && typeof reference?.family === "string" ? this.findIcon(reference) : undefined;
+    const file = icon && getIconFile(icon);
+    if (!icon || !file) {
+      vscode.window.showWarningMessage(`${icon ? labelOf(icon) : "This icon"} has no svg file to edit.`);
+      return;
+    }
+    try {
+      await vscode.window.showTextDocument(vscode.Uri.file(file), { preview: false });
+    } catch (error) {
+      vscode.window.showErrorMessage(`Could not open ${path.basename(file)}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
 
   private _svgLookup?: { source: IconSnippet[]; icons: Map<string, IconSnippet> };
 
@@ -529,6 +548,12 @@ export class IconsView implements vscode.WebviewViewProvider {
   public async copyContextSnippet(type: string) {
     if (!this._view || !await this._view.webview.postMessage({ type: "CopyIconSnippet", value: type })) {
       vscode.window.showErrorMessage("Could not copy the icon snippet because the icon view is unavailable.");
+    }
+  }
+
+  public async editContextIcon() {
+    if (!this._view || !await this._view.webview.postMessage({ type: "EditIcon" })) {
+      vscode.window.showErrorMessage("Could not edit the icon because the icon view is unavailable.");
     }
   }
 }

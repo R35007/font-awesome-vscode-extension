@@ -360,6 +360,9 @@ const bindExtensionMessages = () => {
       case "CopyIconSnippet":
         post("COPY", { selectedIcon: contextIcon, copyType: value });
         break;
+      case "EditIcon":
+        post("EDIT", { selectedIcon: contextIcon && { name: contextIcon.name, family: contextIcon.family } });
+        break;
       case "ShowLoader":
         startLoader();
         break;

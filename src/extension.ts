@@ -299,6 +299,7 @@ export async function activate(context: vscode.ExtensionContext) {
             iconsView.copyContextSnippet(type)
         ));
     }
+    context.subscriptions.push(vscode.commands.registerCommand('font-awesome.editIcon', () => iconsView.editContextIcon()));
     // Keeping the page alive while hidden avoids rebuilding and reloading the whole icon set every time the view is shown again.
     context.subscriptions.push(vscode.window.registerWebviewViewProvider(IconsView.viewType, iconsView, { webviewOptions: { retainContextWhenHidden: true } }));
 

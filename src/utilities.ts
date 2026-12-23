@@ -3,7 +3,7 @@ import * as path from "path";
 import { Settings } from "./Settings";
 import { IconSnippet, PathDetails } from "./enum.constants.modal";
 import { toLabel } from "./iconSnippets";
-import { listIconSetFiles, scanFamilyIcons, scanLooseIcons, mergeIconSets, syncFamilyMeta, toMetaRecords, FamilyMetaEntry, MetaRecord } from "./iconFiles";
+import { listIconSetFiles, scanFamilyIcons, scanLooseIcons, mergeIconSets, syncFamilyMeta, toMetaRecords, getSvgPath, FamilyMetaEntry, MetaRecord } from "./iconFiles";
 
 import * as vscode from "vscode";
 
@@ -24,6 +24,13 @@ const builtInIcons = new WeakSet<object>();
 
 /** Whether the icon comes from the icons folder of the extension (not from the custom icon sources). */
 export const isBuiltInIcon = (icon: object) => builtInIcons.has(icon);
+
+/** The svg file a custom icon was read from. It is kept here, not on the icon, so it is never sent to the page. */
+const customIconFiles = new WeakMap<object, string>();
+
+/** The svg file of an icon: the file of a built-in icon, or the file a custom icon was read from. Undefined for icons without one. */
+export const getIconFile = (icon: IconSnippet): string | undefined =>
+  customIconFiles.get(icon) ?? (builtInIcons.has(icon) ? getSvgPath(icon, iconsFolder) : undefined);
 
 /** The svg files of the icons folder are the icons; `icons/<family>/_meta.json` only adds details (categories, keywords, ...) to the icons it names. */
 const getBuiltInIcons = async (): Promise<IconSnippet[]> => {
@@ -288,7 +295,7 @@ const getCustomIconSetsFromFolder = async (customIconsFolderPath: string, skippe
       const metaCategories = meta && Array.isArray(meta.categories) && meta.categories.length ? meta.categories.map(String) : undefined;
       const metaKeywords = meta && Array.isArray(meta.keywords) && meta.keywords.length ? meta.keywords.map(String) : undefined;
 
-      customIcons.push({
+      const customIcon: IconSnippet = {
         name: iconName!.replace(/\s/g, "-").toLowerCase(),
         label: iconName!,
         svg,
@@ -297,7 +304,10 @@ const getCustomIconSetsFromFolder = async (customIconsFolderPath: string, skippe
           metaKeywords ?? ([iconName, family, category].filter(Boolean).map((kw) => kw?.replace(/\s/g, "-").toLowerCase()) as string[]),
         categories:
           metaCategories ?? ([category || "others"].filter(Boolean).map((kw) => kw?.replace(/\s/g, "-").toLowerCase()) as string[]),
-      });
+      };
+      // An icon made from a png or jpeg has no svg file to edit.
+      if (extension === ".svg") customIconFiles.set(customIcon, filePath);
+      customIcons.push(customIcon);
     } catch (err) {
       skipped.push(`${path.basename(filePath)} (${errorMessage(err)})`);
     }
@@ -326,7 +336,7 @@ const toCustomIcon = (icon: Record<string, any>): IconSnippet | undefined => {
   const keywords = sanitizedKeywords([...(Array.isArray(icon.keywords) ? icon.keywords.map(String) : []), name, label, ...categories]);
 
   // react, tsx, jsx, html, base64 and vue are generated when the icon is copied, unless the icon gives them.
-  return {
+  const customIcon: IconSnippet = {
     ...icon,
     name,
     family: icon.family || "others",
@@ -334,6 +344,9 @@ const toCustomIcon = (icon: Record<string, any>): IconSnippet | undefined => {
     categories,
     keywords,
   };
+  const file = customIconFiles.get(icon);
+  if (file) customIconFiles.set(customIcon, file);
+  return customIcon;
 };
 
 /** Each source (settings object, folders, archives) is loaded on its own, so one broken source never hides the others. */

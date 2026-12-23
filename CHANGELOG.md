@@ -6,6 +6,7 @@
 - Added - The **Family** and **Category** filters are searchable selects: open one and type to filter the options (a family name in the Category list keeps all of its categories). Arrow keys, Enter and Escape work as in a normal select.
 - Removed - The **Download Icon Archive** command. Archive `.json` files can still be loaded with `font-awesome.settings.customIconsArchivePaths`.
 - Changed - A `_meta.json` is now `{ "family": "...", "icons": [...] }`: the family is stored once at the top of the file instead of on every icon. Files in the old format (a plain list of icons, each with its `family`) are still read, and a generated custom `_meta.json` in the old format is rewritten in the new one.
+- Added - **Edit Icon** in the right-click menu of an icon, below the copy items: opens the icon's svg file in the editor. Reload the window after saving to see the change in the view.
 - Added - **Edit Icons Meta Details** in the view title menu: pick an icon family to open its `_meta.json`. After you save it, a notification asks you to reload the window so the change takes effect.
 - Added - Icons that sit directly in a custom icons folder (`my-icons/home.svg`) now belong to a family named after that folder, instead of `others`. Their `_meta.json` is created in that folder.
 - Added - A custom icons folder (`font-awesome.settings.customIconsFolderPaths`) gets a `_meta.json` in each top-level folder that has svgs. It is created when missing and rewritten only when the svg files and its entries no longer match; edited categories and keywords are kept and used.

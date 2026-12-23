@@ -428,6 +428,10 @@
         "title": "Copy Unicode"
       },
       {
+        "command": "font-awesome.editIcon",
+        "title": "Edit Icon"
+      },
+      {
         "command": "font-awesome.showOnlyFavoriteIcons",
         "title": "Show Only Favorite Icons",
         "icon": "$(star-empty)",
@@ -512,6 +516,10 @@
         },
         {
           "command": "font-awesome.copyIconSnippet.unicode",
+          "when": "false"
+        },
+        {
+          "command": "font-awesome.editIcon",
           "when": "false"
         },
         {
@@ -633,6 +641,11 @@
           "command": "font-awesome.copyIconSnippet.unicode",
           "when": "webviewId == 'font-awesome.icons-view' && webviewSection == 'icon' && hasIconSnippet_unicode",
           "group": "copy@10"
+        },
+        {
+          "command": "font-awesome.editIcon",
+          "when": "webviewId == 'font-awesome.icons-view' && webviewSection == 'icon'",
+          "group": "edit@1"
         }
       ],
       "view/title": [
