@@ -227,9 +227,7 @@ export async function activate(context: vscode.ExtensionContext) {
 
         if (next.length === paths.length && next.every((value, index) => value === paths[index])) return;
 
-        const target = configuration.inspect<string[]>('customIconsFolderPaths')?.workspaceValue !== undefined
-            ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
-        await configuration.update('customIconsFolderPaths', next, target);
+        await Settings.setSettings('customIconsFolderPaths', next);
         await iconsView.refreshView();
     }));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.MANAGE_ICON_FAMILIES, async () => {
@@ -274,33 +272,21 @@ export async function activate(context: vscode.ExtensionContext) {
             ...families.map(({ family }) => family).filter((family) => !enabled.has(family)),
         ];
 
-        const configuration = Settings.iconsConfiguration;
-        const target = configuration.inspect<string[]>('disabledIconFamilies')?.workspaceValue !== undefined
-            ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
         // The configuration listener refreshes the view and the suggestions.
-        await configuration.update('disabledIconFamilies', disabled, target);
+        await Settings.setSettings('disabledIconFamilies', disabled);
     }));
     const setSnippetSuggestion = async (value: boolean) => {
-        const configuration = Settings.iconsConfiguration;
-        const target = configuration.inspect<boolean>('showSnippetSuggestion')?.workspaceValue !== undefined
-            ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
-        await configuration.update('showSnippetSuggestion', value, target);
+        await Settings.setSettings('showSnippetSuggestion', value);
     };
     context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_SNIPPET_SUGGESTION, () => setSnippetSuggestion(true)));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.HIDE_SNIPPET_SUGGESTION, () => setSnippetSuggestion(false)));
     const setIconHover = async (value: boolean) => {
-        const configuration = Settings.iconsConfiguration;
-        const target = configuration.inspect<boolean>('showIconHover')?.workspaceValue !== undefined
-            ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
-        await configuration.update('showIconHover', value, target);
+        await Settings.setSettings('showIconHover', value);
     };
     context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_ICON_HOVER, () => setIconHover(true)));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.HIDE_ICON_HOVER, () => setIconHover(false)));
     const setAnimations = async (value: boolean) => {
-        const configuration = Settings.iconsConfiguration;
-        const target = configuration.inspect<boolean>('showAnimations')?.workspaceValue !== undefined
-            ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
-        await configuration.update('showAnimations', value, target);
+        await Settings.setSettings('showAnimations', value);
     };
     context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_ANIMATIONS, () => setAnimations(true)));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.HIDE_ANIMATIONS, () => setAnimations(false)));
