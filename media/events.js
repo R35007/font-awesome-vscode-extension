@@ -198,7 +198,12 @@ const bindIconsList = () => {
   });
 
   dom.tooltip.addEventListener("mouseenter", () => clearTimeout(hideTimer));
-  dom.tooltip.addEventListener("mouseleave", hideTipSoon);
+  dom.tooltip.addEventListener("mouseleave", () => {
+    if (!dom.tooltip.contains(document.activeElement)) hideTipSoon();
+  });
+  dom.tooltip.addEventListener("focusout", (event) => {
+    if (!dom.tooltip.contains(event.relatedTarget) && !dom.list.contains(event.relatedTarget) && !dom.tooltip.matches(":hover")) hideTipSoon();
+  });
 
   dom.list.addEventListener("click", (event) => {
     const card = cardOf(event);
@@ -224,14 +229,16 @@ const bindIconsList = () => {
     if (!event.target.closest(".fav-btn")) selectIcon(card);
     if (card.matches(":focus-visible")) scheduleTip(card, 100);
   });
-  dom.list.addEventListener("focusout", hideTip);
+  dom.list.addEventListener("focusout", (event) => {
+    if (!dom.tooltip.contains(event.relatedTarget)) hideTip();
+  });
   dom.list.addEventListener("mouseover", (event) => {
     const card = cardOf(event) ?? null;
     if (card === hoveredCard) return;
     hoveredCard = card;
     if (!card) return hideTipSoon();
     if (isTooltipFor(card)) return clearTimeout(hideTimer);
-    scheduleTip(card, 120);
+    scheduleTip(card, 500);
   });
   dom.list.addEventListener("mouseleave", () => {
     hoveredCard = null;

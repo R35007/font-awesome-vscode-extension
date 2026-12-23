@@ -14,6 +14,7 @@ export const GALLERY_HTML = `<!DOCTYPE html>
 <style>
   :root {
     color-scheme: light dark;
+    scrollbar-gutter: stable;
     --fa-bg: var(--color-background-primary, #ffffff);
     --fa-card: var(--color-background-secondary, #f3f3f3);
     --fa-text: var(--color-text-primary, #1f1f1f);
@@ -64,10 +65,7 @@ export const GALLERY_HTML = `<!DOCTYPE html>
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   li { position: relative; }
   li:hover, li:focus-within { z-index: 2; }
-  /* The tip is fixed (so it never adds scroll space) and anchored to its card; it flips above or moves beside the card when there is no room. */
-  @position-try --fa-right { position-area: right; margin: 0 6px; }
-  @position-try --fa-left { position-area: left; margin: 0 6px; }
-  .tip { display: none; position: fixed; position-area: bottom; position-try-fallbacks: flip-block, --fa-right, --fa-left; margin: 6px 0; z-index: 3; width: 240px; max-width: calc(100vw - 8px); padding: 8px 10px; border: 1px solid var(--fa-border); border-radius: 6px; background: var(--fa-bg, var(--fa-card)); color: var(--fa-text); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); text-align: left; font-size: 12px; }
+  .tip { display: none; position: absolute; top: calc(100% + 6px); left: 0; z-index: 3; width: 240px; max-width: calc(100vw - 16px); padding: 8px 10px; border: 1px solid var(--fa-border); border-radius: 6px; background: var(--fa-bg, var(--fa-card)); color: var(--fa-text); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); text-align: left; font-size: 12px; }
   .tip::before { content: ""; position: absolute; inset: -7px; z-index: -1; }
   .tip dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 8px; margin: 0; }
   .tip dt { color: var(--fa-muted); }
@@ -80,6 +78,7 @@ export const GALLERY_HTML = `<!DOCTYPE html>
   <h1 id="title">Font Awesome icons</h1>
   <p class="summary" id="summary" role="status">Loading icons…</p>
   <ul id="grid" aria-labelledby="title"></ul>
+  <div id="tip-space" aria-hidden="true"></div>
   <p class="sr-only" id="announce" role="status" aria-live="polite"></p>
 </main>
 <script>
@@ -89,6 +88,7 @@ export const GALLERY_HTML = `<!DOCTYPE html>
   var title = document.getElementById("title");
   var summary = document.getElementById("summary");
   var grid = document.getElementById("grid");
+  var tipSpace = document.getElementById("tip-space");
 
   function post(message) {
     message.jsonrpc = "2.0";
@@ -211,6 +211,7 @@ export const GALLERY_HTML = `<!DOCTYPE html>
 
   var tipCount = 0;
   var openTip = null;
+  var tipTimer;
 
   function detailRow(list, term, value) {
     if (!value) return;
@@ -247,28 +248,61 @@ export const GALLERY_HTML = `<!DOCTYPE html>
   }
 
   function hideTip() {
-    if (!openTip) return;
-    openTip.style.display = "none";
+    clearTimeout(tipTimer);
+    if (openTip) openTip.style.display = "none";
     openTip = null;
+    tipSpace.style.height = "0px";
+  }
+
+  function positionTip(tip) {
+    var item = tip.parentNode;
+    var cardRect = item.getBoundingClientRect();
+    var viewportWidth = document.documentElement.getBoundingClientRect().width;
+    tip.style.maxWidth = Math.max(0, viewportWidth - 16) + "px";
+    var tipRect = tip.getBoundingClientRect();
+    var left = Math.max(8, Math.min(cardRect.left, viewportWidth - tipRect.width - 8));
+    tip.style.left = (left - cardRect.left) + "px";
+    tipSpace.style.height = Math.max(0, cardRect.bottom + 6 + tipRect.height - grid.getBoundingClientRect().bottom) + "px";
   }
 
   function showTip(tip) {
     if (openTip && openTip !== tip) hideTip();
+    clearTimeout(tipTimer);
     openTip = tip;
     tip.style.display = "block";
+    positionTip(tip);
   }
 
   function attachTip(item, tip) {
-    var anchor = "--card" + tip.id.slice(3);
-    item.style.setProperty("anchor-name", anchor);
-    tip.style.setProperty("position-anchor", anchor);
-    item.addEventListener("mouseenter", function () { showTip(tip); });
-    item.addEventListener("mouseleave", function () { if (!item.contains(document.activeElement) && openTip === tip) hideTip(); });
-    item.addEventListener("focusin", function () { showTip(tip); });
+    var button = item.querySelector(".copy");
+    function scheduleTip() {
+      if (openTip === tip) return;
+      hideTip();
+      tipTimer = setTimeout(function () { showTip(tip); }, 500);
+    }
+    item.addEventListener("mouseenter", function () {
+      if (!button || !button.matches(":hover")) scheduleTip();
+    });
+    item.addEventListener("mouseleave", function () {
+      if (!item.contains(document.activeElement)) hideTip();
+    });
+    if (button) {
+      button.addEventListener("mouseenter", hideTip);
+      button.addEventListener("mouseleave", function (event) {
+        if (item.contains(event.relatedTarget)) scheduleTip();
+      });
+    }
+    item.addEventListener("focusin", function (event) {
+      if (event.target.matches(":focus-visible")) showTip(tip);
+    });
     item.addEventListener("focusout", function (event) {
-      if (!item.contains(event.relatedTarget) && openTip === tip) hideTip();
+      if (!item.contains(event.relatedTarget) && !item.matches(":hover") && openTip === tip) hideTip();
     });
   }
+
+  window.addEventListener("resize", function () {
+    if (openTip) positionTip(openTip);
+  });
 
   document.addEventListener("keydown", function (event) {
     if (event.key === "Escape") hideTip();
@@ -276,7 +310,7 @@ export const GALLERY_HTML = `<!DOCTYPE html>
 
   function render(result) {
     var data = result && result.structuredContent;
-    openTip = null;
+    hideTip();
     grid.textContent = "";
     if (!data || !Array.isArray(data.icons)) {
       var message = "";

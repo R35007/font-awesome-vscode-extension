@@ -974,6 +974,11 @@ footer {
     }
   }
 
+  &:has(details[open]) {
+    max-height: var(--tip-available-height, calc(100vh - 12px));
+    overflow: auto;
+  }
+
   strong {
     display: block;
     margin-bottom: 4px;

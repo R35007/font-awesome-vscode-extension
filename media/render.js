@@ -149,6 +149,9 @@ export const showTooltip = (card) => {
   const icon = findIcon(card.dataset.iconName, card.dataset.iconFamily);
   if (!icon) return;
   hideTooltip();
+  dom.tooltip.style.positionArea = "";
+  dom.tooltip.style.positionTryFallbacks = "";
+  dom.tooltip.style.removeProperty("--tip-available-height");
 
   const title = Object.assign(document.createElement("strong"), { textContent: icon.label });
   const details = document.createElement("dl");
@@ -183,6 +186,20 @@ export const showTooltip = (card) => {
   card.style.anchorName = TOOLTIP_ANCHOR;
   card.setAttribute("aria-describedby", dom.tooltip.id);
   dom.tooltip.showPopover();
+
+  const accordion = dom.tooltip.querySelector("details");
+  if (accordion) {
+    accordion.open = true;
+    const expandedHeight = dom.tooltip.offsetHeight;
+    accordion.open = false;
+    const rect = card.getBoundingClientRect();
+    const above = Math.max(0, rect.top - 6);
+    const below = Math.max(0, window.innerHeight - rect.bottom - 6);
+    const useBelow = below >= expandedHeight || below >= above;
+    dom.tooltip.style.positionArea = `${useBelow ? "bottom" : "top"} span-all`;
+    dom.tooltip.style.positionTryFallbacks = "none";
+    dom.tooltip.style.setProperty("--tip-available-height", `${useBelow ? below : above}px`);
+  }
 };
 
 export const isTooltipFor = (card) => tooltipCard === card;
