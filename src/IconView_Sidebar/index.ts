@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/naming-convention */
 import * as os from "os";
 import * as path from "path";
-import { TextDecoder, TextEncoder } from "util";
+import { TextEncoder } from "util";
 import * as vscode from "vscode";
 import LocalStorageService from "../LocalStorageService";
 import { Settings } from "../Settings";

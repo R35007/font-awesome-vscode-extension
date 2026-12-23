@@ -1,5 +1,6 @@
 ## v7.1.0
 
+- Improved builds and packaging: `package-lock.json` is committed (use `npm ci`), packages are built from a clean `out` folder, `svgs/`, `scripts/` and `docs/` are no longer shipped, TypeScript is updated to 5.7 and the build now reports unused locals and missing returns.
 - Improved startup: commands and the view are registered immediately and the icons load in the background (the view shows "Loading icons..." until they are ready), so a slow icon folder can no longer delay or block activation.
 - Fixed smaller issues: the webview nonce now uses `crypto`, view preferences (view type, icon size, snippet format and similar) follow you across workspaces, pending favorites are saved when the extension is disposed, the duplicate `LICENSE.md` and a leftover README comment were removed.
 - Fixed webview accessibility and keyboard handling: the favorite star is no longer a nested button (press `F` on a card instead), Space activates a card, Up/Down moves by visual row in every view, arrow navigation saves the selection debounced, search ranking is consistent, SVG loads time out after 15 s, and malformed messages are ignored.

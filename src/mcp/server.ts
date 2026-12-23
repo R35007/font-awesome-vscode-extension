@@ -100,7 +100,9 @@ interface JsonRpcRequest {
   params?: any;
 }
 
-const send = (message: object) => process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
+const send = (message: object): void => {
+  process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
+};
 const reply = (id: JsonRpcRequest["id"], result: object) => send({ id, result });
 const fail = (id: JsonRpcRequest["id"], code: number, message: string, data?: object) => send({ id, error: { code, message, ...(data ? { data } : {}) } });
 

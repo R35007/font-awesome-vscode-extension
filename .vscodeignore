@@ -5,10 +5,15 @@ src/**
 .gitignore
 .yarnrc
 vsc-extension-quickstart.md
-**/tsconfig.json
+**/tsconfig*.json
 **/.eslintrc.json
 **/eslint.config.mjs
 **/*.map
 **/*.ts
 **/*.css.map
+svgs/**
+scripts/**
+docs/**
+.github/**
+package-lock.json
 **/*.vsix

@@ -835,7 +835,8 @@
     ]
   },
   "scripts": {
-    "vscode:prepublish": "npm run compile",
+    "vscode:prepublish": "npm run clean && npm run compile",
+    "clean": "node -e \"for (const dir of ['out', 'media/generated']) require('fs').rmSync(dir, { recursive: true, force: true })\"",
     "compile": "tsc -p ./ && tsc -p ./tsconfig.webview.json",
     "watch": "tsc -p ./tsconfig.webview.json && tsc -watch -p ./",
     "mcp:inspect": "npm run compile && npx --yes @modelcontextprotocol/inspector@latest --catalog .mcp/inspector-catalog.json",
@@ -846,7 +847,7 @@
     "@types/node": "^20.19.43",
     "@types/vscode": "^1.123.0",
     "eslint": "^10.17.0",
-    "typescript": "^4.9.5",
+    "typescript": "~5.7.3",
     "typescript-eslint": "^8.76.0"
   },
   "dependencies": {

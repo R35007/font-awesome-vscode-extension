@@ -91,6 +91,12 @@ The svg files in `icons/` are the source of truth. Drop an `.svg` file into `ico
 - An entry in `_meta.json` without an svg file is hidden, unless the entry has an `svg` of its own.
 - When a family has the same icon name in two folders, the first path in alphabetical order is used.
 
+## Building and packaging
+
+Run `npm ci` to install the exact dependency versions from `package-lock.json`, then `npm run compile` to build. `npm run clean` removes the build output, and `vscode:prepublish` runs it before every package so that no stale files are shipped.
+
+Check what a package contains with `npx @vscode/vsce ls`. The `svgs/`, `scripts/` and `docs/` folders are left out on purpose. The image conversion uses [sharp](https://sharp.pixelplumbing.com/), which ships a native binary for each platform, so build the package on the platform it is meant for (or use `vsce package --target <platform>`).
+
 ## AI chat tools
 
 The extension adds a **Font Awesome Icons** MCP server, so AI chat can look up real icon snippets instead of guessing them. VS Code asks you to trust the server the first time it starts. Check it with **MCP: List Servers**.
