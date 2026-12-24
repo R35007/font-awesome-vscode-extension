@@ -178,9 +178,9 @@ const bindToolbar = () => {
   dom.viewBtn.addEventListener("click", () => {
     const view = nextView(dom.viewBtn.dataset.currentView);
     setViewState("viewType", view);
-    labelViewBtn();
     const applyView = () => {
       dom.viewBtn.dataset.currentView = view;
+      labelViewBtn();
       dom.list.classList.remove(...VIEWS.map((name) => `icons-list--${name}`));
       dom.list.classList.add(`icons-list--${view}`);
       syncLayout();
