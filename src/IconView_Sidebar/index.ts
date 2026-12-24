@@ -190,6 +190,22 @@ export class IconsView implements vscode.WebviewViewProvider {
   public setViewState(key: string, value: any) {
     if (key === "favoriteIcons") this._favorites.set(value);
     else this._storage.setValue(key, key === "selectedIcon" ? toIconReference(value) : value);
+    if (key === "iconFamily" || key === "iconCategory" || key === "searchText") this.syncFiltersContext();
+  }
+
+  /** Drives the visibility of the clear button in the view title. */
+  private syncFiltersContext() {
+    const { iconFamily, iconCategory, searchText } = this.defaultViewState;
+    const active =
+      this._storage.getValue("iconFamily", iconFamily) !== iconFamily ||
+      this._storage.getValue("iconCategory", iconCategory) !== iconCategory ||
+      String(this._storage.getValue("searchText", searchText)).trim() !== searchText;
+    vscode.commands.executeCommand("setContext", "hasActiveFilters", active);
+  }
+
+  /** Resets the family, category and search text inside the page, so nothing is reloaded. */
+  public clearFilters() {
+    this.menuAction("ClearFilters", true);
   }
 
   public setContext(key: string, value: any) {
@@ -421,6 +437,7 @@ export class IconsView implements vscode.WebviewViewProvider {
     switch (data?.type) {
       case Action.WEBVIEW_READY: {
         this._pageReady = true;
+        this.syncFiltersContext();
         this.menuAction("ToggleIconHover", Settings.showIconHover !== false);
         this.menuAction("ToggleAnimations", Settings.showAnimations !== false);
         this.menuAction("SyncCollections", {

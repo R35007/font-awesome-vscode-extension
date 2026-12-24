@@ -363,6 +363,15 @@ const bindExtensionMessages = () => {
         viewState.sortByFeature = value;
         refresh(false);
         break;
+      case "ClearFilters":
+        setViewState("iconFamily", "all");
+        setViewState("iconCategory", "all");
+        setViewState("searchText", "");
+        dom.search.value = "";
+        dom.family.value = "all";
+        renderCategoryOptions();
+        refresh(true);
+        break;
       case "ToggleFavorites":
         // The extension has already saved the choice; the page filters the icons it already holds.
         viewState.showOnlyFavoriteIcons = value;

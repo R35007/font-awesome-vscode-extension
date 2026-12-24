@@ -30,6 +30,7 @@ export enum Commands {
     HIDE_RECENT_ICONS = 'font-awesome.hideRecentIcons',
     CLEAR_RECENT_ICONS = 'font-awesome.clearRecentIcons',
     CLEAR_FAVORITES = 'font-awesome.clearFavorites',
+    CLEAR_FILTERS = 'font-awesome.clearFilters',
     DOWNLOAD_ZIP = 'font-awesome.downloadZip',
 }
 

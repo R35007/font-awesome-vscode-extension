@@ -173,6 +173,7 @@ export async function activate(context: vscode.ExtensionContext) {
     }));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.DOWNLOAD_ZIP, () => iconsView.downloadZip()));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.CLEAR_FAVORITES, () => iconsView.clearFavorites()));
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.CLEAR_FILTERS, () => iconsView.clearFilters()));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.CLEAR_RECENT_ICONS, () => iconsView.clearRecentIcons()));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.ADD_CUSTOM_ICONS_FOLDER, async () => {
         const configuration = Settings.iconsConfiguration;

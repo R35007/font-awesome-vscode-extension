@@ -304,6 +304,12 @@
         "category": "Font Awesome"
       },
       {
+        "command": "font-awesome.clearFilters",
+        "title": "Clear Filters",
+        "icon": "$(clear-all)",
+        "category": "Font Awesome"
+      },
+      {
         "command": "font-awesome.refreshView",
         "title": "Refresh",
         "icon": "$(refresh)",
@@ -522,6 +528,10 @@
           "when": "false"
         },
         {
+          "command": "font-awesome.clearFilters",
+          "when": "hasActiveFilters"
+        },
+        {
           "command": "font-awesome.showOnlyFavoriteIcons",
           "when": "false"
         },
@@ -648,6 +658,11 @@
         }
       ],
       "view/title": [
+        {
+          "command": "font-awesome.clearFilters",
+          "when": "view == font-awesome.icons-view && hasActiveFilters",
+          "group": "navigation@-1"
+        },
         {
           "command": "font-awesome.showOnlyFavoriteIcons",
           "when": "view == font-awesome.icons-view && !showOnlyFavoriteIcons",
