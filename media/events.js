@@ -196,6 +196,11 @@ const bindToolbar = () => {
     dom.image.classList.toggle("selected-icon-image--inverted", inverted);
     dom.list.classList.toggle("icons-list--inverted", inverted);
   });
+
+  dom.animation.addEventListener("change", () => {
+    setViewState("iconAnimation", dom.animation.value);
+    document.documentElement.dataset.iconAnimation = dom.animation.value;
+  });
 };
 
 const bindSelectedIcon = () => {

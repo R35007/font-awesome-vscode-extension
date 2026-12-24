@@ -2,6 +2,7 @@ import * as crypto from "crypto";
 import * as vscode from "vscode";
 import { IconSnippet } from "../enum.constants.modal";
 import { readIconSvgSync } from "../iconFiles";
+import { ANIMATIONS } from "../iconSnippets";
 
 const ViewType = {
     Staggered: "staggered",
@@ -155,7 +156,8 @@ export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconS
         isInverted,
         showIconName,
         showCategoryBadge,
-        showAnimations
+        showAnimations,
+        iconAnimation
     } = viewState;
 
     const families = [...new Set(icons.map((icon) => icon.family).filter(Boolean))]
@@ -170,6 +172,14 @@ export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconS
     const selectButton = `<button type="button"><selectedcontent></selectedcontent></button>`;
     const isInsertMode = snippetMode === "insert";
 
+    // Each option shows the icon that stands for the animation next to its label; the closed select only shows the icon.
+    const animationOptions = ANIMATIONS
+        .map(({ id, label, icon }) => {
+            const svg = readIconSvgSync({ family: LOADER_FAMILY, name: icon });
+            return `<option value="${id}"${id === iconAnimation ? " selected" : ""}>${isLoaderSafe(svg) ? svg : ""}<span class="animation-label">${label}</span></option>`;
+        })
+        .join("");
+
     const nonce = getNonce();
     const loaderIcons = getLoaderIcons(icons)
         .map((markup, index) => `<span class="loader-icon"${index ? " hidden" : ""} aria-hidden="true">${markup}</span>`)
@@ -182,7 +192,7 @@ export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconS
     ).join("\n  ");
 
     return /* html */`<!DOCTYPE html>
-<html lang="en"${showAnimations === false ? ' class="reduce-motion"' : ""}>
+<html lang="en"${showAnimations === false ? ' class="reduce-motion"' : ""} data-icon-animation="${escapeHtml(iconAnimation)}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -236,6 +246,7 @@ export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconS
         </div>
         <button type="button" id="match-whole-word-btn" class="match-whole-word-btn" title="Match Whole Word" aria-label="Match whole word" aria-pressed="${!!matchWholeWord}">${WholeWordIcon}</button>
         <button type="button" id="view-toggle-btn" class="view-toggle-btn" data-current-view="${escapeHtml(viewType || ViewType.Staggered)}" title="Switch view" aria-label="Switch view"${showIconName ? "" : " hidden"}>${ViewTypeIcons}</button>
+        <select id="icon-animation" class="icon-animation" title="Icon animation" aria-label="Icon animation">${selectButton}${animationOptions}</select>
         <button type="button" id="invert-bg-btn" class="invert-bg-btn" title="Invert Color" aria-label="Invert color" aria-pressed="${!!isInverted}">${InvertIcon}</button>
         <button type="button" id="icon-options-toggle" class="icon-options-toggle" aria-controls="icon-options" aria-expanded="true" aria-label="Collapse options" title="Collapse options"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M4 10l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </div>

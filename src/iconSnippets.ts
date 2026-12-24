@@ -195,8 +195,54 @@ const getJsx = (icon: SnippetSource) =>
 const getTsx = (icon: SnippetSource) =>
   `import type { SVGProps } from "react";\n\nexport function ${getComponentName(icon)}(props: SVGProps<SVGSVGElement>) {\n  return (\n    ${toJsx(icon.svg ?? "")}\n  );\n}`;
 
-/** The snippet of the given type, or an empty string when the icon has none. A snippet stored on the icon is used as it is. */
-export const getSnippet = (icon: SnippetSource, type: SnippetType): string => {
+/** The Font Awesome animations (7.3+): the id, the label, the CSS classes and the solid icon that stands for it in the picker. */
+export const ANIMATIONS = [
+  { id: "none", label: "No Animation", class: "", icon: "ban" },
+  { id: "beat", label: "Beat", class: "fa-beat", icon: "heart" },
+  { id: "beat-fade", label: "Beat Fade", class: "fa-beat-fade", icon: "heart-crack" },
+  { id: "fade", label: "Fade", class: "fa-fade", icon: "sliders" },
+  { id: "bounce", label: "Bounce", class: "fa-bounce", icon: "circle" },
+  { id: "flip", label: "Flip", class: "fa-flip", icon: "left-right" },
+  { id: "flip-360", label: "Flip 360", class: "fa-flip-360", icon: "left-right" },
+  { id: "shake", label: "Shake", class: "fa-shake", icon: "bell" },
+  { id: "spin", label: "Spin", class: "fa-spin", icon: "rotate-right" },
+  { id: "spin-reverse", label: "Spin Reverse", class: "fa-spin fa-spin-reverse", icon: "rotate-left" },
+  { id: "spin-pulse", label: "Spin Pulse", class: "fa-spin-pulse", icon: "spinner" },
+  { id: "spin-snap", label: "Spin Snap", class: "fa-spin-snap", icon: "arrows-rotate" },
+  { id: "spin-snap-4", label: "Spin Snap 4", class: "fa-spin-snap-4", icon: "arrows-spin" },
+  { id: "spin-snap-8", label: "Spin Snap 8", class: "fa-spin-snap-8", icon: "sun" },
+  { id: "buzz", label: "Buzz", class: "fa-buzz", icon: "grip-lines-vertical" },
+  { id: "float", label: "Float", class: "fa-float", icon: "feather-pointed" },
+  { id: "jello", label: "Jello", class: "fa-jello", icon: "cube" },
+  { id: "swing", label: "Swing", class: "fa-swing", icon: "ruler-triangle" },
+  { id: "wag", label: "Wag", class: "fa-wag", icon: "hand-point-up" },
+] as const;
+
+export type AnimationId = (typeof ANIMATIONS)[number]["id"];
+
+/** The animation classes of an icon of a Font Awesome family; empty for any other icon or when there is no animation. */
+export const getAnimationClass = (family: string | undefined, animation: string | undefined): string =>
+  getProfile(family).faStyle ? ANIMATIONS.find(({ id }) => id === animation)?.class ?? "" : "";
+
+/** Adds the animation classes to a class, html, react or vue snippet. Other snippets are left as they are. */
+const addAnimation = (snippet: string, type: SnippetType, animationClass: string) => {
+  if (!snippet || !animationClass) return snippet;
+  if (type === "class") return `${snippet} ${animationClass}`;
+  if (type !== "html" && type !== "react" && type !== "vue") return snippet;
+  const attribute = type === "react" ? "className" : "class";
+  const existing = /(\s(?:class|className)=")([^"]*)"/;
+  if (existing.test(snippet)) return snippet.replace(existing, (_match, start: string, value: string) => `${start}${value} ${animationClass}"`);
+  return type === "html" || !snippet.endsWith(" />") ? snippet : `${snippet.slice(0, -3)} ${attribute}="${animationClass}" />`;
+};
+
+/**
+ * The snippet of the given type, or an empty string when the icon has none. A snippet stored on the icon is used as it is.
+ * An icon of a Font Awesome family gets the classes of the `animation` in its class, html, react and vue snippets.
+ */
+export const getSnippet = (icon: SnippetSource, type: SnippetType, animation?: string): string =>
+  addAnimation(buildSnippet(icon, type), type, getAnimationClass(icon.family, animation));
+
+const buildSnippet = (icon: SnippetSource, type: SnippetType): string => {
   const stored = icon[type as keyof SnippetSource];
   if (typeof stored === "string" && stored) return stored;
   switch (type) {

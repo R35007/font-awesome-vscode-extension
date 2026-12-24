@@ -41,6 +41,7 @@ export const dom = {
   viewBtn: $("view-toggle-btn"),
   wholeWordBtn: $("match-whole-word-btn"),
   invertBtn: $("invert-bg-btn"),
+  animation: $("icon-animation"),
   iconSize: $("icon-size"),
   mode: $("snippet-mode"),
   snippetType: $("snippet-type"),
@@ -248,7 +249,7 @@ export const showTooltip = (card, svgLoaded = false) => {
     // The snippet is built from the svg, so the tooltip is shown again once the svg is there.
     loadSvg(icon).then(() => tooltipCard === card && showTooltip(card, true));
   }
-  const snippet = svg === undefined ? "" : getSnippet({ ...icon, svg }, type);
+  const snippet = svg === undefined ? "" : getSnippet({ ...icon, svg }, type, viewState.iconAnimation);
   if (snippet && !["name", "class", "unicode"].includes(type)) {
     const accordion = document.createElement("details");
     const code = Object.assign(document.createElement("code"), {

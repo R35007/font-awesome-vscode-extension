@@ -5,7 +5,7 @@ import { Memento } from "vscode";
 /** View preferences that follow the user into every workspace. The other keys describe the current session and stay per workspace. */
 const GLOBAL_KEYS = new Set([
   "showIconName", "showCategoryBadge", "sortByFeature", "copySnippetAs", "snippetMode",
-  "viewType", "matchWholeWord", "iconSize", "isInverted",
+  "viewType", "matchWholeWord", "iconSize", "isInverted", "iconAnimation",
 ]);
 
 export default class LocalStorageService {

@@ -97,6 +97,7 @@ export class IconsView implements vscode.WebviewViewProvider {
     matchWholeWord: false,
     viewType: ViewType.Staggered,
     isInverted: false,
+    iconAnimation: "none",
   };
 
   private _loaded = false;
@@ -152,6 +153,7 @@ export class IconsView implements vscode.WebviewViewProvider {
 
     const iconSize = this._storage.getValue("iconSize", this.defaultViewState.iconSize);
     const isInverted = this._storage.getValue("isInverted", this.defaultViewState.isInverted);
+    const iconAnimation = this._storage.getValue("iconAnimation", this.defaultViewState.iconAnimation);
 
 
     // The favorites are only references; the webview looks them up in the icons it already has.
@@ -181,6 +183,7 @@ export class IconsView implements vscode.WebviewViewProvider {
       matchWholeWord,
       viewType,
       isInverted,
+      iconAnimation,
       selectedIcon,
       favoriteIcons,
       recentIcons: this._recent.items,
@@ -311,7 +314,7 @@ export class IconsView implements vscode.WebviewViewProvider {
   }
 
   private async getSnippet({ selectedIcon, copyType }: WebViewAPIMessagePayload) {
-    const snippet = selectedIcon && SNIPPET_TYPES.includes(copyType as SnippetType) ? getSnippet(await withSvg(selectedIcon), copyType as SnippetType) : undefined;
+    const snippet = selectedIcon && SNIPPET_TYPES.includes(copyType as SnippetType) ? getSnippet(await withSvg(selectedIcon), copyType as SnippetType, this._storage.getValue("iconAnimation", this.defaultViewState.iconAnimation)) : undefined;
     if (!snippet) vscode.window.showWarningMessage(`${selectedIcon ? labelOf(selectedIcon) : "Icon"} has no ${copyType} snippet`);
     return snippet;
   }
