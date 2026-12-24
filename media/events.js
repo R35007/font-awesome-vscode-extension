@@ -464,7 +464,8 @@ const bindScrollToTop = () => {
   dom.scrollToTop.addEventListener("blur", update);
   dom.scrollToTop.addEventListener("click", () => {
     dom.search.focus({ preventScroll: true });
-    window.scrollTo({ top: 0, behavior: reducedMotion() ? "instant" : "smooth" });
+    // A smooth scroll is cancelled by the window being re-rendered while it runs.
+    window.scrollTo({ top: 0, behavior: reducedMotion() || isVirtualList() ? "instant" : "smooth" });
   });
   hoverUnavailable.addEventListener("change", update);
   update();

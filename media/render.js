@@ -468,6 +468,7 @@ const appendChunk = (count = CHUNK_SIZE) => {
 
 let virtual = false;
 let layoutKey = "";
+let layoutWidth = 0;
 let cols = 1;
 let rangeStart = 0; // virtual: the cards [rangeStart, rangeEnd) are in the DOM
 let rangeEnd = 0;
@@ -488,9 +489,10 @@ const setSpacers = (top, bottom) => {
 const layoutKeyOf = () => {
   const { display } = getComputedStyle(dom.list);
   if (display !== "grid") return display;
-  // Everything that changes the number of columns or the height of a row.
+  // Everything that changes the number of columns or the height of a row. The width alone does not: it is handled by remeasure().
   const classes = dom.list.className.replace(/\sicons-list--(transitioning|inverted)/g, "");
-  return `grid|${dom.list.clientWidth}|${classes}|${dom.list.style.getPropertyValue("--icon-size")}`;
+  const columns = getComputedStyle(dom.list).gridTemplateColumns.split(" ").length;
+  return `grid|${columns}|${classes}|${dom.list.style.getPropertyValue("--icon-size")}`;
 };
 
 const measureRows = (firstRow, lastRow, gap) => {
@@ -505,7 +507,7 @@ const measureRows = (firstRow, lastRow, gap) => {
   if (measuredRows) avgStride = measuredSum / measuredRows;
 };
 
-const renderWindow = () => {
+const renderWindow = (force = false) => {
   const total = queue.length;
   if (!total) return;
   const gap = rowGap();
@@ -525,7 +527,7 @@ const renderWindow = () => {
 
   const start = firstRow * cols;
   const end = Math.min(total, lastRow * cols);
-  if (start === rangeStart && end === rangeEnd) return;
+  if (!force && start === rangeStart && end === rangeEnd) return;
 
   // A card that stays is the reference: rows that were estimated and are now measured must not move it.
   const keepFrom = Math.max(start, rangeStart);
@@ -557,6 +559,12 @@ const renderWindow = () => {
   if (tooltipCard && !tooltipCard.isConnected) hideTooltip();
   pruneCards();
   ensureTabStop();
+};
+
+/** A width change with the same column count can rewrap the names, so the rows on screen are measured again. */
+const remeasure = () => {
+  measureRows(Math.floor(rangeStart / cols), Math.ceil(rangeEnd / cols), rowGap());
+  renderWindow(true);
 };
 
 /** Renders the window from scratch. The first cards are laid out to learn the column count and the row height. */
@@ -631,7 +639,15 @@ const resetStaggered = (anchorIndex) => {
 /** Call after anything that changes the layout of the list (view, icon size, names, width). */
 export const syncLayout = () => {
   const key = layoutKeyOf();
-  if (key === layoutKey) return;
+  if (key === layoutKey) {
+    const width = dom.list.clientWidth;
+    if (virtual && queue.length && width !== layoutWidth) {
+      layoutWidth = width;
+      remeasure();
+    }
+    return;
+  }
+  layoutWidth = dom.list.clientWidth;
   layoutKey = key;
   const anchorIndex = visibleIndex();
   const scrollTop = window.scrollY;
@@ -755,6 +771,7 @@ export const refresh = (selectFirst, preserveFocus = false) => {
     selectedCard = null;
     tabStopCard = null;
     layoutKey = layoutKeyOf();
+    layoutWidth = dom.list.clientWidth;
     virtual = layoutKey.startsWith("grid");
     dom.list.style.overflowAnchor = virtual ? "none" : "";
     if (virtual) {
