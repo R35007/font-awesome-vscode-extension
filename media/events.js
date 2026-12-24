@@ -3,7 +3,7 @@ import { startLoader, stopLoader } from "./loader.js";
 import { beginCatalogUpdate, addCatalogChunk, endCatalogUpdate } from "./catalog.js";
 import { reducedMotion } from "./motion.js";
 import { filterAndSort } from "./filter.js";
-import { dom, refresh, renderCategoryOptions, showSelected, updateSliderFill, toggleFavorite, syncFavoriteIcons, showTooltip, hideTooltip, isTooltipFor, setBadgesExpanded, isBadgeHidden, selectCard, setTabStop, findIcon, withTransition, canAnimate, updateIconTitles } from "./render.js";
+import { dom, refresh, renderCategoryOptions, showSelected, updateSliderFill, toggleFavorite, syncFavoriteIcons, showTooltip, hideTooltip, isTooltipFor, setBadgesExpanded, isBadgeHidden, selectCard, setTabStop, findIcon, withTransition, canAnimate, updateIconTitles, syncLayout, isVirtualList, moveFocus } from "./render.js";
 
 const VIEWS = ["staggered", "list", "grid"];
 const VIEW_NAMES = { staggered: "staggered", list: "list", grid: "compact" };
@@ -153,6 +153,7 @@ const bindToolbar = () => {
     const size = Number(dom.slider.value);
     dom.iconSize.textContent = `${size}px`;
     dom.list.style.setProperty("--icon-size", `${size}px`);
+    syncLayout();
     updateSliderFill();
     setViewState("iconSize", size);
   });
@@ -182,6 +183,7 @@ const bindToolbar = () => {
       dom.viewBtn.dataset.currentView = view;
       dom.list.classList.remove(...VIEWS.map((name) => `icons-list--${name}`));
       dom.list.classList.add(`icons-list--${view}`);
+      syncLayout();
     };
     if (canAnimate()) withTransition(applyView);
     else applyView();
@@ -326,6 +328,8 @@ const bindIconsList = () => {
       return activate();
     }
     if (event.key.toLowerCase() === "f" && !event.ctrlKey && !event.metaKey && !event.altKey) return toggleFavorite(card);
+    // Most cards are not in the DOM in the grid and list views, so the focus moves by index there.
+    if (isVirtualList() && moveFocus(card, event.key)) return event.preventDefault();
     if (event.key === "ArrowRight") return focusSibling(card, "nextElementSibling");
     if (event.key === "ArrowLeft") return focusSibling(card, "previousElementSibling");
     if (event.key === "Home" || event.key === "End") {
@@ -349,6 +353,7 @@ const bindExtensionMessages = () => {
         viewState.showIconName = value;
         dom.viewBtn.hidden = !value;
         dom.list.classList.toggle("icons-list--icon-only", !value);
+        syncLayout();
         break;
       case "ToggleCategoryBadge":
         viewState.showCategoryBadge = value;

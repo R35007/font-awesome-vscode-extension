@@ -4,6 +4,16 @@ import { reducedMotion } from "./motion.js";
 import { setSvg } from "./sanitize.js";
 
 const CHUNK_SIZE = 100;
+// Windowed views keep this many viewport heights of cards rendered above and below the visible area.
+const OVERSCAN_VIEWPORTS = 1;
+// The staggered view drops the cards that are further than this below the viewport.
+const TAIL_VIEWPORTS = 3;
+const MIN_TAIL_PX = 1500;
+// Cards laid out first to learn the column count; also the row height used until real rows are measured.
+const PROBE_SIZE = 120;
+const FALLBACK_STRIDE = 60;
+const CARD_CACHE_LIMIT = 1500;
+const MAX_RESTORED_CARDS = 1500;
 // Every named card is captured as two textures and animated by the compositor; too many make the transition stall.
 const MAX_ANIMATED_CARDS = 60;
 
@@ -422,15 +432,264 @@ const observer = new IntersectionObserver((entries) => entries.some((entry) => e
   rootMargin: "200px"
 });
 
-const appendChunk = () => {
+// The position is kept on the card so the keyboard can move by index while most cards are not in the DOM.
+const placeCard = (card, index) => {
+  card.setAttribute("aria-posinset", index + 1);
+  card.setAttribute("aria-setsize", queue.length);
+  return card;
+};
+
+const cardsFor = (from, to) => {
+  const result = [];
+  for (let index = from; index < to; index++) result.push(placeCard(getCard(queue[index]), index));
+  return result;
+};
+
+// Cards that left the DOM are kept for reuse, but not without limit.
+const pruneCards = () => {
+  if (cards.size <= CARD_CACHE_LIMIT) return;
+  for (const [key, card] of cards) if (!card.isConnected) cards.delete(key);
+};
+
+const appendChunk = (count = CHUNK_SIZE) => {
   observer.disconnect();
-  const end = Math.min(cursor + CHUNK_SIZE, queue.length);
+  const end = Math.min(cursor + count, queue.length);
   const fragment = document.createDocumentFragment();
-  for (; cursor < end; cursor++) fragment.append(getCard(queue[cursor]));
+  for (; cursor < end; cursor++) fragment.append(placeCard(getCard(queue[cursor]), cursor));
   dom.list.append(fragment);
   ensureTabStop();
   if (cursor < queue.length) observer.observe(dom.list.lastElementChild);
 };
+
+// ---------- Windowed rendering ----------
+// The grid and list views hold only the rows near the viewport; spacers stand in for the rows that were removed.
+// The staggered view cannot be windowed (its rows depend on the width of every card), so it only drops the
+// cards far below the viewport.
+
+let virtual = false;
+let layoutKey = "";
+let cols = 1;
+let rangeStart = 0; // virtual: the cards [rangeStart, rangeEnd) are in the DOM
+let rangeEnd = 0;
+let strides = []; // measured height + gap of every row that has been on screen
+let measuredSum = 0;
+let measuredRows = 0;
+let avgStride = FALLBACK_STRIDE;
+
+const rowStride = (row) => strides[row] ?? avgStride;
+const rowGap = () => parseFloat(getComputedStyle(dom.list).rowGap) || 0;
+const listTop = () => dom.list.getBoundingClientRect().top + window.scrollY;
+
+const setSpacers = (top, bottom) => {
+  dom.list.style.paddingTop = `${top}px`;
+  dom.list.style.paddingBottom = `${bottom}px`;
+};
+
+const layoutKeyOf = () => {
+  const { display } = getComputedStyle(dom.list);
+  if (display !== "grid") return display;
+  // Everything that changes the number of columns or the height of a row.
+  const classes = dom.list.className.replace(/\sicons-list--(transitioning|inverted)/g, "");
+  return `grid|${dom.list.clientWidth}|${classes}|${dom.list.style.getPropertyValue("--icon-size")}`;
+};
+
+const measureRows = (firstRow, lastRow, gap) => {
+  for (let row = firstRow; row < lastRow; row++) {
+    const height = dom.list.children[(row - firstRow) * cols]?.offsetHeight;
+    if (!height) continue;
+    const stride = height + gap;
+    measuredSum += stride - (strides[row] ?? 0);
+    if (strides[row] === undefined) measuredRows++;
+    strides[row] = stride;
+  }
+  if (measuredRows) avgStride = measuredSum / measuredRows;
+};
+
+const renderWindow = () => {
+  const total = queue.length;
+  if (!total) return;
+  const gap = rowGap();
+  const viewport = window.innerHeight;
+  const rows = Math.ceil(total / cols);
+  const bandTop = window.scrollY - listTop() - viewport * OVERSCAN_VIEWPORTS;
+  const bandBottom = bandTop + viewport * (1 + 2 * OVERSCAN_VIEWPORTS);
+
+  let firstRow = 0;
+  let offset = 0;
+  while (firstRow < rows - 1 && offset + rowStride(firstRow) <= bandTop) offset += rowStride(firstRow++);
+  let lastRow = firstRow;
+  let bottom = offset;
+  while (lastRow < rows && (bottom < bandBottom || lastRow === firstRow)) bottom += rowStride(lastRow++);
+  let after = 0;
+  for (let row = lastRow; row < rows; row++) after += rowStride(row);
+
+  const start = firstRow * cols;
+  const end = Math.min(total, lastRow * cols);
+  if (start === rangeStart && end === rangeEnd) return;
+
+  // A card that stays is the reference: rows that were estimated and are now measured must not move it.
+  const keepFrom = Math.max(start, rangeStart);
+  const keepTo = Math.min(end, rangeEnd);
+  let anchor = null;
+  if (keepFrom < keepTo) {
+    const kept = [...dom.list.children].slice(keepFrom - rangeStart, keepTo - rangeStart);
+    anchor = kept.find((card) => card.getBoundingClientRect().bottom > 0) ?? kept.at(-1);
+  }
+  const anchorTop = anchor?.getBoundingClientRect().top;
+
+  if (!anchor) {
+    dom.list.replaceChildren(...cardsFor(start, end));
+  } else {
+    for (let index = rangeStart; index < keepFrom; index++) dom.list.firstElementChild.remove();
+    for (let index = keepTo; index < rangeEnd; index++) dom.list.lastElementChild.remove();
+    if (start < keepFrom) dom.list.prepend(...cardsFor(start, keepFrom));
+    if (end > keepTo) dom.list.append(...cardsFor(keepTo, end));
+  }
+  rangeStart = start;
+  rangeEnd = end;
+  setSpacers(offset, after);
+  measureRows(firstRow, lastRow, gap);
+
+  if (anchor) {
+    const shift = anchor.getBoundingClientRect().top - anchorTop;
+    if (Math.abs(shift) > 0.5) window.scrollBy({ top: shift, behavior: "instant" });
+  }
+  if (tooltipCard && !tooltipCard.isConnected) hideTooltip();
+  pruneCards();
+  ensureTabStop();
+};
+
+/** Renders the window from scratch. The first cards are laid out to learn the column count and the row height. */
+const resetVirtual = (anchorIndex, scrollTop) => {
+  strides = [];
+  measuredSum = 0;
+  measuredRows = 0;
+  avgStride = FALLBACK_STRIDE;
+  rangeStart = 0;
+  rangeEnd = Math.min(queue.length, PROBE_SIZE);
+  setSpacers(0, 0);
+  dom.list.replaceChildren(...cardsFor(0, rangeEnd));
+
+  const [firstCard] = dom.list.children;
+  if (!firstCard) {
+    cols = 1;
+    return;
+  }
+  const rowTop = firstCard.offsetTop;
+  cols = 0;
+  for (const card of dom.list.children) {
+    if (card.offsetTop !== rowTop) break;
+    cols++;
+  }
+  if (firstCard.offsetHeight) avgStride = firstCard.offsetHeight + rowGap();
+
+  // The page must be tall enough before the scroll position is restored, or the browser clamps it.
+  const rows = Math.ceil(queue.length / cols);
+  setSpacers(0, (rows - Math.ceil(rangeEnd / cols)) * avgStride);
+  const top = anchorIndex === undefined ? scrollTop : listTop() + Math.floor(anchorIndex / cols) * avgStride;
+  document.documentElement.scrollTo({ top, behavior: "instant" });
+  renderWindow();
+};
+
+const trimTail = () => {
+  const limit = Math.max(window.innerHeight * TAIL_VIEWPORTS, MIN_TAIL_PX);
+  const lastCard = dom.list.lastElementChild;
+  if (!lastCard || lastCard.getBoundingClientRect().top <= limit) return;
+
+  const removed = [];
+  for (let card = lastCard; card && card.getBoundingClientRect().top > limit; card = card.previousElementSibling) removed.push(card);
+  // The first removed card starts a row, so the rows that stay are complete.
+  if (removed.length === dom.list.childElementCount) return;
+  if (removed.some((card) => card.contains(document.activeElement) || card === tooltipCard)) return;
+
+  for (const card of removed) card.remove();
+  cursor -= removed.length;
+  observer.disconnect();
+  observer.observe(dom.list.lastElementChild);
+  pruneCards();
+  ensureTabStop();
+};
+
+const visibleIndex = () => {
+  const base = virtual ? rangeStart : 0;
+  const index = [...dom.list.children].findIndex((card) => card.getBoundingClientRect().bottom > 0);
+  return base + Math.max(index, 0);
+};
+
+const resetStaggered = (anchorIndex) => {
+  dom.list.style.paddingTop = "";
+  dom.list.style.paddingBottom = "";
+  // Rebuilding a very deep list would load thousands of icons at once, so the view starts over from the top.
+  const keep = anchorIndex > MAX_RESTORED_CARDS ? 0 : anchorIndex;
+  cursor = 0;
+  dom.list.replaceChildren();
+  appendChunk(keep + CHUNK_SIZE);
+  if (keep > 0) dom.list.children[keep]?.scrollIntoView({ block: "start", behavior: "instant" });
+  else if (anchorIndex > 0) document.documentElement.scrollTo({ top: 0, behavior: "instant" });
+};
+
+/** Call after anything that changes the layout of the list (view, icon size, names, width). */
+export const syncLayout = () => {
+  const key = layoutKeyOf();
+  if (key === layoutKey) return;
+  layoutKey = key;
+  const anchorIndex = visibleIndex();
+  const scrollTop = window.scrollY;
+  virtual = key.startsWith("grid");
+  dom.list.style.overflowAnchor = virtual ? "none" : "";
+  if (!queue.length) return;
+  if (virtual) resetVirtual(anchorIndex, scrollTop);
+  else resetStaggered(anchorIndex);
+};
+
+export const isVirtualList = () => virtual;
+
+const focusIndex = (index) => {
+  const target = Math.max(0, Math.min(queue.length - 1, index));
+  if (target < rangeStart || target >= rangeEnd) {
+    let offset = 0;
+    for (let row = 0; row < Math.floor(target / cols); row++) offset += rowStride(row);
+    document.documentElement.scrollTo({ top: listTop() + offset, behavior: "instant" });
+    renderWindow();
+  }
+  dom.list.children[target - rangeStart]?.focus();
+};
+
+/** Moves the focus by index, since the neighbours of a card may not be in the DOM. Returns false for other keys. */
+export const moveFocus = (card, key) => {
+  const index = Number(card.getAttribute("aria-posinset")) - 1;
+  const lastIndex = queue.length - 1;
+  const targets = {
+    ArrowRight: index + 1,
+    ArrowLeft: index - 1,
+    // A shorter last row is still reachable from the row above.
+    ArrowDown: index + cols <= lastIndex ? index + cols : Math.floor(lastIndex / cols) > Math.floor(index / cols) ? lastIndex : index,
+    ArrowUp: index - cols >= 0 ? index - cols : index,
+    Home: 0,
+    End: lastIndex
+  };
+  if (!(key in targets)) return false;
+  focusIndex(targets[key]);
+  return true;
+};
+
+let updateFrame = 0;
+const scheduleUpdate = () => {
+  if (updateFrame) return;
+  updateFrame = requestAnimationFrame(() => {
+    updateFrame = 0;
+    if (!queue.length) return;
+    if (virtual) renderWindow();
+    else trimTail();
+  });
+};
+
+window.addEventListener("scroll", scheduleUpdate, { passive: true });
+window.addEventListener("resize", scheduleUpdate);
+new ResizeObserver(() => {
+  syncLayout();
+  scheduleUpdate();
+}).observe(dom.list);
 
 /** Gives the cards on screen a unique view-transition-name so they move to their new place instead of just fading. */
 const nameVisibleCards = () => {
@@ -490,12 +749,22 @@ export const refresh = (selectFirst, preserveFocus = false) => {
       showSelected();
     }
 
+    const scrollTop = window.scrollY;
     queue = result;
     cursor = 0;
     selectedCard = null;
     tabStopCard = null;
-    dom.list.replaceChildren();
-    appendChunk();
+    layoutKey = layoutKeyOf();
+    virtual = layoutKey.startsWith("grid");
+    dom.list.style.overflowAnchor = virtual ? "none" : "";
+    if (virtual) {
+      resetVirtual(undefined, scrollTop);
+    } else {
+      dom.list.style.paddingTop = "";
+      dom.list.style.paddingBottom = "";
+      dom.list.replaceChildren();
+      appendChunk();
+    }
     if (restoreFocus) {
       if (dom.list.contains(focused)) setTabStop(focused.closest(".icon-item"));
       (dom.list.contains(focused) ? focused : dom.search).focus({ preventScroll: true });

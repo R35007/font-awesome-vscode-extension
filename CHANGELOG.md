@@ -1,3 +1,9 @@
+## v8.2.0
+
+- **Performance:** The icon list now keeps only the icons near the screen in memory
+  while you scroll, so long lists stay smooth. Icons that scroll far out of view are
+  removed and loaded again when you return.
+
 ## v8.1.0
 
 - **Breaking:** Removed the `font-awesome.settings.customIconsArchivePaths` and
