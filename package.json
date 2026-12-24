@@ -123,13 +123,13 @@
           "items": {
             "type": "string"
           },
-          "description": "Provide a Custom Icons Folder Paths. The svg, png and jpeg icons of the folders are loaded. A _meta.json in a folder is read for the categories and keywords of its icons; see `writeCustomIconMeta` to have it created."
+          "description": "Provide a Custom Icons Folder Paths. The svg, png and jpeg icons of the folders are loaded. A _meta.json in a folder is read for the categories and keywords of its icons; see **Edit Icons Meta Details** in the view title menu, and `writeCustomIconMeta` to keep it in the folder."
         },
         "font-awesome.settings.writeCustomIconMeta": {
           "order": 6,
           "type": "boolean",
           "default": false,
-          "description": "Create and update a _meta.json in each top-level folder of the custom icons folders that has svg icons, so the categories and keywords of the icons can be edited (use **Edit Icons Meta Details** in the view title menu). Off by default so the folders (for example a Git repository) are not changed; a _meta.json that already exists is always read."
+          "description": "Keep the _meta.json of each custom icons folder inside the folder itself. Off by default: the file is then kept in the extension's global storage, so the folders (for example a Git repository) are not changed. Either file is listed by **Edit Icons Meta Details** in the view title menu, and a _meta.json that already exists in a folder is always read."
         },
         "font-awesome.settings.showSnippetSuggestion": {
           "order": 8,

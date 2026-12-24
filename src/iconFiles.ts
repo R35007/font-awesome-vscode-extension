@@ -181,13 +181,15 @@ export const formatMetaFile = ({ icons, ...details }: FamilyMeta<object>) =>
   `{\n${Object.entries(details).map(([key, value]) => `  ${JSON.stringify(key)}: ${JSON.stringify(value)},\n`).join("")}  "icons": [\n${icons.map((icon) => `    ${JSON.stringify(icon)}`).join(",\n")}\n  ]\n}\n`;
 
 /**
- * Keeps `<folder>/_meta.json` in step with the icons that are in the folder: it is created when it is missing, and rewritten
- * when its icons are not the ones of the folder (one was added, removed or renamed), or when it is in the older list format.
- * The details of icons that are still there, and the other details of the file, are kept, so a file that was edited by hand is not lost.
- * Nothing is written when the file is already up to date, when `write` is false (the existing file is still read), or when the file exists but cannot be parsed.
- * Returns the icons of the file; a file that cannot be written (e.g. a read-only folder) does not fail the call.
+ * Keeps `<folder>/_meta.json` in step with the icons that are in the folder: it is created when it is missing, and rewritten only
+ * when the icon count or the icon names of the file differ from the folder (an icon was added, removed or renamed).
+ * A rewrite keeps every detail of the icons that are still there (in their order) and of the file (including its `family`),
+ * drops the icons that are gone and appends the new ones, so a file that was edited by hand is not lost.
+ * Nothing is written when the names match, when `write` is false (the existing file is still read), or when the file exists but cannot be parsed.
+ * Returns the family and the icons of the file (`family` is the fallback for a new file); a file that cannot be written (e.g. a read-only folder) does not fail the call.
+ * `extra` holds details that are set right after the `family` when the file is created or rewritten (e.g. the `path` of the icons folder the file describes).
  */
-export const syncFamilyMeta = async (folder: string, family: string, icons: FamilyMetaEntry[], write = true): Promise<FamilyMetaEntry[]> => {
+export const syncFamilyMeta = async (folder: string, family: string, icons: FamilyMetaEntry[], write = true, extra: Record<string, string> = {}): Promise<{ family: string; icons: FamilyMetaEntry[] }> => {
   const file = path.join(folder, META_FILE);
   const generated = [...new Map(icons.map((icon) => [icon.name, icon])).values()];
   generated.sort((a, b) => comparePaths(a.name, b.name));
@@ -204,21 +206,27 @@ export const syncFamilyMeta = async (folder: string, family: string, icons: Fami
     if (unreadable) reportError(`Could not read ${file}: ${error instanceof Error ? error.message : String(error)}`);
   }
 
-  const known = new Map((existing?.icons ?? []).map((entry) => [entry.name, entry]));
-  const entries = generated.map((icon) => {
-    const { family: _family, ...kept } = known.get(icon.name) ?? icon;
-    return kept as FamilyMetaEntry;
-  });
-  const upToDate = existing !== undefined && !existing.legacy && existing.family === family && existing.icons.length === entries.length && entries.every((entry) => known.has(entry.name));
+  const known = new Map<string, FamilyMetaEntry>();
+  for (const entry of existing?.icons ?? []) if (!known.has(entry.name)) known.set(entry.name, entry);
+  const generatedNames = new Set(generated.map((icon) => icon.name));
+  const omitFamily = ({ family: _family, ...rest }: FamilyMetaEntry) => rest as FamilyMetaEntry;
+  // The icons of the file that are still in the folder keep their place and details; the new ones follow in name order.
+  const entries = [
+    ...[...known.values()].filter((entry) => generatedNames.has(entry.name)),
+    ...generated.filter((icon) => !known.has(icon.name)),
+  ].map((entry) => (existing?.legacy ? omitFamily(entry) : entry));
+  const upToDate = existing !== undefined && existing.icons.length === entries.length && entries.every((entry) => known.has(entry.name));
+  const fileFamily = existing?.family || family;
   if (write && !unreadable && !upToDate) {
     try {
-      const { legacy: _legacy, icons: _icons, ...details } = existing ?? { legacy: false, icons: [] };
-      await fs.promises.writeFile(file, formatMetaFile({ ...details, family, icons: entries }));
+      const { legacy: _legacy, icons: _icons, family: _family, ...details } = (existing ?? { legacy: false, icons: [] }) as Record<string, unknown> & { legacy: boolean; icons: unknown[] };
+      for (const key of Object.keys(extra)) delete details[key];
+      await fs.promises.writeFile(file, formatMetaFile({ family: fileFamily, ...extra, ...details, icons: entries }));
     } catch (error) {
       reportError(`Could not write ${file}: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
-  return entries;
+  return { family: fileFamily, icons: entries };
 };
 const comparePaths = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -259,17 +267,6 @@ export const scanFamilyIcons = async (root = ICONS_FOLDER): Promise<ScannedIcon[
     })
   );
   return perFamily.flat().sort((a, b) => comparePaths(a.family, b.family));
-};
-
-/** The svg files that sit directly in a folder (not in its sub-folders) as the icons of one family, in name order. Used for a folder that is a family itself. */
-export const scanLooseIcons = async (folder: string, family: string): Promise<ScannedIcon[]> => {
-  const entries = await fs.promises.readdir(folder, { withFileTypes: true });
-  const names = entries
-    .filter((entry) => entry.isFile() && SVG_EXTENSION.test(entry.name))
-    .map((entry) => entry.name.replace(SVG_EXTENSION, ""))
-    .filter(Boolean)
-    .sort(comparePaths);
-  return [...new Set(names)].map((name) => ({ family, name, folderCategories: [] }));
 };
 
 /** The icon of a meta file, and whatever the caller needs to find it again (for example its file and position). */

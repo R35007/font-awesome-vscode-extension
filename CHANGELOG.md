@@ -4,6 +4,11 @@
   while you scroll, so long lists stay smooth. Icons that scroll far out of view are
   removed and loaded again when you return.
 
+- **Breaking:** A custom icons folder is now one icon family named after the folder, and
+  every folder inside it is a category (before, the first sub-folder was the family).
+  The `_meta.json` is read from the added folder, not from its sub-folders, and favorites
+  of custom icons in the old families must be added again.
+
 ## v8.1.0
 
 - **Breaking:** Removed the `font-awesome.settings.customIconsArchivePaths` and

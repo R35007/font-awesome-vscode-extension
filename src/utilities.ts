@@ -1,10 +1,11 @@
 import * as fs from "fs";
 import * as path from "path";
+import * as crypto from "crypto";
 import { Settings } from "./Settings";
 import { logger } from "./logger";
 import { IconSnippet, PathDetails } from "./enum.constants.modal";
 import { toLabel } from "./iconSnippets";
-import { listIconSetFiles, scanFamilyIcons, scanLooseIcons, mergeIconSets, syncFamilyMeta, toMetaRecords, getSvgPath, FamilyMetaEntry, MetaRecord } from "./iconFiles";
+import { listIconSetFiles, scanFamilyIcons, mergeIconSets, syncFamilyMeta, toMetaRecords, getSvgPath, META_FILE, FamilyMetaEntry, MetaRecord } from "./iconFiles";
 
 import * as vscode from "vscode";
 
@@ -115,13 +116,13 @@ const MAX_FOLDER_DEPTH = 10;
 
 /**
  * The svg, png and jpeg files of a custom icons folder. The file name is kept as it is (the icon name is derived from it later),
- * the first folder is the family and the last folder, when there are two or more, is the category. Symbolic links are not followed.
+ * the folder itself is the family and every folder below it is a category. Symbolic links are not followed.
  */
 export const getAllSVGIcons = async (rootFolderPath: string, relative: string[] = []): Promise<PathDetails[]> => {
   if (relative.length > MAX_FOLDER_DEPTH) return [];
   const folder = path.join(rootFolderPath, ...relative);
   const entries = await fs.promises.readdir(folder, { withFileTypes: true });
-  const family = relative[0] ?? path.basename(rootFolderPath);
+  const family = path.basename(rootFolderPath) || rootFolderPath;
 
   const nested: Promise<PathDetails[]>[] = [];
   const files: PathDetails[] = [];
@@ -133,9 +134,8 @@ export const getAllSVGIcons = async (rootFolderPath: string, relative: string[] 
     }
     const extension = path.extname(entry.name).toLowerCase();
     if (!entry.isFile() || !IMAGE_EXTENSIONS.has(extension)) continue;
-    const category = relative.length > 1 && relative[relative.length - 1] !== family ? relative[relative.length - 1] : "";
     files.push({
-      category,
+      categories: relative,
       family,
       iconName: path.basename(entry.name, path.extname(entry.name)),
       extension,
@@ -207,44 +207,52 @@ const reportSkipped = (skipped: string[], notify: boolean) => {
 
 const toMetaName = (fileName: string) => fileName.trim().replace(/\s+/g, "-").toLowerCase();
 
-const LOOSE_ICON_PREFIX = ".";
+let customMetaRoot: string | undefined;
+
+/** The folder of the extension's global storage where the `_meta.json` of custom icons folders are kept. */
+export const setCustomMetaRoot = (folder: string) => { customMetaRoot = folder; };
+export const getCustomMetaRoot = () => customMetaRoot;
 
 /**
- * Reads the `_meta.json` of every top-level folder of a custom icons folder that has svgs (and of the folder itself for the svgs
- * that sit directly in it, which are one more family named after the folder). When `font-awesome.settings.writeCustomIconMeta`
- * is on, a missing or outdated file is also written (see `syncFamilyMeta`); otherwise the folders are never changed.
- * Returns the entries by `<folder>/<icon name>` (`./<icon name>` for the svgs directly in the folder)
- * so the details of the file (e.g. categories or keywords edited by hand) are used for the icons.
+ * The folder that holds the `_meta.json` of a custom icons folder: the folder itself when it already has one or when
+ * `font-awesome.settings.writeCustomIconMeta` is on, otherwise a folder of the global storage, so the user's folder is left alone.
  */
-const syncCustomMetaFiles = async (customIconsFolderPath: string): Promise<Map<string, FamilyMetaEntry>> => {
-  const byIcon = new Map<string, FamilyMetaEntry>();
-  const rootFamily = path.basename(customIconsFolderPath) || customIconsFolderPath;
-  const scanned = [
-    ...(await scanLooseIcons(customIconsFolderPath, LOOSE_ICON_PREFIX)),
-    ...(await scanFamilyIcons(customIconsFolderPath)),
-  ];
+export const getCustomMetaFolder = (customFolder: string): string => {
+  if (!customMetaRoot || Settings.writeCustomIconMeta || fs.existsSync(path.join(customFolder, META_FILE))) return customFolder;
+  const resolved = path.resolve(customFolder);
+  const hash = crypto.createHash("sha1").update(process.platform === "win32" ? resolved.toLowerCase() : resolved).digest("hex").slice(0, 8);
+  const slug = (path.basename(resolved) || "icons").replace(/[^\p{L}\p{N}._-]+/gu, "-");
+  return path.join(customMetaRoot, `${slug}-${hash}`);
+};
 
-  const perFolder = new Map<string, FamilyMetaEntry[]>();
-  for (const { family, name, folderCategories } of scanned) {
-    const categories = folderCategories.length ? folderCategories : ["others"];
-    const familyName = family === LOOSE_ICON_PREFIX ? rootFamily : family;
-    const entry: FamilyMetaEntry = {
-      name: toMetaName(name),
-      categories,
-      keywords: [...new Set([toMetaName(name), familyName.toLowerCase(), ...categories].filter(Boolean))],
-    };
-    perFolder.set(family, [...(perFolder.get(family) ?? []), entry]);
-  }
+interface CustomMeta {
+  family?: string;
+  entries: Map<string, FamilyMetaEntry>;
+}
 
-  await Promise.all(
-    [...perFolder].map(async ([family, icons]) => {
-      const isRoot = family === LOOSE_ICON_PREFIX;
-      const folder = isRoot ? customIconsFolderPath : path.join(customIconsFolderPath, family);
-      const entries = await syncFamilyMeta(folder, isRoot ? rootFamily : family, icons, Settings.writeCustomIconMeta);
-      for (const entry of entries) byIcon.set(`${family}/${entry.name}`, entry);
-    })
-  );
-  return byIcon;
+/**
+ * Reads the `_meta.json` of a custom icons folder, which is one family named after the folder; its sub-folders are the categories.
+ * A missing or outdated file is written to the global storage (see `getCustomMetaFolder`), and into the folder only when
+ * `font-awesome.settings.writeCustomIconMeta` is on. Returns the family of the file and its entries by icon name, so the details
+ * (family, categories or keywords edited by hand) are used for the icons.
+ */
+const syncCustomMetaFiles = async (customIconsFolderPath: string, svgIconPaths: PathDetails[]): Promise<CustomMeta> => {
+  const family = path.basename(customIconsFolderPath) || customIconsFolderPath;
+  const icons = svgIconPaths
+    .filter(({ extension }) => extension === ".svg")
+    .map(({ iconName, categories: folders }): FamilyMetaEntry => {
+      const categories = distinct(folders.map(toMetaName).filter(Boolean));
+      return {
+        name: toMetaName(iconName),
+        categories: categories.length ? categories : ["others"],
+        keywords: distinct([toMetaName(iconName), family.toLowerCase(), ...categories].filter(Boolean)),
+      };
+    });
+  const metaFolder = getCustomMetaFolder(customIconsFolderPath);
+  const inGlobalStorage = metaFolder !== customIconsFolderPath;
+  if (inGlobalStorage) await fs.promises.mkdir(metaFolder, { recursive: true });
+  const meta = await syncFamilyMeta(metaFolder, family, icons, inGlobalStorage || Settings.writeCustomIconMeta, { path: path.resolve(customIconsFolderPath) });
+  return { family: meta.family, entries: new Map(meta.icons.map((entry) => [entry.name, entry])) };
 };
 
 const getCustomIconSetsFromFolder = async (customIconsFolderPath: string, skipped: string[]): Promise<IconSnippet[]> => {
@@ -255,39 +263,38 @@ const getCustomIconSetsFromFolder = async (customIconsFolderPath: string, skippe
   }
   let svgIconPaths: PathDetails[];
   let metaEntries = new Map<string, FamilyMetaEntry>();
+  let metaFamily: string | undefined;
   try {
     svgIconPaths = await getAllSVGIcons(customIconsFolderPath);
-    metaEntries = await syncCustomMetaFiles(customIconsFolderPath).catch((err) => {
+    ({ family: metaFamily, entries: metaEntries } = await syncCustomMetaFiles(customIconsFolderPath, svgIconPaths).catch((err) => {
       logger.error(`Could not update the _meta.json files of ${customIconsFolderPath}`, err);
-      return metaEntries;
-    });
+      return { family: undefined, entries: metaEntries };
+    }));
   } catch (err) {
     skipped.push(`folder ${customIconsFolderPath} (${errorMessage(err)})`);
     return customIcons;
   }
 
-  for (const { family, category, iconName, filePath, extension } of svgIconPaths) {
+  for (const { family, categories: folders, iconName, filePath, extension } of svgIconPaths) {
     try {
       const svg = extension === ".svg" ? await getSVGTextFromSVGFile(filePath) : await getSVGTextFromImageFile(filePath);
       if (!svg.trim()) throw new Error("the file is empty");
 
-      const [topFolder, ...rest] = path.relative(customIconsFolderPath, filePath).split(path.sep);
-      const metaKey = `${rest.length ? topFolder : LOOSE_ICON_PREFIX}/${toMetaName(path.basename(filePath, path.extname(filePath)))}`;
-      const meta = extension === ".svg" ? metaEntries.get(metaKey) : undefined;
+      const meta = extension === ".svg" ? metaEntries.get(toMetaName(iconName)) : undefined;
       const metaCategories = meta && Array.isArray(meta.categories) && meta.categories.length ? meta.categories.map(String) : undefined;
       const metaKeywords = meta && Array.isArray(meta.keywords) && meta.keywords.length ? meta.keywords.map(String) : undefined;
 
       // The name keeps the letters of the file name (any language); the label shows it as words, e.g. "Arrow Left.svg" = arrow-left / Arrow Left.
       const name = toMetaName(iconName);
-      const familySlug = toMetaName(family) || "others";
-      const categorySlug = toMetaName(category);
+      const familySlug = toMetaName(metaFamily || family) || "others";
+      const folderCategories = distinct(folders.map(toMetaName).filter(Boolean));
       const customIcon: IconSnippet = {
         name,
         label: toLabel(iconName),
         svg,
         family: familySlug,
-        keywords: metaKeywords ?? distinct([name, familySlug, categorySlug].filter(Boolean)),
-        categories: metaCategories ?? [categorySlug || "others"],
+        keywords: metaKeywords ?? distinct([name, familySlug, ...folderCategories].filter(Boolean)),
+        categories: metaCategories ?? (folderCategories.length ? folderCategories : ["others"]),
       };
       // An icon made from a png or jpeg has no svg file to edit.
       if (extension === ".svg") customIconFiles.set(customIcon, filePath);
@@ -322,11 +329,28 @@ const toCustomIcon = (icon: Record<string, any>): IconSnippet | undefined => {
   return customIcon;
 };
 
+/**
+ * Removes the `_meta.json` folders of the global storage that no longer belong to a custom icons folder that exists:
+ * the folder was deleted, is not a folder any more, or was removed from the settings. Files inside the user's folders are never touched.
+ */
+const pruneCustomMeta = async () => {
+  if (!customMetaRoot) return;
+  const isFolder = (folder: string) => { try { return fs.statSync(folder).isDirectory(); } catch { return false; } };
+  const keep = new Set(Settings.customIconsFolderPaths.filter(isFolder).map((folder) => path.basename(getCustomMetaFolder(folder))));
+  const entries = await fs.promises.readdir(customMetaRoot, { withFileTypes: true }).catch(() => []);
+  await Promise.all(
+    entries
+      .filter((entry) => entry.isDirectory() && !keep.has(entry.name))
+      .map((entry) => fs.promises.rm(path.join(customMetaRoot!, entry.name), { recursive: true, force: true }))
+  );
+};
+
 /** Each folder is loaded on its own, so one broken folder never hides the others. */
 const getCustomIconSets = async (notify: boolean): Promise<IconSnippet[]> => {
   const skipped: string[] = [];
 
   const folderIcons = await Promise.all(Settings.customIconsFolderPaths.map((folder) => getCustomIconSetsFromFolder(folder, skipped)));
+  await pruneCustomMeta().catch((err) => logger.error("Could not remove the _meta.json files of custom icons folders that are gone", err));
   const icons = folderIcons.flat().flatMap((icon) => {
     const customIcon = toCustomIcon(icon);
     if (!customIcon) skipped.push(`${typeof icon?.name === "string" && icon.name ? icon.name : "an icon"} (a name and an svg are required)`);

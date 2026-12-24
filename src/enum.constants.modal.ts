@@ -35,7 +35,8 @@ export enum Commands {
 
 export interface PathDetails {
     family: string;
-    category: string;
+    /** The folders between the custom icons folder and the file, outermost first. */
+    categories: string[];
     iconName: string;
     extension: string;
     filePath: string;

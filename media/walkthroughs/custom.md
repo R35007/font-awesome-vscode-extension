@@ -1,6 +1,6 @@
 ## Add your own icons
 
-Add a folder with `.svg`, `.png` or `.jpeg` icons. Each folder inside it becomes an icon family in the view.
+Add a folder with `.svg`, `.png` or `.jpeg` icons. The folder is an icon family in the view, and each folder inside it is a category.
 
 [Add a custom icons folder](command:font-awesome.addCustomIconsFolder)
 

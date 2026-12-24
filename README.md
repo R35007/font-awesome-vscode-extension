@@ -74,10 +74,11 @@ Your icons show up in the gallery automatically.
 
 ### Folder rules
 
-- Each top-level folder is an icon family
-- Icons directly in the added folder form one more family, named after the folder
-- An optional `_meta.json` adds `categories` and `keywords`
-- Folders stay untouched unless `font-awesome.settings.writeCustomIconMeta` is on
+- The added folder is the icon family, named after the folder
+- Every folder below it is a category (`my-icons/arrows/thin/up.svg` → family `my-icons`, categories `arrows` and `thin`)
+- Icons directly in the added folder go to the **others** category
+- An optional `_meta.json` in the added folder adds `categories` and `keywords`
+- Without one, the file is created in the extension's global storage and opened by **Edit Icons Meta Details**; the folder stays untouched unless `font-awesome.settings.writeCustomIconMeta` is on
 
 ### Icon format
 
@@ -148,7 +149,7 @@ The **Font Awesome Icons** MCP server lets AI chat look up real icons instead of
 | `font-awesome.settings.pngDimensions`              | Width and height of the saved `.png`                 |
 | `font-awesome.settings.fillColor`                  | SVG fill color when converting an image              |
 | `font-awesome.settings.customIconsFolderPaths`     | Folders with your custom icons                       |
-| `font-awesome.settings.writeCustomIconMeta`        | Create and update `_meta.json` in custom folders     |
+| `font-awesome.settings.writeCustomIconMeta`        | Keep `_meta.json` inside custom folders     |
 
 ## 🩺 Troubleshooting
 

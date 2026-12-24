@@ -6,9 +6,9 @@ import IconCollectionStore, { SYNCED_FAVORITES_KEY } from './IconCollectionStore
 import LocalStorageService from './LocalStorageService';
 import { Settings } from './Settings';
 import { Commands, IconSnippet } from './enum.constants.modal';
-import { getIconFamilies, isFamilyDisabled } from './utilities';
+import { getIconFamilies, isFamilyDisabled, setCustomMetaRoot, getCustomMetaRoot, getCustomMetaFolder } from './utilities';
 import { getSnippet, hasSnippet, toLabel } from './iconSnippets';
-import { readIconSvgs, ICONS_FOLDER, META_FILE, setErrorReporter } from './iconFiles';
+import { readIconSvgs, ICONS_FOLDER, META_FILE, parseMetaFile, setErrorReporter } from './iconFiles';
 import { registerIconsMcpServer } from './mcp/IconsMcpServer';
 import { logger } from './logger';
 
@@ -17,6 +17,7 @@ let pendingFlush: (() => Promise<void>) | undefined;
 
 export async function activate(context: vscode.ExtensionContext) {
     setErrorReporter((message) => logger.error(message));
+    setCustomMetaRoot(path.join(context.globalStorageUri.fsPath, 'custom-meta'));
     context.subscriptions.push({ dispose: () => logger.dispose() });
     context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_LOG, () => logger.show()));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.OPEN_WALKTHROUGH, () =>
@@ -122,21 +123,27 @@ export async function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(vscode.commands.registerCommand(Commands.EDIT_ICON_META, async () => {
         type MetaItem = vscode.QuickPickItem & { metaFile?: string };
         const items: MetaItem[] = [];
-        const addFamilies = async (root: string, source: string) => {
+        const addBuiltInFamilies = async (root: string) => {
             const folders = await fs.promises.readdir(root, { withFileTypes: true }).catch(() => []);
-            const found = folders
+            items.push(...folders
                 .filter((folder) => folder.isDirectory() && fs.existsSync(path.join(root, folder.name, META_FILE)))
                 .sort((a, b) => a.name.localeCompare(b.name))
-                .map((folder) => ({ label: toLabel(folder.name), description: source, detail: path.join(root, folder.name, META_FILE), metaFile: path.join(root, folder.name, META_FILE) }));
-            const rootMeta = path.join(root, META_FILE);
-            if (fs.existsSync(rootMeta)) found.unshift({ label: toLabel(path.basename(root) || root), description: source, detail: rootMeta, metaFile: rootMeta });
-            items.push(...found);
+                .map((folder) => ({ label: toLabel(folder.name), description: "Built-in", detail: path.join(root, folder.name, META_FILE), metaFile: path.join(root, folder.name, META_FILE) })));
         };
-        await addFamilies(ICONS_FOLDER, "Built-in");
-        for (const customFolder of Settings.customIconsFolderPaths) await addFamilies(customFolder, "Custom");
+        // The custom meta files are written while the icons load, so wait for the first load.
+        await iconsView.whenLoaded;
+        await addBuiltInFamilies(ICONS_FOLDER);
+        for (const customFolder of Settings.customIconsFolderPaths) {
+            const metaFile = path.join(getCustomMetaFolder(customFolder), META_FILE);
+            if (fs.existsSync(metaFile)) {
+                const fallback = path.basename(customFolder) || customFolder;
+                const family = await fs.promises.readFile(metaFile, 'utf8').then((text) => parseMetaFile(JSON.parse(text), fallback).family).catch(() => fallback);
+                items.push({ label: family, description: "Custom", detail: metaFile, metaFile });
+            }
+        }
 
         if (!items.length) {
-            vscode.window.showInformationMessage("There are no icon families with a _meta.json file. For custom icon folders, turn on font-awesome.settings.writeCustomIconMeta to have the files created.");
+            vscode.window.showInformationMessage("There are no icon families with a _meta.json file.");
             return;
         }
 
@@ -156,7 +163,7 @@ export async function activate(context: vscode.ExtensionContext) {
             const relative = path.relative(path.resolve(folder), file);
             return !!relative && !relative.startsWith("..") && !path.isAbsolute(relative);
         };
-        if (![ICONS_FOLDER, ...Settings.customIconsFolderPaths].some(isInside)) return;
+        if (![ICONS_FOLDER, getCustomMetaRoot(), ...Settings.customIconsFolderPaths].some((folder) => !!folder && isInside(folder))) return;
         try {
             await iconsView.refreshView();
         } catch (error) {
