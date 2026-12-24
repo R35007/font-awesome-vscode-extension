@@ -477,6 +477,7 @@ export const bindEvents = () => {
   bindSelectedIcon();
   bindIconsList();
   bindExtensionMessages();
+  dom.addFolderBtn.addEventListener("click", () => post("STATUS_ACTION", { key: "browseCustomIconsFolder" }));
   bindScrollToTop();
   post("WEBVIEW_READY");
 };

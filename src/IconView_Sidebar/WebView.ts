@@ -244,12 +244,10 @@ export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconS
     <div id="empty-state" class="empty-state" role="status" hidden>
       <span id="empty-state-icon" class="empty-state-icon" aria-hidden="true"></span>
       <p>No icons found</p>
-      <p class="empty-state-hint">Try a different search or change the filters.</p>
+      <p class="empty-state-hint">Try a different search or change the filters, or add your own icons.</p>
+      <button type="button" id="add-custom-folder-btn" class="empty-state-action">Add custom icons folder</button>
     </div>
     <div id="icon-tooltip" popover="manual" role="tooltip"></div>
-    <footer>
-      <div>Please click <a href="https://fontawesome.com/search?m=free&amp;o=r">here</a> to search for more icons</div>
-    </footer>
     <button type="button" id="scroll-to-top" class="scroll-to-top" title="Scroll to top" aria-label="Scroll to top" hidden>
       <svg aria-hidden="true" viewBox="0 0 16 16"><path d="M8 13V3M4 7l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
       Top

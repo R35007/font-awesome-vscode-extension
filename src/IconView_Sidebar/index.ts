@@ -474,8 +474,9 @@ export class IconsView implements vscode.WebviewViewProvider {
         break;
       }
       case Action.STATUS_ACTION: {
-        const command = STATUS_ACTION_COMMANDS[data.payload?.key];
-        if (command) await vscode.commands.executeCommand(command);
+        const key = data.payload?.key;
+        if (key === "browseCustomIconsFolder") await vscode.commands.executeCommand(Commands.ADD_CUSTOM_ICONS_FOLDER, { browse: true });
+        else if (STATUS_ACTION_COMMANDS[key]) await vscode.commands.executeCommand(STATUS_ACTION_COMMANDS[key]);
         break;
       }
       case Action.GET_ICON_SVGS: {

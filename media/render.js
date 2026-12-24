@@ -26,6 +26,7 @@ export const dom = {
   list: $("icons-list"),
   emptyState: $("empty-state"),
   emptyIcon: $("empty-state-icon"),
+  addFolderBtn: $("add-custom-folder-btn"),
   family: $("icon-family"),
   category: $("icon-category"),
   categoryCount: $("category-count"),

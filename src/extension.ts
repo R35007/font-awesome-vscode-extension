@@ -175,7 +175,7 @@ export async function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(vscode.commands.registerCommand(Commands.CLEAR_FAVORITES, () => iconsView.clearFavorites()));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.CLEAR_FILTERS, () => iconsView.clearFilters()));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.CLEAR_RECENT_ICONS, () => iconsView.clearRecentIcons()));
-    context.subscriptions.push(vscode.commands.registerCommand(Commands.ADD_CUSTOM_ICONS_FOLDER, async () => {
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.ADD_CUSTOM_ICONS_FOLDER, async (options?: { browse?: boolean }) => {
         const configuration = Settings.iconsConfiguration;
         const paths = configuration.get<string[]>('customIconsFolderPaths', []);
         const normalize = (value: string) => {
@@ -207,7 +207,7 @@ export async function activate(context: vscode.ExtensionContext) {
         quickPick.items = toItems();
 
         // Closing the picker (Escape) cancels, so the removals made with the trash icon are only applied when confirmed.
-        const action = await new Promise<"browse" | "save" | "cancel">((resolve) => {
+        const action = options?.browse ? "browse" : await new Promise<"browse" | "save" | "cancel">((resolve) => {
             quickPick.onDidTriggerItemButton(({ item }) => {
                 next = next.filter((value) => value !== item.folderPath);
                 quickPick.items = toItems();

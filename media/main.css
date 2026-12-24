@@ -1185,10 +1185,6 @@ input[type="range"] {
   }
 }
 
-footer {
-  margin: 1rem;
-}
-
 .scroll-to-top {
   position: fixed;
   right: 1rem;
@@ -1233,6 +1229,26 @@ footer {
 
   .empty-state-hint {
     opacity: 0.8;
+  }
+
+  .empty-state-action {
+    margin-top: 0.75rem;
+    padding: 6px 12px;
+    border: 1px solid var(--vscode-button-border, transparent);
+    border-radius: 2px;
+    background: var(--vscode-button-background);
+    color: var(--vscode-button-foreground);
+    font: inherit;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--vscode-button-hoverBackground);
+    }
+
+    &:focus-visible {
+      outline: 1px solid var(--vscode-focusBorder);
+      outline-offset: 2px;
+    }
   }
 }
 
