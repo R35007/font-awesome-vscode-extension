@@ -107,6 +107,7 @@ a:focus-visible,
 /* ---------- Icons list ---------- */
 
 .icons-list {
+  --icon-box-size: var(--icon-size);
   list-style: none;
   display: flex;
   flex-wrap: wrap;
@@ -152,13 +153,22 @@ a:focus-visible,
 
 
   .icon {
-    width: var(--icon-size);
-    height: var(--icon-size);
-    min-width: var(--icon-size);
-    min-height: var(--icon-size);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: var(--icon-box-size);
+    height: var(--icon-box-size);
+    min-width: var(--icon-box-size);
+    min-height: var(--icon-box-size);
     border-radius: 4px;
     fill: currentColor;
     pointer-events: none;
+
+    > svg {
+      display: block;
+      width: var(--icon-size);
+      height: var(--icon-size);
+    }
 
     /* Placeholder and fade-in while the svg file is read; only with motion allowed. */
     @media (prefers-reduced-motion: no-preference) {
@@ -168,7 +178,7 @@ a:focus-visible,
         animation: icon-pulse 1.2s ease-in-out infinite;
       }
 
-      &.icon--reveal svg {
+      &.icon--reveal {
         animation: icon-reveal 0.3s ease-out both;
       }
     }
@@ -239,11 +249,11 @@ a:focus-visible,
 
   &.icons-list--grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(max(80px, calc(var(--icon-size) + 40px)), 100%), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(max(80px, calc(var(--icon-box-size) + 40px)), 100%), 1fr));
 
     /* Wider views (above the mobile breakpoint) get roomier columns. */
     @media (min-width: 601px) {
-      grid-template-columns: repeat(auto-fit, minmax(min(max(120px, calc(var(--icon-size) + 40px)), 100%), 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(max(120px, calc(var(--icon-box-size) + 40px)), 100%), 1fr));
     }
     .icon-item {
       justify-content: space-evenly;
@@ -259,7 +269,7 @@ a:focus-visible,
   &.icons-list--icon-only {
     --icon-padding: 1rem;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(calc(var(--icon-size) + var(--icon-padding) * 2), 100%), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(calc(var(--icon-box-size) + var(--icon-padding) * 2), 100%), 1fr));
 
     .icon-item {
       padding: var(--icon-padding);
@@ -312,46 +322,44 @@ a:focus-visible,
 @keyframes icon-reveal {
   from {
     opacity: 0;
-    scale: 0.7;
+    transform: scale(0.7);
   }
 }
 
 /* ---------- Icon animations (the Font Awesome 7.3 animations, applied to the icons of the list and the selected icon) ---------- */
 
 html[data-icon-animation] {
-  /* Small amplitudes so an animated icon stays inside its card. */
-  --icon-animation-perspective: 8em;
-  --fa-bounce-height: 4px;
-  --fa-bounce-anticipation: 1px;
+  --icon-animation-space: 1.45;
+  --icon-animation-perspective: 2em;
+  --fa-bounce-height: 0.12em;
+  --fa-bounce-anticipation: 0.02em;
   --fa-bounce-rebound: 0.5;
-  --fa-bounce-start-scale-x: 1.02;
-  --fa-bounce-start-scale-y: 0.98;
-  --fa-bounce-jump-scale-x: 0.98;
-  --fa-bounce-jump-scale-y: 1.04;
-  --fa-bounce-land-scale-x: 1.02;
-  --fa-bounce-land-scale-y: 0.98;
-  --fa-beat-fade-scale: 1.06;
-  --fa-beat-fade-opacity: 0.5;
-  --fa-float-height: 3px;
-  --fa-float-drift: 1px;
+  --fa-bounce-start-scale-x: 1.15;
+  --fa-bounce-start-scale-y: 0.85;
+  --fa-bounce-jump-scale-x: 0.85;
+  --fa-bounce-jump-scale-y: 1.15;
+  --fa-bounce-land-scale-x: 1.15;
+  --fa-bounce-land-scale-y: 0.85;
+  --fa-float-height: 0.12em;
+  --fa-float-drift: 0.02em;
   --fa-float-squash-x: 1;
   --fa-float-squash-y: 1;
-  --fa-float-stretch-x: 1;
-  --fa-float-stretch-y: 1;
-  --fa-buzz-distance: 1.5px;
-  --fa-swing-angle: 10deg;
-  --fa-wag-angle: 8deg;
-  --fa-jello-scale-x: 1.06;
-  --fa-jello-scale-y: 1.05;
+  --fa-float-stretch-x: 0.84;
+  --fa-float-stretch-y: 1.16;
+  --fa-buzz-distance: 0.1em;
+  --fa-swing-angle: 22deg;
+  --fa-wag-angle: 12deg;
+  --fa-jello-scale-x: 1.3;
+  --fa-jello-scale-y: 1.3;
 }
 
-html[data-icon-animation="beat"] { --icon-animation-name: fa-beat; --fa-animation-duration: 1s; --fa-animation-timing: ease-in-out; }
+html[data-icon-animation="beat"] { --icon-animation-name: fa-beat; --icon-animation-space: 1.6; --fa-animation-duration: 1s; --fa-animation-timing: ease-in-out; }
 html[data-icon-animation="beat-fade"] { --icon-animation-name: fa-beat-fade; --fa-animation-duration: 1s; --fa-animation-timing: ease-in-out; }
-html[data-icon-animation="fade"] { --icon-animation-name: fa-fade; --fa-animation-duration: 1s; --fa-animation-timing: ease-in-out; }
-html[data-icon-animation="bounce"] { --icon-animation-name: fa-bounce; --fa-animation-duration: 1s; --fa-animation-timing: cubic-bezier(0.28, 0.84, 0.42, 1); }
+html[data-icon-animation="fade"] { --icon-animation-name: fa-fade; --icon-animation-space: 1; --fa-animation-duration: 1s; --fa-animation-timing: ease-in-out; }
+html[data-icon-animation="bounce"] { --icon-animation-name: fa-bounce; --icon-animation-space: 1.65; --fa-animation-duration: 1s; --fa-animation-timing: cubic-bezier(0.28, 0.84, 0.42, 1); }
 html[data-icon-animation="flip"] { --icon-animation-name: fa-flip; --fa-animation-duration: 1.5s; --fa-animation-timing: ease-in-out; }
 html[data-icon-animation="flip-360"] { --icon-animation-name: fa-flip-360; --fa-animation-duration: 1s; --fa-animation-timing: ease-in-out; }
-html[data-icon-animation="shake"] { --icon-animation-name: fa-shake; --fa-animation-duration: 0.75s; --fa-animation-timing: ease-in-out; }
+html[data-icon-animation="shake"] { --icon-animation-name: fa-shake; --icon-animation-space: 1.6; --fa-animation-duration: 0.75s; --fa-animation-timing: ease-in-out; }
 html[data-icon-animation="spin"] { --icon-animation-name: fa-spin; --fa-animation-duration: 2s; --fa-animation-timing: linear; }
 html[data-icon-animation="spin-reverse"] { --icon-animation-name: fa-spin; --fa-animation-duration: 2s; --fa-animation-timing: linear; --fa-animation-direction: reverse; }
 html[data-icon-animation="spin-pulse"] { --icon-animation-name: fa-spin; --fa-animation-duration: 1s; --fa-animation-timing: steps(8); }
@@ -359,21 +367,31 @@ html[data-icon-animation="spin-snap"] { --icon-animation-name: fa-spin-snap; --f
 html[data-icon-animation="spin-snap-4"] { --icon-animation-name: fa-spin-snap-4; --fa-animation-duration: 2.4s; --fa-animation-timing: linear; }
 html[data-icon-animation="spin-snap-8"] { --icon-animation-name: fa-spin-snap-8; --fa-animation-duration: 4s; --fa-animation-timing: linear; }
 html[data-icon-animation="buzz"] { --icon-animation-name: fa-buzz; --fa-animation-duration: 0.6s; --fa-animation-timing: linear; }
-html[data-icon-animation="float"] { --icon-animation-name: fa-float; --fa-animation-duration: 3s; --fa-animation-timing: ease-in-out; }
+html[data-icon-animation="float"] { --icon-animation-name: fa-float; --icon-animation-space: 1.65; --fa-animation-duration: 3s; --fa-animation-timing: ease-in-out; }
 html[data-icon-animation="jello"] { --icon-animation-name: fa-jello; --fa-animation-duration: 0.9s; --fa-animation-timing: ease-out; }
-html[data-icon-animation="swing"] { --icon-animation-name: fa-swing; --fa-animation-duration: 1.2s; --fa-animation-timing: ease-out; --icon-animation-origin: top center; }
-html[data-icon-animation="wag"] { --icon-animation-name: fa-wag; --fa-animation-duration: 0.9s; --fa-animation-timing: ease-out; --icon-animation-origin: bottom center; }
+html[data-icon-animation="swing"] { --icon-animation-name: fa-swing; --icon-animation-space: 1.8; --fa-animation-duration: 1.2s; --fa-animation-timing: ease-out; --icon-animation-origin: top center; }
+html[data-icon-animation="wag"] { --icon-animation-name: fa-wag; --icon-animation-space: 1.8; --fa-animation-duration: 0.9s; --fa-animation-timing: ease-out; --icon-animation-origin: bottom center; }
 
-/* The cards animate only while hovered or selected. The Font Awesome keyframes size their perspective, bounce height and so on in `em`, so 1em has to be the size of the icon. */
 @media (prefers-reduced-motion: no-preference) {
   html:not(.reduce-motion)[data-icon-animation]:not([data-icon-animation="none"]) {
-    .icons-list .icon-item:is(:hover, .selected) .icon,
+    .icons-list {
+      --icon-box-size: calc(var(--icon-size) * var(--icon-animation-space));
+    }
+
+    .selected-icon-image svg {
+      width: min(70%, calc(100% / var(--icon-animation-space)));
+      height: auto;
+      aspect-ratio: 1;
+      padding: 0;
+    }
+
+    .icons-list .icon-item:is(:hover, .selected) .icon > svg,
     .selected-icon-image svg {
       animation: var(--icon-animation-name) var(--fa-animation-duration) var(--fa-animation-timing) var(--fa-animation-direction, normal) infinite;
       transform-origin: var(--icon-animation-origin, center);
     }
 
-    .icons-list .icon-item:is(:hover, .selected) .icon {
+    .icons-list .icon-item:is(:hover, .selected) .icon > svg {
       font-size: var(--icon-size);
     }
 
@@ -385,8 +403,8 @@ html[data-icon-animation="wag"] { --icon-animation-name: fa-wag; --fa-animation-
 
 @keyframes fa-beat {
   0%, 90%, 100% { transform: scale(1); }
-  25%, 65% { transform: scale(1.08); }
-  45% { transform: scale(1.05); }
+  25%, 65% { transform: scale(1.5625); }
+  45% { transform: scale(1.4884); }
 }
 
 @keyframes fa-bounce {
@@ -400,9 +418,9 @@ html[data-icon-animation="wag"] { --icon-animation-name: fa-wag; --fa-animation-
 }
 
 @keyframes fa-fade {
-  0% { opacity: 1; transform: scale(1); animation-timing-function: cubic-bezier(0.2, 0, 0.4, 1); }
-  40% { opacity: var(--fa-fade-opacity, 0.4); transform: scale(0.98); animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1); }
-  100% { opacity: 1; transform: scale(1); }
+  0% { opacity: 1; animation-timing-function: cubic-bezier(0.2, 0, 0.4, 1); }
+  40% { opacity: var(--fa-fade-opacity, 0.4); animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1); }
+  100% { opacity: 1; }
 }
 
 @keyframes fa-beat-fade {
@@ -414,23 +432,32 @@ html[data-icon-animation="wag"] { --icon-animation-name: fa-wag; --fa-animation-
 }
 
 @keyframes fa-flip {
-  0% { transform: perspective(var(--icon-animation-perspective)) rotate3d(var(--fa-flip-x, 0), var(--fa-flip-y, 1), var(--fa-flip-z, 0), 0deg); }
-  35%, 65% { transform: perspective(var(--icon-animation-perspective)) rotate3d(var(--fa-flip-x, 0), var(--fa-flip-y, 1), var(--fa-flip-z, 0), calc(var(--fa-flip-angle, -360deg) * 0.5)); }
-  100% { transform: perspective(var(--icon-animation-perspective)) rotate3d(var(--fa-flip-x, 0), var(--fa-flip-y, 1), var(--fa-flip-z, 0), var(--fa-flip-angle, -360deg)); }
+  0% { transform: perspective(var(--icon-animation-perspective)) scale(1) rotateY(0deg); animation-timing-function: cubic-bezier(0.2, 0, 0.4, 1); }
+  8% { transform: perspective(var(--icon-animation-perspective)) scale(0.95) rotateY(0deg); animation-timing-function: cubic-bezier(0.33, 0, 0.66, 0.33); }
+  35% { transform: perspective(var(--icon-animation-perspective)) scale(1) rotateY(-216deg); animation-timing-function: linear; }
+  65% { transform: perspective(var(--icon-animation-perspective)) scale(1) rotateY(-180deg); animation-timing-function: cubic-bezier(0.33, 0.66, 0.66, 1); }
+  92% { transform: perspective(var(--icon-animation-perspective)) scale(1) rotateY(-374.4deg); animation-timing-function: cubic-bezier(0.33, 0, 0.66, 1); }
+  100% { transform: perspective(var(--icon-animation-perspective)) scale(1) rotateY(-360deg); }
 }
 
 @keyframes fa-flip-360 {
-  0% { transform: perspective(var(--icon-animation-perspective)) rotate3d(var(--fa-flip-x, 0), var(--fa-flip-y, 1), var(--fa-flip-z, 0), 0deg); }
-  100% { transform: perspective(var(--icon-animation-perspective)) rotate3d(var(--fa-flip-x, 0), var(--fa-flip-y, 1), var(--fa-flip-z, 0), var(--fa-flip-angle, -360deg)); }
+  0% { transform: perspective(var(--icon-animation-perspective)) scale(1) rotateY(0deg); animation-timing-function: cubic-bezier(0.2, 0, 0.4, 1); }
+  8% { transform: perspective(var(--icon-animation-perspective)) scale(0.95) rotateY(0deg); animation-timing-function: cubic-bezier(0.33, 0, 0.66, 0.33); }
+  50% { transform: perspective(var(--icon-animation-perspective)) scale(1) rotateY(-216deg); animation-timing-function: cubic-bezier(0.33, 0.66, 0.66, 1); }
+  80% { transform: perspective(var(--icon-animation-perspective)) scale(1) rotateY(-374.4deg); animation-timing-function: cubic-bezier(0.33, 0, 0.66, 1); }
+  100% { transform: perspective(var(--icon-animation-perspective)) scale(1) rotateY(-360deg); }
 }
 
 @keyframes fa-shake {
-  0%, 100% { transform: rotate(0deg); }
-  10% { transform: rotate(12deg); }
-  25% { transform: rotate(-9deg); }
-  40% { transform: rotate(6deg); }
-  55% { transform: rotate(-4deg); }
-  70% { transform: rotate(2deg); }
+  0% { transform: rotate(0deg); animation-timing-function: cubic-bezier(0.2, 0, 0.8, 1); }
+  8% { transform: rotate(35deg) translateX(0.03em); animation-timing-function: cubic-bezier(0.3, 0, 0.7, 1); }
+  20% { transform: rotate(-22deg) translateX(-0.03em); animation-timing-function: cubic-bezier(0.3, 0, 0.7, 1); }
+  35% { transform: rotate(15deg) translateX(0.03em); animation-timing-function: cubic-bezier(0.3, 0, 0.7, 1); }
+  50% { transform: rotate(-9deg); animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1); }
+  65% { transform: rotate(5deg); animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1); }
+  78% { transform: rotate(-3deg); animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1); }
+  90% { transform: rotate(1deg); animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
+  100% { transform: rotate(0deg); }
 }
 
 @keyframes fa-spin {
@@ -688,7 +715,7 @@ main:has(.icons-list--transitioning) {
     height: 80%;
     padding: 0.5rem;
     border-radius: 4px;
-    transition: all 0.2s linear;
+    transition: color 0.2s linear, background-color 0.2s linear, border-color 0.2s linear;
   }
 
   &:hover {
@@ -1705,7 +1732,7 @@ html.reduce-motion {
       animation: none;
     }
 
-    .icon.icon--reveal svg {
+    .icon.icon--reveal {
       animation: none;
     }
   }

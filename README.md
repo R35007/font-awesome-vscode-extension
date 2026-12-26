@@ -13,7 +13,6 @@
 
 <img src="https://raw.githubusercontent.com/R35007/Assets/main/Font_Awesome/demo_v7.gif" width="100%" alt="Font Awesome extension preview" />
 
-
 ## Features
 
 - 🎨 **50,000+ icons**: Browse Font Awesome 5–7 and many popular icon libraries.
@@ -24,12 +23,13 @@
 - 🖱️ **Quick copy**: Right-click an icon to choose an available snippet.
 - 💾 **Save icons**: Export icons as PNG, SVG, JSX, TSX or ZIP.
 - 🖼️ **Image to SVG**: Convert PNG and JPG images to SVG or Base64.
-- ⭐ **Favorites and recents**: Save favorites and revisit your 20 most recent icons.
+- ⭐ **Favorites and recent**: Save favorites and revisit your 20 most recent icons.
 - 📂 **Custom icons**: Add icons from your own folders, archives or objects.
 - 🗂️ **Icon families**: Enable or disable families in the gallery and suggestions.
 - ⚡ **Editor suggestions**: Type `fa:` and press `Ctrl+Space` to insert icon snippets.
 - ⌨️ **Keyboard friendly**: Navigate, copy, insert and favorite icons using the keyboard.
 - 🔃 **Sorting and labels**: Sort by featured or name, and show names or category badges.
+- ✨ **Animation previews**: Choose an animation to preview on hover or selection; icons keep their chosen size with room for motion.
 - ⚙️ **Easy settings**: Adjust extension options from the view title menu.
 
 ## ⚡ Snippets
@@ -44,20 +44,20 @@ fa:<icon-name>:<icon-library>:<snippet-type>
 - **Library names**: lowercase, hyphenated, no spaces
 - **Ranking**: exact name matches come first
 - **Languages**: JS, TS, React, Vue, Svelte, Astro, HTML, PHP, Markdown, SVG, CSS and more (`font-awesome.settings.snippetSuggestionLanguages`)
-- **Turn off**:  **Show Suggestions** in the view title menu, or `font-awesome.settings.showSnippetSuggestion`
+- **Turn off**: **Show Suggestions** in the view title menu, or `font-awesome.settings.showSnippetSuggestion`
 
 ### Snippet types
 
 Output for **heart** from **Font Awesome 7 - solid**:
 
-| Type     | Inserted code                                      |
-| -------- | -------------------------------------------------- |
-| `class`  | `fa-solid fa-heart`                                |
-| `html`   | `<i class="fa-solid fa-heart"></i>`                |
-| `react`  | `<FontAwesomeIcon icon="fa-solid fa-heart" />`     |
-| `vue`    | `<font-awesome-icon icon="fa-solid fa-heart" />`   |
-| `svg`    | Inline `<svg>` markup, no dependency               |
-| `base64` | `data:image/svg+xml;base64,...`                    |
+| Type     | Inserted code                                    |
+| -------- | ------------------------------------------------ |
+| `class`  | `fa-solid fa-heart`                              |
+| `html`   | `<i class="fa-solid fa-heart"></i>`              |
+| `react`  | `<FontAwesomeIcon icon="fa-solid fa-heart" />`   |
+| `vue`    | `<font-awesome-icon icon="fa-solid fa-heart" />` |
+| `svg`    | Inline `<svg>` markup, no dependency             |
+| `base64` | `data:image/svg+xml;base64,...`                  |
 
 - The right-click menu also has `name`, `TSX`, `JSX` and `Unicode`
 - `react` and `vue` need Font Awesome 7 packages and `library.add(faHeart)`
@@ -111,11 +111,11 @@ Drop an `.svg` into `icons/<family>/` and reload. No `_meta.json` entry needed.
 
 The **Font Awesome Icons** MCP server lets AI chat look up real icons instead of guessing. VS Code asks you to trust it on first start. Check it with **MCP: List Servers**.
 
-| Tool                                   | What it does                                                                             |
-| -------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `fa_search_icons`                      | Finds icons by `name` and returns snippets. Optional `family`, `category`, `snippetType`, `offset` |
+| Tool                                   | What it does                                                                                                    |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `fa_search_icons`                      | Finds icons by `name` and returns snippets. Optional `family`, `category`, `snippetType`, `offset`              |
 | `fa_show_icons`                        | Shows a visual icon gallery in chat with **Copy SVG** buttons. Optional `family`, `category`, `limit`, `offset` |
-| `fa_list_icon_families_and_categories` | Lists families and categories                                                            |
+| `fa_list_icon_families_and_categories` | Lists families and categories                                                                                   |
 
 - Just ask for an icon in chat
 - Max 5 icons per `fa_search_icons` call, use `offset` to page
@@ -124,12 +124,12 @@ The **Font Awesome Icons** MCP server lets AI chat look up real icons instead of
 
 ### Autocomplete in MCP clients
 
-| Item                                                                | Returns                           |
-| ------------------------------------------------------------------- | --------------------------------- |
-| Prompt `fa_find_icon` (`name`, `family`, `category`, `snippetType`) | Up to 5 matching snippets         |
-| `fontawesome-icons:///{family}/{category}.json`                     | Icons of a category               |
-| `fontawesome-icons:///{family}/{category}/{iconName}.json`          | One icon with details             |
-| `fontawesome-icons:///{family}/{category}/{iconName}.{snippetType}` | Exact snippet, e.g. `heart.svg`   |
+| Item                                                                | Returns                         |
+| ------------------------------------------------------------------- | ------------------------------- |
+| Prompt `fa_find_icon` (`name`, `family`, `category`, `snippetType`) | Up to 5 matching snippets       |
+| `fontawesome-icons:///{family}/{category}.json`                     | Icons of a category             |
+| `fontawesome-icons:///{family}/{category}/{iconName}.json`          | One icon with details           |
+| `fontawesome-icons:///{family}/{category}/{iconName}.{snippetType}` | Exact snippet, e.g. `heart.svg` |
 
 - Use category `all` to search every category
 - Copilot chat uses the tools, not MCP prompts or resources
@@ -137,19 +137,19 @@ The **Font Awesome Icons** MCP server lets AI chat look up real icons instead of
 
 ## ⚙️ Settings
 
-| Setting                                            | Description                                          |
-| -------------------------------------------------- | ---------------------------------------------------- |
-| `font-awesome.settings.showSnippetSuggestion`      | Show suggestions when typing `fa:`                   |
-| `font-awesome.settings.snippetSuggestionLanguages` | Language IDs where `fa:` suggests icons              |
-| `font-awesome.settings.showIconHover`              | Show icon details on hover or focus                  |
-| `font-awesome.settings.showAnimations`             | Show view animations                                 |
-| `font-awesome.settings.disabledIconFamilies`       | Families to hide from the view and suggestions       |
-| `font-awesome.settings.enableMcpServer`            | Enable the AI chat MCP server                        |
-| `font-awesome.settings.pngIconColor`               | Icon color when saving as `.png`                     |
-| `font-awesome.settings.pngDimensions`              | Width and height of the saved `.png`                 |
-| `font-awesome.settings.fillColor`                  | SVG fill color when converting an image              |
-| `font-awesome.settings.customIconsFolderPaths`     | Folders with your custom icons                       |
-| `font-awesome.settings.writeCustomIconMeta`        | Keep `_meta.json` inside custom folders     |
+| Setting                                            | Description                                    |
+| -------------------------------------------------- | ---------------------------------------------- |
+| `font-awesome.settings.showSnippetSuggestion`      | Show suggestions when typing `fa:`             |
+| `font-awesome.settings.snippetSuggestionLanguages` | Language IDs where `fa:` suggests icons        |
+| `font-awesome.settings.showIconHover`              | Show icon details on hover or focus            |
+| `font-awesome.settings.showAnimations`             | Show view animations                           |
+| `font-awesome.settings.disabledIconFamilies`       | Families to hide from the view and suggestions |
+| `font-awesome.settings.enableMcpServer`            | Enable the AI chat MCP server                  |
+| `font-awesome.settings.pngIconColor`               | Icon color when saving as `.png`               |
+| `font-awesome.settings.pngDimensions`              | Width and height of the saved `.png`           |
+| `font-awesome.settings.fillColor`                  | SVG fill color when converting an image        |
+| `font-awesome.settings.customIconsFolderPaths`     | Folders with your custom icons                 |
+| `font-awesome.settings.writeCustomIconMeta`        | Keep `_meta.json` inside custom folders        |
 
 ## 🩺 Troubleshooting
 

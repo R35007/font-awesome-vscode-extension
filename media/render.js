@@ -490,11 +490,12 @@ const setSpacers = (top, bottom) => {
 
 const layoutKeyOf = () => {
   const { display } = getComputedStyle(dom.list);
-  if (display !== "grid") return display;
+  const iconBoxSize = getComputedStyle(dom.list).getPropertyValue("--icon-box-size");
+  if (display !== "grid") return `${display}|${iconBoxSize}`;
   // Everything that changes the number of columns or the height of a row. The width alone does not: it is handled by remeasure().
   const classes = dom.list.className.replace(/\sicons-list--(transitioning|inverted)/g, "");
   const columns = getComputedStyle(dom.list).gridTemplateColumns.split(" ").length;
-  return `grid|${columns}|${classes}|${dom.list.style.getPropertyValue("--icon-size")}`;
+  return `grid|${columns}|${classes}|${iconBoxSize}`;
 };
 
 const measureRows = (firstRow, lastRow, gap) => {

@@ -197,10 +197,20 @@ const bindToolbar = () => {
     dom.list.classList.toggle("icons-list--inverted", inverted);
   });
 
+  const labelAnimation = () => {
+    const option = dom.animation.selectedOptions[0];
+    const label = option.value === "none" ? "None" : (option.querySelector(".animation-label")?.textContent ?? option.text);
+    dom.animation.title = `Animation: ${label}`;
+  };
+  labelAnimation();
+
   dom.animation.addEventListener("change", () => {
+    labelAnimation();
     setViewState("iconAnimation", dom.animation.value);
     document.documentElement.dataset.iconAnimation = dom.animation.value;
+    syncLayout();
   });
+  window.matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", syncLayout);
 };
 
 const bindSelectedIcon = () => {
@@ -261,6 +271,7 @@ const bindIconsList = () => {
     const { type, value } = data ?? {};
     if (type === "ToggleAnimations") {
       document.documentElement.classList.toggle("reduce-motion", value === false);
+      syncLayout();
       return;
     }
     if (type !== "ToggleIconHover") return;
