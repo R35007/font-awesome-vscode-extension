@@ -373,7 +373,7 @@ html[data-icon-animation="swing"] { --icon-animation-name: fa-swing; --icon-anim
 html[data-icon-animation="wag"] { --icon-animation-name: fa-wag; --icon-animation-space: 1.8; --fa-animation-duration: 0.9s; --fa-animation-timing: ease-out; --icon-animation-origin: bottom center; }
 
 @media (prefers-reduced-motion: no-preference) {
-  html:not(.reduce-motion)[data-icon-animation]:not([data-icon-animation="none"]) {
+  html[data-icon-animation]:not([data-icon-animation="none"]) {
     .icons-list {
       --icon-box-size: calc(var(--icon-size) * var(--icon-animation-space));
     }
@@ -385,13 +385,15 @@ html[data-icon-animation="wag"] { --icon-animation-name: fa-wag; --icon-animatio
       padding: 0;
     }
 
-    .icons-list .icon-item:is(:hover, .selected) .icon > svg,
+    .icons-list .icon-item.selected .icon > svg,
+    &:not(.reduce-motion) .icons-list .icon-item:hover .icon > svg,
     .selected-icon-image svg {
       animation: var(--icon-animation-name) var(--fa-animation-duration) var(--fa-animation-timing) var(--fa-animation-direction, normal) infinite;
       transform-origin: var(--icon-animation-origin, center);
     }
 
-    .icons-list .icon-item:is(:hover, .selected) .icon > svg {
+    .icons-list .icon-item.selected .icon > svg,
+    &:not(.reduce-motion) .icons-list .icon-item:hover .icon > svg {
       font-size: var(--icon-size);
     }
 

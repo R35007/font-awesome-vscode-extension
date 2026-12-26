@@ -29,7 +29,8 @@
 - ⚡ **Editor suggestions**: Type `fa:` and press `Ctrl+Space` to insert icon snippets.
 - ⌨️ **Keyboard friendly**: Navigate, copy, insert and favorite icons using the keyboard.
 - 🔃 **Sorting and labels**: Sort by featured or name, and show names or category badges.
-- ✨ **Animation previews**: Choose an animation to preview on hover or selection; icons keep their chosen size with room for motion.
+- ✨ **Animation previews**: Choose an animation to preview on hover or selection; icons keep their chosen size with room for motion. Turning off view animations disables hover animation but keeps the selected icon animated.
+- **Stable gallery position**: Keep the visible selected icon in view when resizing the sidebar or changing the animation or card view.
 - ⚙️ **Easy settings**: Adjust extension options from the view title menu.
 
 ## ⚡ Snippets

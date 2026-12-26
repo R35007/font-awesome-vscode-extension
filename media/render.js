@@ -392,6 +392,7 @@ export const selectCard = (card) => {
   card.classList.add("selected");
   card.setAttribute("aria-selected", "true");
   selectedCard = card;
+  rememberLayoutAnchor();
 };
 
 let queue = [];
@@ -471,6 +472,9 @@ const appendChunk = (count = CHUNK_SIZE) => {
 let virtual = false;
 let layoutKey = "";
 let layoutWidth = 0;
+let layoutHeight = 0;
+let layoutViewportTop = 0;
+let lastLayoutAnchor = null;
 let cols = 1;
 let rangeStart = 0; // virtual: the cards [rangeStart, rangeEnd) are in the DOM
 let rangeEnd = 0;
@@ -525,9 +529,6 @@ const renderWindow = (force = false) => {
   let lastRow = firstRow;
   let bottom = offset;
   while (lastRow < rows && (bottom < bandBottom || lastRow === firstRow)) bottom += rowStride(lastRow++);
-  let after = 0;
-  for (let row = lastRow; row < rows; row++) after += rowStride(row);
-
   const start = firstRow * cols;
   const end = Math.min(total, lastRow * cols);
   if (!force && start === rangeStart && end === rangeEnd) return;
@@ -552,8 +553,13 @@ const renderWindow = (force = false) => {
   }
   rangeStart = start;
   rangeEnd = end;
-  setSpacers(offset, after);
   measureRows(firstRow, lastRow, gap);
+  // New measurements change estimates above the window too; update spacers before anchoring.
+  offset = 0;
+  let after = 0;
+  for (let row = 0; row < firstRow; row++) offset += rowStride(row);
+  for (let row = lastRow; row < rows; row++) after += rowStride(row);
+  setSpacers(offset, after);
 
   if (anchor) {
     const shift = anchor.getBoundingClientRect().top - anchorTop;
@@ -562,16 +568,11 @@ const renderWindow = (force = false) => {
   if (tooltipCard && !tooltipCard.isConnected) hideTooltip();
   pruneCards();
   ensureTabStop();
-};
-
-/** A width change with the same column count can rewrap the names, so the rows on screen are measured again. */
-const remeasure = () => {
-  measureRows(Math.floor(rangeStart / cols), Math.ceil(rangeEnd / cols), rowGap());
-  renderWindow(true);
+  rememberLayoutAnchor();
 };
 
 /** Renders the window from scratch. The first cards are laid out to learn the column count and the row height. */
-const resetVirtual = (anchorIndex, scrollTop) => {
+const resetVirtual = (anchor, scrollTop) => {
   strides = [];
   measuredSum = 0;
   measuredRows = 0;
@@ -597,9 +598,10 @@ const resetVirtual = (anchorIndex, scrollTop) => {
   // The page must be tall enough before the scroll position is restored, or the browser clamps it.
   const rows = Math.ceil(queue.length / cols);
   setSpacers(0, (rows - Math.ceil(rangeEnd / cols)) * avgStride);
-  const top = anchorIndex === undefined ? scrollTop : listTop() + Math.floor(anchorIndex / cols) * avgStride;
+  const top = anchor ? listTop() + Math.floor(anchor.index / cols) * avgStride - anchor.top : scrollTop;
   document.documentElement.scrollTo({ top, behavior: "instant" });
   renderWindow();
+  restoreLayoutAnchor(anchor);
 };
 
 const trimTail = () => {
@@ -621,44 +623,70 @@ const trimTail = () => {
   ensureTabStop();
 };
 
-const visibleIndex = () => {
-  const base = virtual ? rangeStart : 0;
-  const index = [...dom.list.children].findIndex((card) => card.getBoundingClientRect().bottom > 0);
-  return base + Math.max(index, 0);
+const viewportTop = () => Math.max(0, document.querySelector(".info-container")?.getBoundingClientRect().bottom ?? 0);
+const viewportChanged = () => dom.list.clientWidth !== layoutWidth || window.innerHeight !== layoutHeight || viewportTop() !== layoutViewportTop;
+
+const readLayoutAnchor = () => {
+  const topEdge = viewportTop();
+  const isVisible = (card) => {
+    const { top, bottom } = card.getBoundingClientRect();
+    return bottom > topEdge && top < window.innerHeight;
+  };
+  const selected = selectedCard?.parentNode === dom.list && isVisible(selectedCard) ? selectedCard : null;
+  const card = selected ?? [...dom.list.children].find(isVisible);
+  return card ? { index: Number(card.getAttribute("aria-posinset")) - 1, top: card.getBoundingClientRect().top, height: card.getBoundingClientRect().height, selected: !!selected } : null;
 };
 
-const resetStaggered = (anchorIndex) => {
+const rememberLayoutAnchor = () => {
+  if (!viewportChanged()) lastLayoutAnchor = readLayoutAnchor();
+};
+
+export const captureLayoutAnchor = () => {
+  // Resize events arrive after reflow, so use the last position from the previous viewport.
+  if (viewportChanged() && lastLayoutAnchor) {
+    const top = Math.max(viewportTop(), Math.min(lastLayoutAnchor.top, window.innerHeight - lastLayoutAnchor.height));
+    return { ...lastLayoutAnchor, top };
+  }
+  return readLayoutAnchor();
+};
+
+const restoreLayoutAnchor = (anchor) => {
+  if (!anchor) return;
+  const index = virtual ? anchor.index - rangeStart : anchor.index;
+  const card = dom.list.children[index];
+  if (!card || Number(card.getAttribute("aria-posinset")) !== anchor.index + 1) return;
+  const shift = card.getBoundingClientRect().top - anchor.top;
+  if (Math.abs(shift) > 0.5) window.scrollBy({ top: shift, behavior: "instant" });
+};
+
+const resetStaggered = (anchor, scrollTop) => {
   dom.list.style.paddingTop = "";
   dom.list.style.paddingBottom = "";
-  // Rebuilding a very deep list would load thousands of icons at once, so the view starts over from the top.
-  const keep = anchorIndex > MAX_RESTORED_CARDS ? 0 : anchorIndex;
+  // Limit deep rebuilds unless needed to keep the selected card in view.
+  const keep = anchor && (anchor.selected || anchor.index <= MAX_RESTORED_CARDS) ? anchor.index : 0;
   cursor = 0;
   dom.list.replaceChildren();
   appendChunk(keep + CHUNK_SIZE);
-  if (keep > 0) dom.list.children[keep]?.scrollIntoView({ block: "start", behavior: "instant" });
-  else if (anchorIndex > 0) document.documentElement.scrollTo({ top: 0, behavior: "instant" });
+  document.documentElement.scrollTo({ top: anchor && !keep && anchor.index > 0 ? 0 : scrollTop, behavior: "instant" });
+  if (anchor && (keep || anchor.index === 0)) restoreLayoutAnchor(anchor);
 };
 
 /** Call after anything that changes the layout of the list (view, icon size, names, width). */
-export const syncLayout = () => {
+export const syncLayout = (anchor) => {
   const key = layoutKeyOf();
-  if (key === layoutKey) {
-    const width = dom.list.clientWidth;
-    if (virtual && queue.length && width !== layoutWidth) {
-      layoutWidth = width;
-      remeasure();
-    }
-    return;
-  }
+  if (key === layoutKey && !viewportChanged()) return;
+  if (anchor === undefined) anchor = captureLayoutAnchor();
   layoutWidth = dom.list.clientWidth;
+  layoutHeight = window.innerHeight;
+  layoutViewportTop = viewportTop();
   layoutKey = key;
-  const anchorIndex = visibleIndex();
   const scrollTop = window.scrollY;
   virtual = key.startsWith("grid");
   dom.list.style.overflowAnchor = virtual ? "none" : "";
   if (!queue.length) return;
-  if (virtual) resetVirtual(anchorIndex, scrollTop);
-  else resetStaggered(anchorIndex);
+  if (virtual) resetVirtual(anchor, scrollTop);
+  else resetStaggered(anchor, scrollTop);
+  rememberLayoutAnchor();
 };
 
 export const isVirtualList = () => virtual;
@@ -698,8 +726,10 @@ const scheduleUpdate = () => {
   updateFrame = requestAnimationFrame(() => {
     updateFrame = 0;
     if (!queue.length) return;
+    syncLayout();
     if (virtual) renderWindow();
     else trimTail();
+    rememberLayoutAnchor();
   });
 };
 
@@ -775,6 +805,9 @@ export const refresh = (selectFirst, preserveFocus = false) => {
     tabStopCard = null;
     layoutKey = layoutKeyOf();
     layoutWidth = dom.list.clientWidth;
+    layoutHeight = window.innerHeight;
+    layoutViewportTop = viewportTop();
+    lastLayoutAnchor = null;
     virtual = layoutKey.startsWith("grid");
     dom.list.style.overflowAnchor = virtual ? "none" : "";
     if (virtual) {
@@ -790,6 +823,7 @@ export const refresh = (selectFirst, preserveFocus = false) => {
       (dom.list.contains(focused) ? focused : dom.search).focus({ preventScroll: true });
     }
     showEmptyState(!result.length);
+    rememberLayoutAnchor();
     if (transitioning) nameVisibleCards();
   };
 

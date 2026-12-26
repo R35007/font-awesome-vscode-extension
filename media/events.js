@@ -3,7 +3,7 @@ import { startLoader, stopLoader } from "./loader.js";
 import { beginCatalogUpdate, addCatalogChunk, endCatalogUpdate } from "./catalog.js";
 import { reducedMotion } from "./motion.js";
 import { filterAndSort } from "./filter.js";
-import { dom, refresh, renderCategoryOptions, showSelected, updateSliderFill, toggleFavorite, syncFavoriteIcons, showTooltip, hideTooltip, isTooltipFor, setBadgesExpanded, isBadgeHidden, selectCard, setTabStop, findIcon, withTransition, canAnimate, updateIconTitles, syncLayout, isVirtualList, moveFocus } from "./render.js";
+import { dom, refresh, renderCategoryOptions, showSelected, updateSliderFill, toggleFavorite, syncFavoriteIcons, showTooltip, hideTooltip, isTooltipFor, setBadgesExpanded, isBadgeHidden, selectCard, setTabStop, findIcon, withTransition, canAnimate, updateIconTitles, captureLayoutAnchor, syncLayout, isVirtualList, moveFocus } from "./render.js";
 
 const VIEWS = ["staggered", "list", "grid"];
 const VIEW_NAMES = { staggered: "staggered", list: "list", grid: "compact" };
@@ -150,10 +150,11 @@ const bindToolbar = () => {
   for (const button of searchActions) visibilityObserver.observe(button, { attributes: true, attributeFilter: ["hidden"] });
 
   dom.slider.addEventListener("input", () => {
+    const anchor = captureLayoutAnchor();
     const size = Number(dom.slider.value);
     dom.iconSize.textContent = `${size}px`;
     dom.list.style.setProperty("--icon-size", `${size}px`);
-    syncLayout();
+    syncLayout(anchor);
     updateSliderFill();
     setViewState("iconSize", size);
   });
@@ -179,11 +180,12 @@ const bindToolbar = () => {
     const view = nextView(dom.viewBtn.dataset.currentView);
     setViewState("viewType", view);
     const applyView = () => {
+      const anchor = captureLayoutAnchor();
       dom.viewBtn.dataset.currentView = view;
       labelViewBtn();
       dom.list.classList.remove(...VIEWS.map((name) => `icons-list--${name}`));
       dom.list.classList.add(`icons-list--${view}`);
-      syncLayout();
+      syncLayout(anchor);
     };
     if (canAnimate()) withTransition(applyView);
     else applyView();
@@ -205,12 +207,13 @@ const bindToolbar = () => {
   labelAnimation();
 
   dom.animation.addEventListener("change", () => {
+    const anchor = captureLayoutAnchor();
     labelAnimation();
     setViewState("iconAnimation", dom.animation.value);
     document.documentElement.dataset.iconAnimation = dom.animation.value;
-    syncLayout();
+    syncLayout(anchor);
   });
-  window.matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", syncLayout);
+  window.matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", () => syncLayout());
 };
 
 const bindSelectedIcon = () => {
@@ -270,8 +273,9 @@ const bindIconsList = () => {
   window.addEventListener("message", ({ data }) => {
     const { type, value } = data ?? {};
     if (type === "ToggleAnimations") {
+      const anchor = captureLayoutAnchor();
       document.documentElement.classList.toggle("reduce-motion", value === false);
-      syncLayout();
+      syncLayout(anchor);
       return;
     }
     if (type !== "ToggleIconHover") return;
@@ -365,12 +369,14 @@ const bindExtensionMessages = () => {
   window.addEventListener("message", ({ data }) => {
     const { type, value } = data ?? {};
     switch (type) {
-      case "ToggleIconName":
+      case "ToggleIconName": {
+        const anchor = captureLayoutAnchor();
         viewState.showIconName = value;
         dom.viewBtn.hidden = !value;
         dom.list.classList.toggle("icons-list--icon-only", !value);
-        syncLayout();
+        syncLayout(anchor);
         break;
+      }
       case "ToggleCategoryBadge":
         viewState.showCategoryBadge = value;
         dom.badges.hidden = !value;
