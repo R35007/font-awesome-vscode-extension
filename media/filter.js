@@ -104,11 +104,13 @@ const sort = (list) => {
 export const filterAndSort = () => {
   const { iconFamily, iconCategory, searchText = "", matchWholeWord, showOnlyFavoriteIcons, showOnlyRecentIcons } = viewState;
   const category = iconCategory.toLowerCase();
-  const query = sanitize(searchText);
-  const wholeWord = matchWholeWord && searchText.trim().length > 0;
+  const trimmedSearchText = searchText.trim();
+  const query = sanitize(trimmedSearchText);
+  const hasSearchText = trimmedSearchText.length > 0;
+  const wholeWord = matchWholeWord && hasSearchText;
 
   // Without a search the result only depends on the three filters and the sort, so it is kept for the next switch.
-  const cacheKey = searchText.trim() || showOnlyFavoriteIcons || showOnlyRecentIcons ? "" : `${iconFamily}\u0000${iconCategory}\u0000${viewState.sortByFeature}`;
+  const cacheKey = trimmedSearchText || showOnlyFavoriteIcons || showOnlyRecentIcons ? "" : `${iconFamily}\u0000${iconCategory}\u0000${viewState.sortByFeature}`;
   const cached = cacheKey && resultCache.get(cacheKey);
   if (cached) return cached;
 
@@ -118,7 +120,8 @@ export const filterAndSort = () => {
   const matches = source.filter((entry) =>
     (iconFamily === "all" || iconFamily === entry.family) &&
     (iconCategory === "all" || entry.categories.includes(category)) &&
-    (wholeWord ? query === entry.name || query === entry.label : entry.haystack.some((text) => text.includes(query)))
+    (!hasSearchText ||
+      (wholeWord ? query === entry.name || query === entry.label : entry.haystack.some((text) => text.includes(query))))
   );
 
   const result = (showOnlyRecentIcons ? matches : sort(matches)).map((entry) => entry.icon);

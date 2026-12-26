@@ -103,10 +103,18 @@ const bindFilters = () => {
     refresh(true);
   }));
 
+  dom.search.addEventListener("blur", () => {
+    dom.search.value = dom.search.value.trim();
+    setViewState("searchText", dom.search.value.toLowerCase());
+  });
+
   dom.wholeWordBtn.addEventListener("click", () => {
+    const searchText = dom.search.value.trim();
+    dom.search.value = searchText;
+    setViewState("searchText", searchText.toLowerCase());
     setViewState("matchWholeWord", !viewState.matchWholeWord);
     dom.wholeWordBtn.setAttribute("aria-pressed", viewState.matchWholeWord);
-    refresh(false);
+    if (searchText) refresh(false);
   });
 };
 

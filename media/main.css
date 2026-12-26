@@ -108,7 +108,7 @@ a:focus-visible,
 
 .icons-list {
   /* Reserve enough room for every animation without changing card dimensions when the animation changes. */
-  --icon-box-size: calc(var(--icon-size) * 1.8);
+  --icon-box-size: calc(var(--icon-size) * 1.4);
   list-style: none;
   display: flex;
   flex-wrap: wrap;
@@ -245,16 +245,28 @@ a:focus-visible,
 
   &.icons-list--list {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(max(200px, calc(var(--icon-box-size) + 140px)), 100%), 1fr));
+
+    .icon-item {
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+
+    .icon-name {
+      flex: 1 1 7rem;
+      min-width: 0;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+    }
   }
 
   &.icons-list--grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(max(80px, calc(var(--icon-box-size) + 40px)), 100%), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(max(100px, calc(var(--icon-box-size) + 100px)), 100%), 1fr));
 
     /* Wider views (above the mobile breakpoint) get roomier columns. */
     @media (min-width: 601px) {
-      grid-template-columns: repeat(auto-fit, minmax(min(max(120px, calc(var(--icon-box-size) + 40px)), 100%), 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(max(120px, calc(var(--icon-box-size) + 120px)), 100%), 1fr));
     }
     .icon-item {
       justify-content: space-evenly;
@@ -263,7 +275,11 @@ a:focus-visible,
     }
 
     .icon-name {
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
       text-align: center;
+      overflow-wrap: anywhere;
     }
   }
 
@@ -288,11 +304,21 @@ a:focus-visible,
     color: var(--vscode-menu-background);
   }
 
-  /* Declared last so hover and selection win over the inverted colors. */
+  /* Hover wins over the inverted colors; selected cards are restored below. */
   .icon-item:is(:hover, .selected) {
     background: var(--vscode-menu-selectionBackground);
     color: var(--vscode-menu-selectionForeground);
     border: 1px solid var(--vscode-sash-hoverBorder);
+  }
+
+  &.icons-list--inverted .icon-item.selected {
+    background: var(--vscode-menu-foreground);
+    color: var(--vscode-menu-background);
+  }
+
+  &.icons-list--inverted .icon-item:hover {
+    background: var(--vscode-menu-selectionBackground);
+    color: var(--vscode-menu-selectionForeground);
   }
 
   /* Pressed like a button: the card sinks a little and its content shrinks. The favorite star keeps its own press. */
@@ -726,6 +752,12 @@ main:has(.icons-list--transitioning) {
   &.selected-icon-image--inverted {
     background: var(--vscode-menu-foreground);
     color: var(--vscode-menu-background);
+  }
+
+  &.selected-icon-image--inverted:hover {
+    background: var(--vscode-menu-selectionBackground);
+    color: var(--vscode-menu-selectionForeground);
+    border: 1px solid var(--vscode-sash-hoverBorder);
   }
 }
 
