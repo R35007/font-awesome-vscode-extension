@@ -157,14 +157,27 @@ const bindToolbar = () => {
     dom.list.style.setProperty("--icon-size", `${size}px`);
     syncLayout(anchor);
     updateSliderFill();
+    updateSizeTooltips();
     setViewState("iconSize", size);
   });
 
   // The A- / A+ buttons replace the slider in the mobile view.
+  const updateSizeTooltips = () => {
+    const size = Number(dom.slider.value);
+    dom.sizeDecrease.title = `Decrease icon size (current: ${size}px)`;
+    dom.sizeDecrease.setAttribute("aria-label", dom.sizeDecrease.title);
+    dom.sizeIncrease.title = `Increase icon size (current: ${size}px)`;
+    dom.sizeIncrease.setAttribute("aria-label", dom.sizeIncrease.title);
+  };
   const stepSize = (direction) => {
     dom.slider[direction === 1 ? "stepUp" : "stepDown"](SIZE_STEP);
     dom.slider.dispatchEvent(new Event("input"));
   };
+  updateSizeTooltips();
+  dom.sizeDecrease.addEventListener("pointerenter", updateSizeTooltips);
+  dom.sizeIncrease.addEventListener("pointerenter", updateSizeTooltips);
+  dom.sizeDecrease.addEventListener("focus", updateSizeTooltips);
+  dom.sizeIncrease.addEventListener("focus", updateSizeTooltips);
   dom.sizeDecrease.addEventListener("click", () => stepSize(-1));
   dom.sizeIncrease.addEventListener("click", () => stepSize(1));
 

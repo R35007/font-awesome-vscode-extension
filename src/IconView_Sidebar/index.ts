@@ -151,7 +151,7 @@ export class IconsView implements vscode.WebviewViewProvider {
     const iconFamily = migrateFamily(this._storage.getValue("iconFamily", this.defaultViewState.iconFamily));
     const iconCategory = this._storage.getValue("iconCategory", this.defaultViewState.iconCategory);
 
-    const iconSize = this._storage.getValue("iconSize", this.defaultViewState.iconSize);
+    const iconSize = Math.min(150, Math.max(0, this._storage.getValue("iconSize", this.defaultViewState.iconSize)));
     const isInverted = this._storage.getValue("isInverted", this.defaultViewState.isInverted);
     const iconAnimation = this._storage.getValue("iconAnimation", this.defaultViewState.iconAnimation);
 

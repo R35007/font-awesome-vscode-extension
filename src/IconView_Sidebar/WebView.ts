@@ -231,10 +231,10 @@ export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconS
               <select id="snippet-type" title="Snippet type" aria-label="Snippet type">${selectButton}${snippetTypeOptions}</select>
               <div class="size-control">
                 <label class="key" for="icon-size-slider">Size: <span id="icon-size">${escapeHtml(iconSize)}px</span></label>
-                <input type="range" min="16" max="100" step="1" value="${escapeHtml(iconSize)}" id="icon-size-slider">
+                <input type="range" min="0" max="150" step="1" value="${escapeHtml(iconSize)}" id="icon-size-slider">
                 <span class="size-buttons segmented" role="group" aria-label="Icon size">
-                  <button type="button" id="icon-size-decrease" title="Decrease icon size" aria-label="Decrease icon size">A<sup aria-hidden="true">−</sup></button>
-                  <button type="button" id="icon-size-increase" title="Increase icon size" aria-label="Increase icon size">A<sup aria-hidden="true">+</sup></button>
+                  <button type="button" id="icon-size-decrease" title="Decrease icon size (current: ${escapeHtml(iconSize)}px)" aria-label="Decrease icon size (current: ${escapeHtml(iconSize)}px)">A<sup aria-hidden="true">−</sup></button>
+                  <button type="button" id="icon-size-increase" title="Increase icon size (current: ${escapeHtml(iconSize)}px)" aria-label="Increase icon size (current: ${escapeHtml(iconSize)}px)">A<sup aria-hidden="true">+</sup></button>
                 </span>
               </div>
             </div>
