@@ -1266,14 +1266,47 @@ input[type="range"] {
     display: none;
   }
 
+  selectedcontent .animation-copy {
+    display: none;
+  }
+
   &::picker(select) {
     min-width: max-content;
   }
 
   option {
     display: flex;
+    align-items: center;
     gap: 8px;
     white-space: nowrap;
+
+    .animation-label {
+      flex: 1;
+    }
+
+    .animation-copy {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.25rem;
+      height: 1.25rem;
+      margin-inline-start: 8px;
+      border-radius: 3px;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      color: currentColor;
+
+      &:hover {
+        background: color-mix(in srgb, currentColor 16%, transparent);
+      }
+    }
+
+    &:hover .animation-copy {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
   }
 }
 

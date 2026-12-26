@@ -332,6 +332,20 @@ export class IconsView implements vscode.WebviewViewProvider {
     }
   }
 
+  private async copyAnimation(payload: WebViewAPIMessagePayload) {
+    if (typeof payload?.css !== "string" || typeof payload?.label !== "string" || !payload.css.trim()) {
+      vscode.window.showWarningMessage("The animation CSS could not be generated.");
+      return;
+    }
+    try {
+      await vscode.env.clipboard.writeText(payload.css);
+      vscode.window.showInformationMessage(`${payload.label} animation CSS copied to clipboard 📋`);
+    } catch (error) {
+      logger.error("Could not copy the animation CSS", error);
+      vscode.window.showErrorMessage(`Could not copy the animation CSS: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
   private async insertIcon(payload: WebViewAPIMessagePayload) {
     const snippet = await this.getSnippet(payload);
     if (!snippet) return;
@@ -457,6 +471,10 @@ export class IconsView implements vscode.WebviewViewProvider {
       }
       case Action.COPY: {
         await this.copyIcon(data.payload);
+        break;
+      }
+      case Action.COPY_ANIMATION: {
+        await this.copyAnimation(data.payload);
         break;
       }
       case Action.INSERT: {

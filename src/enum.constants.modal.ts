@@ -45,6 +45,7 @@ export interface PathDetails {
 
 export enum Action {
     COPY = "COPY",
+    COPY_ANIMATION = "COPY_ANIMATION",
     EDIT = "EDIT",
     INSERT = "INSERT",
     SAVE = "SAVE",
@@ -61,6 +62,8 @@ export interface WebViewAPIMessagePayload {
     copyType: string;
     key: string;
     value: any;
+    css: string;
+    label: string;
 }
 
 export interface WebViewAPIMessage {

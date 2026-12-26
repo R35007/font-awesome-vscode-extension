@@ -4,6 +4,7 @@ import { beginCatalogUpdate, addCatalogChunk, endCatalogUpdate } from "./catalog
 import { reducedMotion } from "./motion.js";
 import { filterAndSort } from "./filter.js";
 import { dom, refresh, renderCategoryOptions, showSelected, updateSliderFill, toggleFavorite, syncFavoriteIcons, showTooltip, hideTooltip, isTooltipFor, setBadgesExpanded, isBadgeHidden, selectCard, setTabStop, findIcon, withTransition, canAnimate, updateIconTitles, captureLayoutAnchor, syncLayout, isVirtualList, moveFocus } from "./render.js";
+import { copyAnimationCss } from "./animation-copy.js";
 
 const VIEWS = ["staggered", "list", "grid"];
 const VIEW_NAMES = { staggered: "staggered", list: "list", grid: "compact" };
@@ -213,6 +214,16 @@ const bindToolbar = () => {
     document.documentElement.dataset.iconAnimation = dom.animation.value;
     syncLayout(anchor);
   });
+  dom.animation.addEventListener("pointerdown", (event) => {
+    if (event.target.closest?.("[data-copy-animation]")) event.preventDefault();
+  });
+  dom.animation.addEventListener("click", (event) => {
+    const copy = event.target.closest?.("[data-copy-animation]");
+    if (!copy) return;
+    event.preventDefault();
+    event.stopPropagation();
+    copyAnimationCss(copy.dataset.copyAnimation);
+  }, true);
   window.matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", () => syncLayout());
 };
 
