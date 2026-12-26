@@ -248,6 +248,8 @@ a:focus-visible,
   }
 
   &.icons-list--grid {
+    /* Reserve the largest animation footprint so changing animations never changes the compact grid tracks. */
+    --icon-box-size: calc(var(--icon-size) * 1.8);
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(max(80px, calc(var(--icon-box-size) + 40px)), 100%), 1fr));
 
@@ -374,7 +376,7 @@ html[data-icon-animation="wag"] { --icon-animation-name: fa-wag; --icon-animatio
 
 @media (prefers-reduced-motion: no-preference) {
   html[data-icon-animation]:not([data-icon-animation="none"]) {
-    .icons-list {
+    .icons-list:not(.icons-list--grid) {
       --icon-box-size: calc(var(--icon-size) * var(--icon-animation-space));
     }
 
