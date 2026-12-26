@@ -1,6 +1,7 @@
 import { viewState, iconKey, icons, setViewState, getSnippet, hasSnippet, loadSvg, peekSvg } from "./state.js";
 import { allCategories, categoriesByFamily, compareLabels, filterAndSort, findIconByKey } from "./filter.js";
 import { reducedMotion } from "./motion.js";
+import { selectedAnimation } from "./animations.js";
 import { setSvg } from "./sanitize.js";
 
 const CHUNK_SIZE = 100;
@@ -249,7 +250,7 @@ export const showTooltip = (card, svgLoaded = false) => {
     // The snippet is built from the svg, so the tooltip is shown again once the svg is there.
     loadSvg(icon).then(() => tooltipCard === card && showTooltip(card, true));
   }
-  const snippet = svg === undefined ? "" : getSnippet({ ...icon, svg }, type, viewState.iconAnimation);
+  const snippet = svg === undefined ? "" : getSnippet({ ...icon, svg }, type, selectedAnimation());
   if (snippet && !["name", "class", "unicode"].includes(type)) {
     const accordion = document.createElement("details");
     const code = Object.assign(document.createElement("code"), {

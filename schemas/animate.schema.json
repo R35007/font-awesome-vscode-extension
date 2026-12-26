@@ -1,0 +1,80 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Font Awesome icon animations",
+  "description": "The animations of the dropdown, keyed by id. The order of the keys is the order of the dropdown.",
+  "type": "object",
+  "properties": {
+    "$schema": { "type": "string" }
+  },
+  "propertyNames": {
+    "anyOf": [
+      { "const": "$schema" },
+      { "pattern": "^[a-z0-9][a-z0-9-]*$", "not": { "const": "none" } }
+    ]
+  },
+  "additionalProperties": {
+    "type": "object",
+    "required": ["css"],
+    "additionalProperties": false,
+    "defaultSnippets": [
+      {
+        "label": "New animation",
+        "body": {
+          "label": "${1:Wobble}",
+          "className": "${2:animate-wobble}",
+          "icon": "<svg viewBox='0 0 16 16' fill='currentColor'><circle cx='8' cy='8' r='6'/></svg>",
+          "css": {
+            "@keyframes ${3:wobble}": {
+              "50%": { "transform": "rotate(15deg)" }
+            },
+            ".${2:animate-wobble}": {
+              "animation": "${3:wobble} 1s ease-in-out infinite"
+            }
+          }
+        }
+      }
+    ],
+    "properties": {
+      "label": {
+        "type": "string",
+        "description": "The name shown in the dropdown. Defaults to the title-cased id."
+      },
+      "className": {
+        "type": "string",
+        "pattern": "^[^\"'`<>{}\\\\]*$",
+        "description": "Class (or space separated classes) added to copied and inserted snippets, next to the existing classes. Nothing is added when it is empty. Target it in \"css\"; with an empty value target \".animate-<id>\"."
+      },
+      "icon": {
+        "type": "string",
+        "description": "Inline <svg>...</svg> shown in the dropdown. Use single quotes inside the svg to avoid escaping."
+      },
+      "faClass": {
+        "type": "string",
+        "pattern": "^[^\"'`<>{}\\\\]*$",
+        "description": "Font Awesome animation class added to the snippets of Font Awesome icons only."
+      },
+      "previewSpace": {
+        "type": "number",
+        "minimum": 1,
+        "description": "Room the large selected icon leaves for the movement (1 = none). Defaults to 1.45."
+      },
+      "css": {
+        "description": "The CSS of the animation: selectors and at-rules mapped to declarations. Used for the preview and \"Copy CSS\".",
+        "allOf": [{ "$ref": "#/definitions/rules" }],
+        "additionalProperties": { "$ref": "#/definitions/rules" }
+      }
+    }
+  },
+  "definitions": {
+    "rules": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "anyOf": [
+          { "type": ["string", "number"] },
+          { "$ref": "#/definitions/rules" }
+        ]
+      }
+    }
+  }
+}

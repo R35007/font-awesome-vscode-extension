@@ -195,52 +195,66 @@ const getJsx = (icon: SnippetSource) =>
 const getTsx = (icon: SnippetSource) =>
   `import type { SVGProps } from "react";\n\nexport function ${getComponentName(icon)}(props: SVGProps<SVGSVGElement>) {\n  return (\n    ${toJsx(icon.svg ?? "")}\n  );\n}`;
 
-/** The Font Awesome animations (7.3+): the id, the label, the CSS classes and the solid icon that stands for it in the picker. */
-export const ANIMATIONS = [
-  { id: "none", label: "No Animation", class: "", icon: "ban" },
-  { id: "beat", label: "Beat", class: "fa-beat", icon: "heart" },
-  { id: "beat-fade", label: "Beat Fade", class: "fa-beat-fade", icon: "heart-half-fill", family: "phosphor" },
-  { id: "fade", label: "Fade", class: "fa-fade", icon: "sliders" },
-  { id: "bounce", label: "Bounce", class: "fa-bounce", icon: "circle" },
-  { id: "flip", label: "Flip", class: "fa-flip", icon: "flip-horizontal-fill", family: "phosphor" },
-  { id: "flip-360", label: "Flip 360", class: "fa-flip-360", icon: "flip-horizontal-fill", family: "phosphor" },
-  { id: "shake", label: "Shake", class: "fa-shake", icon: "bell" },
-  { id: "spin", label: "Spin", class: "fa-spin", icon: "rotate-right" },
-  { id: "spin-reverse", label: "Spin Reverse", class: "fa-spin fa-spin-reverse", icon: "rotate-left" },
-  { id: "spin-pulse", label: "Spin Pulse", class: "fa-spin-pulse", icon: "spinner" },
-  { id: "spin-snap", label: "Spin Snap", class: "fa-spin-snap", icon: "arrows-rotate" },
-  { id: "spin-snap-4", label: "Spin Snap 4", class: "fa-spin-snap-4", icon: "arrows-spin" },
-  { id: "spin-snap-8", label: "Spin Snap 8", class: "fa-spin-snap-8", icon: "sun" },
-  { id: "buzz", label: "Buzz", class: "fa-buzz", icon: "waveform-bold", family: "phosphor" },
-  { id: "float", label: "Float", class: "fa-float", icon: "feather-pointed" },
-  { id: "jello", label: "Jello", class: "fa-jello", icon: "cube" },
-  { id: "swing", label: "Swing", class: "fa-swing", icon: "ruler-triangle" },
-  { id: "wag", label: "Wag", class: "fa-wag", icon: "hand-point-up" },
-] as const;
+/** The classes an animation adds to snippets. */
+export interface SnippetAnimation {
+  /** Added to the class, html, react and vue snippets of the icons of a Font Awesome family. */
+  faClass?: string;
+  /** Added to the snippets of every icon that can carry a class. */
+  className?: string;
+}
 
-export type AnimationId = (typeof ANIMATIONS)[number]["id"];
+/** The classes of a space separated list, without duplicates and without the dot of a selector. */
+export const toClassList = (value = "") => [...new Set(value.split(/\s+/).map((name) => name.replace(/^\.+/, "")).filter(Boolean))];
 
-/** The animation classes of an icon of a Font Awesome family; empty for any other icon or when there is no animation. */
-export const getAnimationClass = (family: string | undefined, animation: string | undefined): string =>
-  getProfile(family).faStyle ? ANIMATIONS.find(({ id }) => id === animation)?.class ?? "" : "";
+const FA_ANIMATION_TYPES: readonly SnippetType[] = ["class", "html", "react", "vue"];
+const CLASS_NAME_TYPES: readonly SnippetType[] = ["class", "html", "vue", "svg", "react", "jsx", "tsx"];
 
-/** Adds the animation classes to a class, html, react or vue snippet. Other snippets are left as they are. */
-const addAnimation = (snippet: string, type: SnippetType, animationClass: string) => {
-  if (!snippet || !animationClass) return snippet;
-  if (type === "class") return `${snippet} ${animationClass}`;
-  if (type !== "html" && type !== "react" && type !== "vue") return snippet;
-  const attribute = type === "react" ? "className" : "class";
-  const existing = /(\s(?:class|className)=")([^"]*)"/;
-  if (existing.test(snippet)) return snippet.replace(existing, (_match, start: string, value: string) => `${start}${value} ${animationClass}"`);
-  return type === "html" || !snippet.endsWith(" />") ? snippet : `${snippet.slice(0, -3)} ${attribute}="${animationClass}" />`;
+/** What can come before the root element of markup. */
+const PROLOG = /^(?:\s|<\?[\s\S]*?\?>|<!--[\s\S]*?-->|<!DOCTYPE[^>]*>)*/i;
+/** An opening tag: the name, the attributes (which may be JSX expressions) and the end. */
+const OPENING_TAG = /^(<[A-Za-z][^\s/>]*)((?:\s+(?:\{[^{}]*\}|[^\s=/>{}]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|\{\{[^{}]*\}\}|\{[^{}]*\}|[^\s>"'{}]+))?))*)(\s*\/?>)/;
+
+const mergeClasses = (value: string, classes: string[]) => [...new Set([...value.split(/\s+/).filter(Boolean), ...classes])].join(" ");
+
+/** Adds the classes to the element that starts at `start`. A component that spreads its `props` keeps their `className`. */
+const addToElement = (snippet: string, start: number, attribute: "class" | "className", classes: string[]) => {
+  const tag = OPENING_TAG.exec(snippet.slice(start));
+  if (!tag) return snippet;
+  const [whole, name, attributes, end] = tag;
+  const existing = new RegExp(`(\\s)${attribute}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`);
+  const match = existing.exec(attributes);
+  // A class that is an expression cannot be extended.
+  if (!match && new RegExp(`\\s${attribute}\\s*=`).test(attributes)) return snippet;
+  const value = mergeClasses(match?.[2] ?? match?.[3] ?? "", classes);
+  const merged = attribute === "className" && attributes.includes("{...props}")
+    ? `${attribute}={[${JSON.stringify(value)}, props.className].filter(Boolean).join(" ")}`
+    : `${attribute}="${value}"`;
+  const updated = match ? attributes.replace(existing, (_match, space: string) => `${space}${merged}`) : `${attributes} ${merged}`;
+  return `${snippet.slice(0, start)}${name}${updated}${end}${snippet.slice(start + whole.length)}`;
+};
+
+/** Adds the classes of the animation to the root element of a snippet. Snippets that cannot carry a class are left as they are. */
+const addAnimation = (snippet: string, type: SnippetType, family: string | undefined, { faClass, className }: SnippetAnimation) => {
+  if (!snippet) return snippet;
+  const classes = [...new Set([
+    ...(getProfile(family).faStyle && FA_ANIMATION_TYPES.includes(type) ? toClassList(faClass) : []),
+    ...(CLASS_NAME_TYPES.includes(type) ? toClassList(className) : []),
+  ])];
+  if (!classes.length) return snippet;
+  if (type === "class") return mergeClasses(snippet, classes);
+  const isComponent = type === "jsx" || type === "tsx";
+  const start = isComponent ? snippet.search(/<svg[\s/>]/) : PROLOG.exec(snippet)![0].length;
+  return start < 0 ? snippet : addToElement(snippet, start, isComponent || type === "react" ? "className" : "class", classes);
 };
 
 /**
- * The snippet of the given type, or an empty string when the icon has none. A snippet stored on the icon is used as it is.
- * An icon of a Font Awesome family gets the classes of the `animation` in its class, html, react and vue snippets.
+ * The snippet of the given type, or an empty string when the icon has none. A snippet stored on the icon is used as it is,
+ * apart from the classes of the `animation`.
  */
-export const getSnippet = (icon: SnippetSource, type: SnippetType, animation?: string): string =>
-  addAnimation(buildSnippet(icon, type), type, getAnimationClass(icon.family, animation));
+export const getSnippet = (icon: SnippetSource, type: SnippetType, animation?: SnippetAnimation): string => {
+  const snippet = buildSnippet(icon, type);
+  return animation ? addAnimation(snippet, type, icon.family, animation) : snippet;
+};
 
 const buildSnippet = (icon: SnippetSource, type: SnippetType): string => {
   const stored = icon[type as keyof SnippetSource];

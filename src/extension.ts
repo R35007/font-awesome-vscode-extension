@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
 import { IconsView } from './IconView_Sidebar';
+import { ANIMATIONS_FILE, AnimationStore } from './animations';
 import IconCollectionStore, { SYNCED_FAVORITES_KEY } from './IconCollectionStore';
 import LocalStorageService from './LocalStorageService';
 import { Settings } from './Settings';
@@ -32,7 +33,12 @@ export async function activate(context: vscode.ExtensionContext) {
     // The collections start empty when they cannot be read, so the commands and the view are still registered.
     await Promise.all([favorites.init(), recent.init()]).catch((error) => logger.error("Could not read the favorite and recent icons", error));
     context.subscriptions.push(favorites, recent);
-    const iconsView = new IconsView(context.extensionUri, storage, favorites, recent);
+    const animations = new AnimationStore(path.join(context.extensionPath, 'media', ANIMATIONS_FILE), context.globalStorageUri);
+    animations.watch();
+    context.subscriptions.push(animations);
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.EDIT_ANIMATIONS, () => animations.edit()));
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.RESET_ANIMATIONS, () => animations.reset()));
+    const iconsView = new IconsView(context.extensionUri, storage, favorites, recent, animations);
     pendingFlush = () => iconsView.flushCollections();
 
     const setContext = (key: string, value: any) => {

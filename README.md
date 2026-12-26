@@ -29,7 +29,7 @@
 - ⚡ **Editor suggestions**: Type `fa:` and press `Ctrl+Space` to insert icon snippets.
 - ⌨️ **Keyboard friendly**: Navigate, copy, insert and favorite icons using the keyboard.
 - 🔃 **Sorting and labels**: Sort by featured or name, and show names or category badges.
-- ✨ **Copy Animation**: Copy different animation variants of icons for use in your projects.
+- ✨ **Animations**: Preview animations on icons, copy their CSS, or add your own.
 - ⚙️ **Easy settings**: Adjust extension options from the view title menu.
 
 ## ⚡ Snippets
@@ -62,6 +62,46 @@ Output for **heart** from **Font Awesome 7 - solid**:
 - The right-click menu also has `name`, `TSX`, `JSX` and `Unicode`
 - `react` and `vue` need Font Awesome 7 packages and `library.add(faHeart)`
 - Other libraries use [React Icons](https://react-icons.github.io/react-icons/) component names
+
+## ✨ Animations
+
+Pick an animation next to the search box to preview it on the selected and hovered icons. The copy button of an entry copies its CSS.
+
+- **Edit**: **Edit Animations** in the view title menu opens your `animate.json`; the view updates when you save
+- **Reset**: **Reset Animations** deletes your file and brings back the built-in animations
+- Your file is shared by all workspaces and holds the full list, so animations added by later updates show up after a reset
+
+Each key of the file is an animation, in dropdown order:
+
+```json
+{
+  "wobble": {
+    "label": "Wobble",
+    "className": "animate-wobble",
+    "icon": "<svg viewBox='0 0 16 16' fill='currentColor'><circle cx='8' cy='8' r='6'/></svg>",
+    "css": {
+      "@keyframes wobble": {
+        "50%": { "transform": "rotate(15deg)" }
+      },
+      ".animate-wobble": { "animation": "wobble 1s ease-in-out infinite" }
+    }
+  }
+}
+```
+
+| Property       | Description                                                                                  |
+| -------------- | -------------------------------------------------------------------------------------------- |
+| `css`          | Required. Selectors and at-rules with their declarations; nesting is allowed                  |
+| `label`        | Name in the dropdown; defaults to the key                                                     |
+| `className`    | Added to copied and inserted snippets, next to their classes; empty adds nothing              |
+| `icon`         | Inline SVG shown in the dropdown                                                              |
+| `faClass`      | Added to the snippets of Font Awesome icons only (used by the built-ins, e.g. `fa-beat`)      |
+| `previewSpace` | Room the large selected icon leaves for the movement; `1` is none, the default is `1.45`      |
+
+- Target the icon in `css` with `.<className>`, or `.animate-<key>` when `className` is empty
+- `className` is added to `class`, `html`, `react`, `vue`, `svg`, `jsx` and `tsx` snippets; `name`, `unicode` and `base64` cannot carry a class
+- Snippets only get the class, so add the copied CSS to your project
+- Saved files, `fa:` suggestions and the AI tools are not affected
 
 ## 📂 Custom icons
 

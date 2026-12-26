@@ -4,7 +4,7 @@ import { beginCatalogUpdate, addCatalogChunk, endCatalogUpdate } from "./catalog
 import { reducedMotion } from "./motion.js";
 import { filterAndSort } from "./filter.js";
 import { dom, refresh, renderCategoryOptions, showSelected, updateSliderFill, toggleFavorite, syncFavoriteIcons, showTooltip, hideTooltip, isTooltipFor, setBadgesExpanded, isBadgeHidden, selectCard, setTabStop, findIcon, withTransition, canAnimate, updateIconTitles, captureLayoutAnchor, syncLayout, isVirtualList, moveFocus } from "./render.js";
-import { copyAnimationCss } from "./animation-copy.js";
+import { applyAnimation, setAnimations } from "./animations.js";
 
 const VIEWS = ["staggered", "list", "grid"];
 const VIEW_NAMES = { staggered: "staggered", list: "list", grid: "compact" };
@@ -221,18 +221,10 @@ const bindToolbar = () => {
     dom.list.classList.toggle("icons-list--inverted", inverted);
   });
 
-  const labelAnimation = () => {
-    const option = dom.animation.selectedOptions[0];
-    const label = option.value === "none" ? "None" : (option.querySelector(".animation-label")?.textContent ?? option.text);
-    dom.animation.title = `Animation: ${label}`;
-  };
-  labelAnimation();
-
   dom.animation.addEventListener("change", () => {
     const anchor = captureLayoutAnchor();
-    labelAnimation();
     setViewState("iconAnimation", dom.animation.value);
-    document.documentElement.dataset.iconAnimation = dom.animation.value;
+    applyAnimation();
     syncLayout(anchor);
   });
   dom.animation.addEventListener("pointerdown", (event) => {
@@ -243,7 +235,7 @@ const bindToolbar = () => {
     if (!copy) return;
     event.preventDefault();
     event.stopPropagation();
-    copyAnimationCss(copy.dataset.copyAnimation);
+    post("COPY_ANIMATION", { id: copy.dataset.copyAnimation });
   }, true);
   window.matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", () => syncLayout());
 };
@@ -475,6 +467,12 @@ const bindExtensionMessages = () => {
       case "IconsEnd":
         endCatalogUpdate(value);
         break;
+      case "UpdateAnimations": {
+        const anchor = captureLayoutAnchor();
+        setAnimations(value);
+        syncLayout(anchor);
+        break;
+      }
       case "ShowLoader":
         startLoader();
         break;

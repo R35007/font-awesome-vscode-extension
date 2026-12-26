@@ -2,7 +2,7 @@ import * as crypto from "crypto";
 import * as vscode from "vscode";
 import { IconSnippet } from "../enum.constants.modal";
 import { readIconSvgSync } from "../iconFiles";
-import { ANIMATIONS } from "../iconSnippets";
+import { Animation, toPreviewCss } from "../animations";
 
 const ViewType = {
     Staggered: "staggered",
@@ -23,7 +23,6 @@ const ViewTypeIcons = [
 const WholeWordIcon = svg("", "0 0 576 512", "M20.8 34c16.5-6.2 35 2.2 41.2 18.7l110.2 294L257.3 55c4-13.7 16.5-23 30.7-23s26.7 9.4 30.7 23l85.1 291.7L514 52.8c6.2-16.5 24.6-24.9 41.2-18.7s24.9 24.7 18.7 41.2l-144 384c-4.8 12.9-17.4 21.3-31.2 20.7s-25.7-9.8-29.5-23L288 178.3 206.7 457c-3.9 13.2-15.8 22.5-29.5 23s-26.3-7.8-31.2-20.7L2 75.2C-4.2 58.7 4.2 40.2 20.8 34z");
 
 const InvertIcon = '<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" version="1.1"><path d="M 84.500 26.435 C 57.023 32.866, 36.133 52.242, 27.828 79 C 24.462 89.845, 24.462 110.155, 27.828 121 C 34.164 141.416, 48.707 158.493, 67.422 167.495 C 78.790 172.962, 85.780 174.456, 100 174.456 C 114.247 174.456, 121.208 172.963, 132.668 167.451 C 151.679 158.307, 167.042 139.698, 172.693 118.968 C 175.124 110.051, 175.124 89.949, 172.693 81.032 C 165.870 56.001, 146.329 35.750, 121.500 27.978 C 112.495 25.159, 93.361 24.362, 84.500 26.435 M 100 100 L 100 162 103.951 162 C 110.872 162, 118.241 159.956, 127.726 155.405 C 140.570 149.243, 149.243 140.570, 155.405 127.726 C 160.555 116.992, 162 110.918, 162 100 C 162 89.082, 160.555 83.008, 155.405 72.274 C 151.962 65.097, 149.461 61.530, 144.150 56.219 C 133.486 45.555, 117.057 38.059, 104.250 38.015 L 100 38 100 100" stroke="none" fill="#ffffff" fill-rule="evenodd"/></svg>';
-const CopyIcon = svg("animation-copy-icon", "0 0 16 16", "M10.5 1A1.5 1.5 0 0 1 12 2.5v7A1.5 1.5 0 0 1 10.5 11h-7A1.5 1.5 0 0 1 2 9.5v-7A1.5 1.5 0 0 1 3.5 1zm0 1h-7a.5.5 0 0 0-.5.5v7a.5.5 0 0 0 .5.5h7a.5.5 0 0 0 .5-.5v-7a.5.5 0 0 0-.5-.5zM0 6.5a.5.5 0 0 1 1 0v7a.5.5 0 0 0 .5.5h7a.5.5 0 0 1 0 1h-7A1.5 1.5 0 0 1 0 13.5z");
 
 const COPY_TYPES = ["name", "svg", "base64", "react", "tsx", "jsx", "class", "html", "vue", "unicode"];
 
@@ -144,7 +143,17 @@ export const getStatusView = (webview: vscode.Webview, extensionUri: vscode.Uri,
 </html>`;
 };
 
-export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconSnippet[], viewState: any) => {
+/** The entries of the animation dropdown, as the page needs them. */
+export const getAnimationData = (animations: readonly Animation[]) => {
+    const fallbackIcon = readIconSvgSync({ family: "phosphor", name: "pulse-bold" });
+    const none = { id: "none", label: "No Animation", faClass: "", className: "", icon: readIconSvgSync({ family: LOADER_FAMILY, name: "ban" }), previewCss: "" };
+    return [none, ...animations.map((animation) => {
+        const { id, label, faClass, className, icon } = animation;
+        return { id, label, faClass, className, icon: icon || fallbackIcon, previewCss: toPreviewCss(animation) };
+    })];
+};
+
+export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconSnippet[], viewState: any, animations: readonly Animation[]) => {
     const asUri = (file: string) => webview.asWebviewUri(vscode.Uri.joinPath(_extensionUri, "out", "webview", file));
     const {
         iconFamily,
@@ -157,8 +166,7 @@ export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconS
         isInverted,
         showIconName,
         showCategoryBadge,
-        showAnimations,
-        iconAnimation
+        showAnimations
     } = viewState;
 
     const families = [...new Set(icons.map((icon) => icon.family).filter(Boolean))]
@@ -176,15 +184,6 @@ export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconS
     const pulseIcon = readIconSvgSync({ family: "phosphor", name: "pulse-bold" });
     const animationButton = `<button type="button">${isLoaderSafe(pulseIcon) ? pulseIcon : ""}</button>`;
 
-    const animationOptions = ANIMATIONS
-        .map((animation) => {
-            const { id, label, icon } = animation;
-            const svg = readIconSvgSync({ family: "family" in animation ? animation.family : LOADER_FAMILY, name: icon });
-            const copy = id === "none" ? "" : `<span class="animation-copy" data-copy-animation="${id}" role="button" aria-label="Copy ${label} animation CSS" title="Copy ${label} animation CSS">${CopyIcon}</span>`;
-            return `<option value="${id}"${id === iconAnimation ? " selected" : ""}>${isLoaderSafe(svg) ? svg : ""}<span class="animation-label">${label}</span>${copy}</option>`;
-        })
-        .join("");
-
     const nonce = getNonce();
     const loaderIcons = getLoaderIcons(icons)
         .map((markup, index) => `<span class="loader-icon"${index ? " hidden" : ""} aria-hidden="true">${markup}</span>`)
@@ -197,7 +196,7 @@ export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconS
     ).join("\n  ");
 
     return /* html */`<!DOCTYPE html>
-<html lang="en"${showAnimations === false ? ' class="reduce-motion"' : ""} data-icon-animation="${escapeHtml(iconAnimation)}">
+<html lang="en"${showAnimations === false ? ' class="reduce-motion"' : ""}>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -251,7 +250,7 @@ export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconS
         </div>
         <button type="button" id="match-whole-word-btn" class="match-whole-word-btn" title="Match Whole Word" aria-label="Match whole word" aria-pressed="${!!matchWholeWord}">${WholeWordIcon}</button>
         <button type="button" id="view-toggle-btn" class="view-toggle-btn" data-current-view="${escapeHtml(viewType || ViewType.Staggered)}" title="Switch view" aria-label="Switch view"${showIconName ? "" : " hidden"}>${ViewTypeIcons}</button>
-        <select id="icon-animation" class="icon-animation" title="Icon animation" aria-label="Icon animation">${animationButton}${animationOptions}</select>
+        <select id="icon-animation" class="icon-animation" title="Icon animation" aria-label="Icon animation">${animationButton}</select>
         <button type="button" id="invert-bg-btn" class="invert-bg-btn" title="Invert Color" aria-label="Invert color" aria-pressed="${!!isInverted}">${InvertIcon}</button>
         <button type="button" id="icon-options-toggle" class="icon-options-toggle" aria-controls="icon-options" aria-expanded="true" aria-label="Collapse options" title="Collapse options"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M4 10l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </div>
@@ -270,6 +269,7 @@ export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconS
     </button>
   </main>
   <script type="application/json" id="app-view-state">${toJson(viewState)}</script>
+  <script type="application/json" id="app-animations">${toJson(getAnimationData(animations))}</script>
   ${iconChunks}
   <script type="module" nonce="${nonce}" src="${asUri("main.js")}"></script>
 </body>

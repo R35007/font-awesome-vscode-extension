@@ -15,7 +15,8 @@ import { ZipEntry, ZipLayout, countZipTargets, formatZipSummary, getZipEntries, 
 import { SNIPPET_TYPES, SnippetType, getLabel as labelOf, getSnippet } from "../iconSnippets";
 import { readIconSvgs, withSvg } from "../iconFiles";
 import { logger } from "../logger";
-import getWebView, { getLoadingView, getStatusView } from "./WebView";
+import { AnimationStore, toCss } from "../animations";
+import getWebView, { getAnimationData, getLoadingView, getStatusView } from "./WebView";
 
 const RENDER_DELAY_MS = 150;
 // Icons are sent to a page that is already open in messages of this size, so the page can handle them one after the other.
@@ -119,10 +120,20 @@ export class IconsView implements vscode.WebviewViewProvider {
     private readonly _storage: LocalStorageService,
     private readonly _favorites: IconCollectionStore,
     private readonly _recent: IconCollectionStore,
+    private readonly _animations: AnimationStore,
     private _icons: IconSnippet[] = []
   ) {
     this._catalog = _icons;
     this._allIcons = this._icons = filterEnabledIcons(_icons);
+    _animations.onDidChange(() => this.syncAnimationList());
+  }
+
+  private syncAnimationList() {
+    this.menuAction("UpdateAnimations", getAnimationData(this._animations.items));
+  }
+
+  private get selectedAnimation() {
+    return this._animations.get(this._storage.getValue("iconAnimation", this.defaultViewState.iconAnimation));
   }
 
   /** Every loaded icon, including the ones of disabled families. */
@@ -281,7 +292,7 @@ export class IconsView implements vscode.WebviewViewProvider {
 
   private buildHtml(webview: vscode.Webview) {
     if (!this._loaded) return getLoadingView(webview, this._extensionUri, "Loading icons...");
-    if (this._icons.length) return getWebView(webview, this._extensionUri, this._icons, this.viewState);
+    if (this._icons.length) return getWebView(webview, this._extensionUri, this._icons, this.viewState, this._animations.items);
     // A page without any icon is of no use, so it explains why and offers what can fix it.
     return this._catalog.length
       ? getStatusView(webview, this._extensionUri, "Every icon family is turned off, so there are no icons to show.", [
@@ -314,7 +325,7 @@ export class IconsView implements vscode.WebviewViewProvider {
   }
 
   private async getSnippet({ selectedIcon, copyType }: WebViewAPIMessagePayload) {
-    const snippet = selectedIcon && SNIPPET_TYPES.includes(copyType as SnippetType) ? getSnippet(await withSvg(selectedIcon), copyType as SnippetType, this._storage.getValue("iconAnimation", this.defaultViewState.iconAnimation)) : undefined;
+    const snippet = selectedIcon && SNIPPET_TYPES.includes(copyType as SnippetType) ? getSnippet(await withSvg(selectedIcon), copyType as SnippetType, this.selectedAnimation) : undefined;
     if (!snippet) vscode.window.showWarningMessage(`${selectedIcon ? labelOf(selectedIcon) : "Icon"} has no ${copyType} snippet`);
     return snippet;
   }
@@ -333,13 +344,14 @@ export class IconsView implements vscode.WebviewViewProvider {
   }
 
   private async copyAnimation(payload: WebViewAPIMessagePayload) {
-    if (typeof payload?.css !== "string" || typeof payload?.label !== "string" || !payload.css.trim()) {
-      vscode.window.showWarningMessage("The animation CSS could not be generated.");
+    const animation = this._animations.get(payload?.id);
+    if (!animation) {
+      vscode.window.showWarningMessage("This animation is no longer available.");
       return;
     }
     try {
-      await vscode.env.clipboard.writeText(payload.css);
-      vscode.window.showInformationMessage(`${payload.label} animation CSS copied to clipboard 📋`);
+      await vscode.env.clipboard.writeText(toCss(animation.css));
+      vscode.window.showInformationMessage(`${animation.label} animation CSS copied to clipboard 📋`);
     } catch (error) {
       logger.error("Could not copy the animation CSS", error);
       vscode.window.showErrorMessage(`Could not copy the animation CSS: ${error instanceof Error ? error.message : String(error)}`);
@@ -457,6 +469,8 @@ export class IconsView implements vscode.WebviewViewProvider {
         this.syncFiltersContext();
         this.menuAction("ToggleIconHover", Settings.showIconHover !== false);
         this.menuAction("ToggleAnimations", Settings.showAnimations !== false);
+        // The file may have changed while the page was loading.
+        this.syncAnimationList();
         this.menuAction("SyncCollections", {
           showOnlyFavoriteIcons: this.viewState.showOnlyFavoriteIcons,
           showOnlyRecentIcons: this.viewState.showOnlyRecentIcons,

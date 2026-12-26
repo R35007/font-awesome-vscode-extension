@@ -23,6 +23,8 @@ export enum Commands {
     HIDE_ICON_HOVER = 'font-awesome.hideIconHover',
     SHOW_ANIMATIONS = 'font-awesome.showAnimations',
     HIDE_ANIMATIONS = 'font-awesome.hideAnimations',
+    EDIT_ANIMATIONS = 'font-awesome.editAnimations',
+    RESET_ANIMATIONS = 'font-awesome.resetAnimations',
     OPEN_SETTINGS = 'font-awesome.openSettings',
     SHOW_LOG = 'font-awesome.showLog',
     OPEN_WALKTHROUGH = 'font-awesome.openWalkthrough',
@@ -62,8 +64,8 @@ export interface WebViewAPIMessagePayload {
     copyType: string;
     key: string;
     value: any;
-    css: string;
-    label: string;
+    /** The id of an animation. */
+    id: string;
 }
 
 export interface WebViewAPIMessage {

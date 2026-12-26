@@ -284,6 +284,12 @@
         ]
       }
     ],
+    "jsonValidation": [
+      {
+        "fileMatch": "**/globalStorage/thinker.font-awesome/animate.json",
+        "url": "./schemas/animate.schema.json"
+      }
+    ],
     "commands": [
       {
         "command": "font-awesome.saveIcon",
@@ -376,6 +382,17 @@
       {
         "command": "font-awesome.hideAnimations",
         "title": "✓⠀Animations"
+      },
+      {
+        "command": "font-awesome.editAnimations",
+        "title": "Edit Animations",
+        "icon": "$(edit)",
+        "category": "Font Awesome"
+      },
+      {
+        "command": "font-awesome.resetAnimations",
+        "title": "Reset Animations",
+        "category": "Font Awesome"
       },
       {
         "command": "font-awesome.openSettings",
@@ -691,6 +708,16 @@
         {
           "command": "font-awesome.downloadZip",
           "group": "c@1",
+          "when": "view == font-awesome.icons-view"
+        },
+        {
+          "command": "font-awesome.editAnimations",
+          "group": "c@2",
+          "when": "view == font-awesome.icons-view"
+        },
+        {
+          "command": "font-awesome.resetAnimations",
+          "group": "c@2",
           "when": "view == font-awesome.icons-view"
         },
         {
