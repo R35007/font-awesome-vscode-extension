@@ -18,8 +18,9 @@ export const selectedAnimation = () => animations.get(viewState.iconAnimation);
 /** Shows the selected animation in the dropdown and applies its styles; "No Animation" when it was removed. */
 export const applyAnimation = () => {
   const id = animations.has(viewState.iconAnimation) ? viewState.iconAnimation : "none";
-  select.value = id;
+  // The title is set first: the trigger of the dropdown takes it over when the value is set.
   select.title = `Animation: ${id === "none" ? "None" : animations.get(id).label}`;
+  select.value = id;
   document.documentElement.dataset.iconAnimation = id;
   sheet.replaceSync(animations.get(id)?.previewCss ?? "");
 };
@@ -27,6 +28,8 @@ export const applyAnimation = () => {
 const createOption = ({ id, label, icon }) => {
   const option = document.createElement("option");
   option.value = id;
+  // The dropdown searches and names the option by its label.
+  option.label = label;
   const svg = cleanSvg(icon);
   option.append(...(svg ? [svg] : []), Object.assign(document.createElement("span"), { className: "animation-label", textContent: label }));
   if (id === "none") return option;

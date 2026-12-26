@@ -60,11 +60,6 @@ html {
   background: var(--vscode-button-secondaryHoverBackground);
 }
 
-.status-action:focus-visible {
-  outline: 1px solid var(--vscode-focusBorder);
-  outline-offset: 2px;
-}
-
 svg {
   width: 100%;
   height: 100%;
@@ -74,10 +69,22 @@ a:focus {
   outline: none;
 }
 
+/* One focus ring for every control, on its edge like the focused border of the dropdowns. */
 a:focus-visible,
-:where(button):focus-visible {
+:where(button, summary, pre):focus-visible {
   outline: 1px solid var(--vscode-focusBorder);
-  outline-offset: 2px;
+  outline-offset: -1px;
+}
+
+/* The ring hardly shows on a filled button, so such a button also gets a line of its text color inside the ring. */
+:is(.view-toggle-btn, .invert-bg-btn, .icon-options-toggle, .match-whole-word-btn[aria-pressed="true"], .combo-trigger.icon-animation,
+  .segmented button[aria-pressed="true"], .scroll-to-top, .empty-state-action):focus-visible {
+  box-shadow: inset 0 0 0 2px var(--vscode-button-foreground);
+}
+
+/* This button has a border in the button color, on which a thin ring hardly shows either. */
+.match-whole-word-btn[aria-pressed="false"]:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--vscode-focusBorder);
 }
 
 :where(button, input, select, textarea) {
@@ -595,9 +602,11 @@ main:has(.icons-list--transitioning) {
   }
 
   /* The type dropdown stays compact so the size control fits on the same row. */
-  select {
+  .combo {
     flex: 0 1 6.5rem;
-    min-width: 0;
+  }
+
+  .combo-trigger {
     margin: 0;
   }
 
@@ -643,16 +652,16 @@ main:has(.icons-list--transitioning) {
     }
 
     &:hover {
-      background: var(--vscode-toolbar-hoverBackground);
+      background: var(--vscode-list-hoverBackground);
     }
 
     &[aria-pressed="true"] {
       background: var(--vscode-button-background);
       color: var(--vscode-button-foreground);
-    }
 
-    &:focus-visible {
-      outline-offset: -2px;
+      &:hover {
+        background: var(--vscode-button-hoverBackground);
+      }
     }
   }
 
@@ -711,11 +720,6 @@ main:has(.icons-list--transitioning) {
 
   &:hover {
     background: var(--vscode-button-secondaryHoverBackground);
-  }
-
-  &:focus-visible {
-    outline: none;
-    border-color: var(--vscode-sash-hoverBorder);
   }
 }
 
@@ -777,47 +781,9 @@ selectedcontent {
   select:open::picker-icon {
     rotate: 180deg;
   }
-
-  ::picker(select) {
-    padding: 0;
-    border: 1px solid var(--vscode-focusBorder);
-    border-radius: 2px;
-    background: var(--vscode-dropdown-background);
-    color: var(--vscode-foreground);
-  }
-
-  optgroup {
-    padding-block: 2px;
-    font-weight: 600;
-
-    & > option {
-      padding-inline-start: 20px;
-      font-weight: 400;
-    }
-  }
-
-  option {
-    height: 26px;
-    padding: 0 8px;
-    align-items: center;
-    cursor: pointer;
-
-    &::checkmark {
-      display: none;
-    }
-
-    &:is(:hover, :focus-visible) {
-      background: var(--vscode-list-hoverBackground);
-    }
-
-    &:checked {
-      background: var(--vscode-list-activeSelectionBackground);
-      color: var(--vscode-list-activeSelectionForeground);
-    }
-  }
 }
 
-/* ---------- Searchable select (family and category) ---------- */
+/* ---------- Searchable select (all the dropdowns) ---------- */
 
 .combo {
   min-width: 0;
@@ -838,6 +804,10 @@ selectedcontent {
   font: inherit;
   text-align: start;
   cursor: pointer;
+
+  &:hover {
+    background: var(--vscode-list-hoverBackground);
+  }
 
   &:is(:focus, :focus-visible, [aria-expanded="true"]) {
     outline: none;
@@ -996,7 +966,7 @@ input[type="range"] {
 /* Mobile view: the slider is replaced by the A- / A+ buttons, which stay on the row while there is room. */
 @media (max-width: 600px) {
   .compact-options {
-    select {
+    .combo {
       flex: 1 1 6rem;
     }
 
@@ -1041,9 +1011,15 @@ input[type="range"] {
 }
 
 /* Animation picker: shows only the icon of the chosen animation, styled like the buttons next to it. */
-.icon-animation {
+.search-container > .combo {
+  display: flex;
   flex: none;
+}
+
+.combo-trigger.icon-animation {
+  justify-content: center;
   width: auto;
+  height: 26px;
   margin: 0;
   padding: 0 8px;
   border-color: var(--vscode-button-border, transparent);
@@ -1054,47 +1030,45 @@ input[type="range"] {
     background: var(--vscode-button-hoverBackground);
   }
 
-  &::picker-icon {
+  &:is(:focus, :focus-visible, [aria-expanded="true"]) {
+    border-color: var(--vscode-focusBorder);
+  }
+
+  &::after {
     display: none;
   }
+}
 
-  > button {
-    align-items: center;
-  }
+.icon-animation svg,
+.combo-popup--rich .combo-option svg {
+  display: block;
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  fill: currentColor;
+  pointer-events: none;
+}
 
-  svg {
-    display: block;
-    flex: none;
-    width: 1rem;
-    height: 1rem;
-    fill: currentColor;
-    pointer-events: none;
-  }
+.combo-popup--rich {
+  max-width: calc(100vw - 8px);
 
-  selectedcontent .animation-label {
-    display: none;
-  }
-
-  selectedcontent .animation-copy {
-    display: none;
-  }
-
-  &::picker(select) {
-    min-width: max-content;
-  }
-
-  option {
+  .combo-option {
     display: flex;
+    flex: none;
     align-items: center;
     gap: 8px;
+    min-height: 26px;
     white-space: nowrap;
 
     .animation-label {
       flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .animation-copy {
       display: inline-flex;
+      flex: none;
       align-items: center;
       justify-content: center;
       width: 1.25rem;
@@ -1152,7 +1126,7 @@ input[type="range"] {
   }
 
   .compact-options {
-    select {
+    .combo {
       flex: none;
     }
 
@@ -1165,7 +1139,7 @@ input[type="range"] {
     flex-wrap: nowrap;
 
     > button:not(.icon-options-toggle),
-    > select {
+    > .combo {
       display: none;
     }
   }
@@ -1298,7 +1272,7 @@ input[type="range"] {
 }
 
 .invert-bg-btn {
-  transition: all 0.3s linear;
+  transition: transform 0.3s linear;
 
   &[aria-pressed="true"] {
     transform: rotateY(180deg);
@@ -1312,7 +1286,7 @@ input[type="range"] {
   color: var(--vscode-button-background);
 
   &:hover {
-    background: var(--vscode-menu-background);
+    background: var(--vscode-list-hoverBackground);
   }
 
   svg {
@@ -1388,11 +1362,6 @@ input[type="range"] {
 
     &:hover {
       background: var(--vscode-button-hoverBackground);
-    }
-
-    &:focus-visible {
-      outline: 1px solid var(--vscode-focusBorder);
-      outline-offset: 2px;
     }
   }
 }
@@ -1511,11 +1480,6 @@ input[type="range"] {
   summary {
     cursor: pointer;
     color: var(--vscode-textLink-foreground);
-
-    &:focus-visible {
-      outline: 1px solid var(--vscode-focusBorder);
-      outline-offset: 2px;
-    }
   }
 
   pre {

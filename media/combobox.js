@@ -12,10 +12,14 @@ const create = (tag, className, attributes = {}) => {
   return element;
 };
 
-export const enhanceSelect = (select) => {
+/**
+ * With `rich`, the options keep their markup (icons and buttons) and the trigger is the button of the select, e.g. only
+ * an icon, so the popup gets the width of its content.
+ */
+export const enhanceSelect = (select, { rich = false } = {}) => {
   const id = `combo-${++counter}`;
   const label = document.querySelector(`label[for="${select.id}"]`);
-  const name = label?.firstChild?.textContent?.trim() || select.id;
+  const name = label?.firstChild?.textContent?.trim() || select.getAttribute("aria-label") || select.id;
 
   const trigger = create("button", "combo-trigger", {
     type: "button",
@@ -25,10 +29,14 @@ export const enhanceSelect = (select) => {
     "aria-controls": `${id}-popup`,
   });
   const valueText = create("span", "combo-value");
-  trigger.append(valueText);
+  if (rich) {
+    trigger.classList.add(...select.classList);
+    trigger.setAttribute("aria-label", name);
+    trigger.append(...[...(select.querySelector(":scope > button")?.childNodes ?? [])].map((node) => node.cloneNode(true)));
+  } else trigger.append(valueText);
   if (label) label.htmlFor = trigger.id;
 
-  const popup = create("div", "combo-popup", { id: `${id}-popup`, popover: "auto" });
+  const popup = create("div", rich ? "combo-popup combo-popup--rich" : "combo-popup", { id: `${id}-popup`, popover: "auto" });
   const input = create("input", "combo-input", {
     type: "search",
     role: "combobox",
@@ -58,9 +66,11 @@ export const enhanceSelect = (select) => {
   let active = -1;
 
   const sync = () => {
-    const text = select.selectedOptions[0]?.text ?? "";
+    const text = select.selectedOptions[0]?.label ?? "";
     valueText.textContent = text;
-    trigger.title = text;
+    trigger.title = select.title || text;
+    // Without a label element the button would be announced by its value only.
+    if (!label && !rich) trigger.setAttribute("aria-label", `${name}: ${text}`);
   };
 
   const setActive = (index, scroll = true) => {
@@ -79,14 +89,15 @@ export const enhanceSelect = (select) => {
     const nodes = [];
     const addOption = (option, parent) => {
       const element = create("div", "combo-option", { role: "option", id: `${id}-option-${visible.length}`, "aria-selected": String(option.selected) });
-      element.textContent = option.text;
+      if (rich) element.append(...[...option.childNodes].map((node) => node.cloneNode(true)));
+      else element.textContent = option.text;
       visible.push({ option, element });
       parent.push(element);
     };
 
     for (const child of select.children) {
       if (child instanceof HTMLOptionElement) {
-        if (child.text.toLowerCase().includes(search)) addOption(child, nodes);
+        if (child.label.toLowerCase().includes(search)) addOption(child, nodes);
       } else if (child instanceof HTMLOptGroupElement) {
         // A search that matches the group name keeps all the options of the group.
         const groupMatches = child.label.toLowerCase().includes(search);
@@ -113,9 +124,15 @@ export const enhanceSelect = (select) => {
     const above = box.top - 8;
     const openBelow = below >= 160 || below >= above;
     const room = Math.max(120, openBelow ? below : above);
-    popup.style.left = `${box.left}px`;
-    popup.style.width = `${box.width}px`;
-    popup.style.maxHeight = `${Math.min(320, room)}px`;
+    if (rich) {
+      // Lined up with the right side of the trigger, which is near the right side of the view.
+      popup.style.left = "auto";
+      popup.style.right = `${Math.max(0, document.documentElement.clientWidth - box.right)}px`;
+    } else {
+      popup.style.left = `${box.left}px`;
+      popup.style.width = `${box.width}px`;
+    }
+    popup.style.maxHeight = `${rich ? room : Math.min(320, room)}px`;
     if (openBelow) {
       popup.style.top = `${box.bottom + 2}px`;
       popup.style.bottom = "auto";

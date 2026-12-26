@@ -138,7 +138,7 @@ const bindToolbar = () => {
   const updateResponsiveControls = () => {
     dom.mode.classList.remove("is-wrapped");
     const mode = dom.mode.getBoundingClientRect();
-    const snippet = dom.snippetType.getBoundingClientRect();
+    const snippet = dom.snippetType.parentElement.getBoundingClientRect();
     dom.mode.classList.toggle("is-wrapped", !narrowView.matches && !dom.options.hidden && snippet.top >= mode.bottom - 1);
 
     searchActions.forEach((button) => button.classList.remove("search-action--overflow"));
@@ -227,10 +227,12 @@ const bindToolbar = () => {
     applyAnimation();
     syncLayout(anchor);
   });
-  dom.animation.addEventListener("pointerdown", (event) => {
+  // The options of the dropdown are copies next to the hidden select, so their copy buttons are handled around both.
+  const animationPicker = dom.animation.parentElement;
+  animationPicker.addEventListener("pointerdown", (event) => {
     if (event.target.closest?.("[data-copy-animation]")) event.preventDefault();
   });
-  dom.animation.addEventListener("click", (event) => {
+  animationPicker.addEventListener("click", (event) => {
     const copy = event.target.closest?.("[data-copy-animation]");
     if (!copy) return;
     event.preventDefault();
