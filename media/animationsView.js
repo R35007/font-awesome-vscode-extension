@@ -435,7 +435,7 @@ const changeLayout = (change) => {
 
 const setIconSize = (size) => dom.list.style.setProperty("--icon-size", `${size}px`);
 const showIconSize = bindIconSize(dom, (size) => {
-  changeLayout(() => setIconSize(size));
+  cardList.resizeIcons(size);
   setState("iconSize", size);
   comparison.resize();
 });

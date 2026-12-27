@@ -56,7 +56,7 @@ export const getAnimationsView = (webview: vscode.Webview, extensionUri: vscode.
             ${choiceControl("iterations", "Iterations")}
             <div class="animation-direction-row">
               ${choiceControl("direction", "Direction")}
-              <div class="row compact-options">
+              <div class="row size-options">
                 <div class="size-control">
                   <label class="key" for="icon-size-slider">Size: <span id="icon-size">32px</span></label>
                   <input type="range" min="0" max="150" step="1" value="32" id="icon-size-slider">

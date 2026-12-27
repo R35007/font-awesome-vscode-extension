@@ -230,7 +230,7 @@ export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconS
                 <select id="icon-category">${selectButton}</select>
               </div>
             </div>
-            <div class="row compact-options">
+            <div class="row size-options">
               <div id="snippet-mode" class="segmented" role="group" aria-label="Mode" title="Mode: what happens when an icon is clicked">
                 <button type="button" data-mode="copy" aria-pressed="${!isInsertMode}">Copy</button>
                 <button type="button" data-mode="insert" aria-pressed="${isInsertMode}">Insert</button>

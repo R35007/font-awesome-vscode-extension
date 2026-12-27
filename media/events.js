@@ -108,9 +108,7 @@ const bindToolbar = () => {
   });
 
   bindIconSize(dom, (size) => {
-    const anchor = captureLayoutAnchor();
-    dom.list.style.setProperty("--icon-size", `${size}px`);
-    syncLayout(anchor);
+    cardList.resizeIcons(size);
     setViewState("iconSize", size);
     comparison.sync();
     comparison.resize();

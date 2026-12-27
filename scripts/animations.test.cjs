@@ -86,6 +86,56 @@ function fixture() {
 module.exports = { fixture, root, svg };
 
 if (require.main === module) {
+  test("size input batches card updates per frame and commits the final value", () => {
+    const output = { exports: {} };
+    const frames = new Map();
+    let id = 0;
+    const element = () => ({
+      listeners: {}, style: { setProperty() {} }, setAttribute() {},
+      addEventListener(name, listener) { this.listeners[name] = listener; },
+    });
+    const dom = { slider: { ...element(), value: "25", min: "0", max: "150" }, iconSize: {}, sizeDecrease: element(), sizeIncrease: element() };
+    const code = require("esbuild").transformSync(fs.readFileSync(path.join(root, "media", "toolbar.js"), "utf8"), { format: "cjs" }).code;
+    vm.runInNewContext(code, {
+      module: output, exports: output.exports, require: () => ({}),
+      requestAnimationFrame: (callback) => { frames.set(++id, callback); return id; },
+      cancelAnimationFrame: (key) => frames.delete(key),
+    });
+    const sizes = [];
+    const show = output.exports.bindIconSize(dom, (size) => sizes.push(size));
+    const input = (size) => { dom.slider.value = String(size); dom.slider.listeners.input(); };
+    for (let size = 26; size <= 90; size++) input(size);
+    assert.equal(dom.iconSize.textContent, "90px");
+    assert.equal(frames.size, 1);
+    assert.deepEqual(sizes, []);
+    const callback = [...frames.values()][0];
+    frames.clear();
+    callback();
+    assert.deepEqual(sizes, [90]);
+    input(100);
+    dom.slider.listeners.change();
+    assert.equal(frames.size, 0);
+    assert.deepEqual(sizes, [90, 100]);
+    dom.slider.listeners.change();
+    assert.deepEqual(sizes, [90, 100]);
+    show(80);
+    input(25);
+    dom.slider.listeners.change();
+    assert.deepEqual(sizes, [90, 100, 25]);
+  });
+
+  test("view toggle labels call the grid view Grid rather than Compact", () => {
+    const output = { exports: {} };
+    const code = require("esbuild").transformSync(fs.readFileSync(path.join(root, "media", "toolbar.js"), "utf8"), { format: "cjs" }).code;
+    vm.runInNewContext(code, { module: output, exports: output.exports, require: () => ({}) });
+    const attributes = {};
+    const button = { dataset: {}, setAttribute: (key, value) => { attributes[key] = value; } };
+    const list = { classList: { remove() {}, add() {} } };
+    output.exports.showView(button, list, "list");
+    assert.equal(button.title, "Switch to grid view");
+    assert.equal(attributes["aria-label"], button.title);
+  });
+
   test("search reserves most of the row before showing optional buttons", () => {
     const output = { exports: {} };
     const button = () => {

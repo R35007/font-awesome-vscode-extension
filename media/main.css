@@ -763,7 +763,7 @@ html[data-icon-animation] .has-comparison .selected-icon-image > svg {
   font-size: var(--comparison-current-size);
 }
 
-.compact-options {
+.size-options {
   flex-wrap: wrap;
   gap: 8px;
   margin: 0;
@@ -776,7 +776,7 @@ html[data-icon-animation] .has-comparison .selected-icon-image > svg {
     }
   }
 
-  /* The type dropdown stays compact so the size control fits on the same row. */
+  /* The type dropdown leaves room for the size control on the same row. */
   .combo {
     flex: 0 1 6.5rem;
   }
@@ -1165,7 +1165,7 @@ input[type="range"] {
 
 /* Mobile view: the slider is replaced by the A- / A+ buttons, which stay on the row while there is room. */
 @media (max-width: 600px) {
-  .compact-options {
+  .size-options {
     .combo {
       flex: 1 1 6rem;
     }
@@ -1190,7 +1190,7 @@ input[type="range"] {
 
 /* Extra small view: the size buttons are hidden. */
 @media (max-width: 400px) {
-  .compact-options {
+  .size-options {
     .size-control {
       display: none;
     }
@@ -1296,7 +1296,7 @@ input[type="range"] {
 
 @media (max-width: 240px) {
   .filters,
-  .compact-options {
+  .size-options {
     flex-direction: column;
     align-items: stretch;
   }
@@ -1326,7 +1326,7 @@ input[type="range"] {
     }
   }
 
-  .compact-options {
+  .size-options {
     .combo {
       flex: none;
     }
@@ -1447,7 +1447,7 @@ input[type="range"] {
     display: none;
   }
 
-  /* The icon shows the view the button switches to: staggered -> list -> compact (grid) -> staggered. */
+  /* The icon shows the view the button switches to: staggered -> list -> grid -> staggered. */
   &:not([data-current-view="list"], [data-current-view="grid"]) .list-icon,
   &[data-current-view="list"] .grid-icon,
   &[data-current-view="grid"] .staggered-list-icon {
@@ -1861,7 +1861,7 @@ html.no-view-transitions .icon-item :is(.icon, .icon-name) {
   display: contents;
 }
 
-.animation-controls > .animation-direction-row > .compact-options {
+.animation-controls > .animation-direction-row > .size-options {
   flex: 1 0 100%;
 }
 
@@ -1874,13 +1874,13 @@ html.no-view-transitions .icon-item :is(.icon, .icon-name) {
     min-width: 0;
   }
 
-  .animation-controls > .animation-direction-row > .compact-options {
+  .animation-controls > .animation-direction-row > .size-options {
     flex: none;
   }
 }
 
 @media (max-width: 400px) {
-  .animation-controls > .animation-direction-row > .compact-options {
+  .animation-controls > .animation-direction-row > .size-options {
     display: none;
   }
 }

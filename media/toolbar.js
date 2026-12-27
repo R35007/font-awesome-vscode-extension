@@ -3,7 +3,6 @@ import { canAnimate } from "./cardList.js";
 import { reducedMotion } from "./motion.js";
 
 const VIEWS = ["staggered", "list", "grid"];
-const VIEW_NAMES = { staggered: "staggered", list: "list", grid: "compact" };
 
 export const debounce = (fn, ms = 200) => {
   let timer;
@@ -15,6 +14,15 @@ export const debounce = (fn, ms = 200) => {
 };
 
 export const bindIconSize = (dom, onChange) => {
+  let frame = 0;
+  let appliedSize = Number(dom.slider.value);
+  const apply = () => {
+    frame = 0;
+    const size = Number(dom.slider.value);
+    if (size === appliedSize) return;
+    appliedSize = size;
+    onChange(size);
+  };
   const show = (size) => {
     dom.slider.value = size;
     const { min, max, value } = dom.slider;
@@ -28,7 +36,11 @@ export const bindIconSize = (dom, onChange) => {
   dom.slider.addEventListener("input", () => {
     const size = Number(dom.slider.value);
     show(size);
-    onChange(size);
+    if (!frame) frame = requestAnimationFrame(apply);
+  });
+  dom.slider.addEventListener("change", () => {
+    if (frame) cancelAnimationFrame(frame);
+    apply();
   });
   for (const [button, direction] of [[dom.sizeDecrease, "stepDown"], [dom.sizeIncrease, "stepUp"]]) {
     button.addEventListener("pointerenter", () => show(dom.slider.value));
@@ -39,13 +51,18 @@ export const bindIconSize = (dom, onChange) => {
     });
   }
   show(dom.slider.value);
-  return show;
+  return (size) => {
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    show(size);
+    appliedSize = Number(dom.slider.value);
+  };
 };
 
 // The button shows the view it switches to, and its label says so.
 const nextView = (view) => VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length];
 const labelViewButton = (button) => {
-  const label = `Switch to ${VIEW_NAMES[nextView(button.dataset.currentView)]} view`;
+  const label = `Switch to ${nextView(button.dataset.currentView)} view`;
   button.title = label;
   button.setAttribute("aria-label", label);
 };

@@ -362,6 +362,37 @@ export const createCardList = ({ list, keyOf, createCard, updateCard, tooltip })
     rememberLayoutAnchor();
   };
 
+  const resizeIcons = (size) => {
+    const anchor = captureLayoutAnchor();
+    list.style.setProperty("--icon-size", `${size}px`);
+    const key = layoutKeyOf();
+    layoutKey = key;
+    layoutWidth = list.clientWidth;
+    layoutHeight = window.innerHeight;
+    layoutViewportTop = viewportTop();
+    if (virtual && list.firstElementChild) {
+      cols = Number(key.split("|")[1]);
+      const start = Math.floor(rangeStart / cols) * cols;
+      if (start < rangeStart) list.prepend(...cardsFor(start, rangeStart));
+      rangeStart = start;
+      strides = [];
+      measuredSum = 0;
+      measuredRows = 0;
+      avgStride = list.firstElementChild.offsetHeight + rowGap();
+      // Keep the current window in place while its row heights are measured again.
+      const top = anchor ? listTop() + Math.floor(anchor.index / cols) * avgStride - anchor.top : window.scrollY;
+      const rows = Math.ceil(queue.length / cols);
+      setSpacers(Math.floor(rangeStart / cols) * avgStride, (rows - Math.ceil(rangeEnd / cols)) * avgStride);
+      document.documentElement.scrollTo({ top, behavior: "instant" });
+      renderWindow(true);
+      restoreLayoutAnchor(anchor);
+    } else {
+      restoreLayoutAnchor(anchor);
+      scheduleUpdate();
+    }
+    rememberLayoutAnchor();
+  };
+
   const focusIndex = (index) => {
     const target = Math.max(0, Math.min(queue.length - 1, index));
     if (target < rangeStart || target >= rangeEnd) {
@@ -424,10 +455,7 @@ export const createCardList = ({ list, keyOf, createCard, updateCard, tooltip })
 
   window.addEventListener("scroll", scheduleUpdate, { passive: true });
   window.addEventListener("resize", scheduleUpdate);
-  new ResizeObserver(() => {
-    syncLayout();
-    scheduleUpdate();
-  }).observe(list);
+  new ResizeObserver(scheduleUpdate).observe(list);
 
   // ---------- View transitions ----------
 
@@ -540,6 +568,7 @@ export const createCardList = ({ list, keyOf, createCard, updateCard, tooltip })
     list,
     render,
     syncLayout,
+    resizeIcons,
     captureLayoutAnchor,
     select,
     setTabStop,
