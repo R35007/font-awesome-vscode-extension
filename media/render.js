@@ -27,7 +27,7 @@ export const dom = {
   badges: $("selected-icon-category-badges"),
   badgesToggle: $("category-badges-toggle"),
   image: $("selected-icon-image"),
-  viewBtn: $("view-toggle-btn"),
+  viewSelect: $("view-select"),
   wholeWordBtn: $("match-whole-word-btn"),
   invertBtn: $("invert-bg-btn"),
   animation: $("icon-animation"),

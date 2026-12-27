@@ -15,9 +15,10 @@ const create = (tag, className, attributes = {}) => {
 /**
  * With `rich`, the options keep their markup (icons and buttons) and the trigger is the button of the select, e.g. only
  * an icon, so the popup gets the width of its content. With `mirror`, that icon is the one of the chosen option. A short
- * list does not need to be `searchable`; the input then only takes the keys.
+ * list does not need to be `searchable`; the input then only takes the keys. With `syncOnChange` off, the caller
+ * synchronizes the selection by setting `select.value`, allowing it to do so inside a view transition.
  */
-export const enhanceSelect = (select, { rich = false, mirror = false, searchable = true } = {}) => {
+export const enhanceSelect = (select, { rich = false, mirror = false, searchable = true, pin = true, syncOnChange = true } = {}) => {
   const id = `combo-${++counter}`;
   const label = document.querySelector(`label[for="${select.id}"]`);
   const name = label?.firstChild?.textContent?.trim() || select.getAttribute("aria-label") || select.id;
@@ -110,7 +111,7 @@ export const enhanceSelect = (select, { rich = false, mirror = false, searchable
     const enabled = (option) => !option.disabled && !option.parentElement?.disabled;
     const defaultOption = [...select.options].find((option) => !option.hidden && enabled(option));
     const selectedOption = select.selectedOptions[0];
-    const pinnedOptions = [...new Set([defaultOption, selectedOption])].filter((option) => option && enabled(option));
+    const pinnedOptions = pin ? [...new Set([defaultOption, selectedOption])].filter((option) => option && enabled(option)) : [];
     const addOption = (option, parent) => {
       const element = create("div", "combo-option", { role: "option", id: `${id}-option-${visible.length}`, "aria-selected": String(option.selected) });
       if (rich) element.append(...[...option.childNodes].map((node) => node.cloneNode(true)));
@@ -200,7 +201,7 @@ export const enhanceSelect = (select, { rich = false, mirror = false, searchable
   const choose = (option) => {
     const changed = !option.selected;
     option.selected = true;
-    sync();
+    if (syncOnChange || !changed) sync();
     close();
     if (changed) select.dispatchEvent(new Event("change", { bubbles: true }));
   };
@@ -279,6 +280,6 @@ export const enhanceSelect = (select, { rich = false, mirror = false, searchable
     },
   });
   new MutationObserver(sync).observe(select, { childList: true, subtree: true });
-  select.addEventListener("change", sync);
+  if (syncOnChange) select.addEventListener("change", sync);
   sync();
 };

@@ -1,8 +1,10 @@
 // The controls that both views have around their cards: search row, view switch, collapsing and "scroll to top".
 import { canAnimate } from "./cardList.js";
 import { reducedMotion } from "./motion.js";
+import { enhanceSelect } from "./combobox.js";
+import { cleanSvg } from "./sanitize.js";
 
-const VIEWS = ["staggered", "list", "grid"];
+const VIEWS = ["roomy", "compact", "cheatsheet", "staggered"];
 
 export const debounce = (fn, ms = 200) => {
   let timer;
@@ -76,36 +78,52 @@ export const bindIconSize = (dom, onChange, onCommit) => {
   };
 };
 
-// The button shows the view it switches to, and its label says so.
-const nextView = (view) => VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length];
-const labelViewButton = (button) => {
-  const label = `Switch to ${nextView(button.dataset.currentView)} view`;
-  button.title = label;
-  button.setAttribute("aria-label", label);
-};
-
-export const showView = (button, list, view) => {
-  button.dataset.currentView = view;
-  labelViewButton(button);
+export const showView = (select, list, view) => {
+  select.value = view;
   list.classList.remove(...VIEWS.map((name) => `icons-list--${name}`));
   list.classList.add(`icons-list--${view}`);
 };
 
-export const bindViewToggle = (button, cardList, onChange) => {
-  labelViewButton(button);
-  button.addEventListener("click", () => {
-    const view = nextView(button.dataset.currentView);
-    // Advance immediately: the transition callback may not run before the next click.
-    button.dataset.currentView = view;
-    labelViewButton(button);
+export const showViewPicker = (select, visible) => {
+  select.parentElement.hidden = !visible;
+};
+
+export const bindViewSelect = (select, cardList, onChange) => {
+  for (const option of select.options) {
+    const icon = cleanSvg(option.dataset.icon);
+    if (icon) {
+      icon.setAttribute("aria-hidden", "true");
+      option.prepend(icon);
+    }
+  }
+  enhanceSelect(select, { rich: true, mirror: true, searchable: false, pin: false, syncOnChange: false });
+  showViewPicker(select, select.dataset.visible !== "false");
+  let transitionId = 0;
+  select.addEventListener("change", () => {
+    const view = select.value;
+    const id = ++transitionId;
     onChange(view);
+    let applied = false;
     const applyView = () => {
+      applied = true;
       const anchor = cardList.captureLayoutAnchor();
-      showView(button, cardList.list, view);
+      showView(select, cardList.list, view);
       cardList.syncLayout(anchor);
     };
-    if (canAnimate()) cardList.withTransition(applyView);
-    else applyView();
+    if (canAnimate()) {
+      const picker = select.parentElement;
+      picker.classList.add("view-select--transitioning");
+      const transition = cardList.withTransition(applyView);
+      const finish = () => {
+        if (id !== transitionId) return;
+        picker.classList.remove("view-select--transitioning");
+        if (!applied) applyView();
+      };
+      transition.finished.then(finish, finish);
+    } else {
+      select.parentElement.classList.remove("view-select--transitioning");
+      applyView();
+    }
   });
 };
 

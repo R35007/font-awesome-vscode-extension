@@ -141,7 +141,7 @@ export const createCardList = ({ list, keyOf, createCard, updateCard, tooltip, o
   };
 
   // ---------- Windowed rendering ----------
-  // The grid and list views hold only the rows near the viewport; spacers stand in for the rows that were removed.
+  // The compact, roomy and cheatsheet views hold only the rows near the viewport; spacers stand in for removed rows.
   // The staggered view cannot be windowed (its rows depend on the width of every card), so it only drops the
   // cards far below the viewport.
 
@@ -181,7 +181,7 @@ export const createCardList = ({ list, keyOf, createCard, updateCard, tooltip, o
     if (display !== "grid") return `${display}|${iconBoxSize}`;
     // Everything that changes the number of columns or the height of a row. The width alone does not: it is handled by remeasure().
     const classes = list.className.replace(/\sicons-list--(transitioning|inverted|resizing)/g, "");
-    const tracksPerCard = list.classList.contains("icons-list--list") && !list.classList.contains("icons-list--icon-only") ? 2 : 1;
+    const tracksPerCard = list.classList.contains("icons-list--cheatsheet") && !list.classList.contains("icons-list--icon-only") ? 2 : 1;
     const columns = getComputedStyle(list).gridTemplateColumns.split(" ").length / tracksPerCard;
     return `grid|${columns}|${classes}|${iconBoxSize}`;
   };
@@ -536,6 +536,7 @@ export const createCardList = ({ list, keyOf, createCard, updateCard, tooltip, o
         list.classList.remove("icons-list--transitioning");
         notifyLayoutActivity();
       });
+    return transition;
   };
 
   /**

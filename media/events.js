@@ -5,7 +5,7 @@ import { filterAndSort } from "./filter.js";
 import { dom, refresh, renderCategoryOptions, showSelected, toggleFavorite, syncFavoriteIcons, showTooltip, showIconTooltip, bindBadgePick, selectCard, setTabStop, findIcon, setIconContext, updateIconTitles, captureLayoutAnchor, syncLayout, cardList, tooltip } from "./render.js";
 import { applyAnimation, selectedAnimation, setAnimations, setAnimationFavorites } from "./animations.js";
 import { bindTooltip, bindPreviewTooltips } from "./tooltip.js";
-import { debounce, bindViewToggle, bindCollapse, bindSearchRow, bindScrollToTop, bindIconSize } from "./toolbar.js";
+import { debounce, bindViewSelect, showViewPicker, bindCollapse, bindSearchRow, bindScrollToTop, bindIconSize } from "./toolbar.js";
 import { createComparison } from "./comparison.js";
 
 let contextIcon = null;
@@ -99,6 +99,8 @@ const bindFilters = () => {
 const bindToolbar = () => {
   bindCollapse(dom.optionsToggle, dom.options);
 
+  bindViewSelect(dom.viewSelect, cardList, (view) => setViewState("viewType", view));
+
   const narrowView = window.matchMedia("(max-width: 240px)");
   bindSearchRow(dom.search, dom.optionsToggle, () => {
     dom.mode.classList.remove("is-wrapped");
@@ -116,8 +118,6 @@ const bindToolbar = () => {
     post("SET_VIEW_STATE", { key: "iconSize", value: size });
     comparison.sync();
   });
-
-  bindViewToggle(dom.viewBtn, cardList, (view) => setViewState("viewType", view));
 
   dom.invertBtn.addEventListener("click", () => {
     const inverted = !viewState.isInverted;
@@ -277,7 +277,7 @@ const bindExtensionMessages = () => {
       case "ToggleIconName": {
         const anchor = captureLayoutAnchor();
         viewState.showIconName = value;
-        dom.viewBtn.hidden = !value;
+        showViewPicker(dom.viewSelect, value);
         dom.list.classList.toggle("icons-list--icon-only", !value);
         syncLayout(anchor);
         break;

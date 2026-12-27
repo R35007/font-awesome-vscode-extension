@@ -77,7 +77,7 @@ a:focus-visible,
 }
 
 /* The ring hardly shows on a filled button, so such a button also gets a line of its text color inside the ring. */
-:is(.view-toggle-btn, .invert-bg-btn, .icon-options-toggle, .match-whole-word-btn[aria-pressed="true"], .combo-trigger:is(.icon-animation, .preview-mode),
+:is(.invert-bg-btn, .icon-options-toggle, .match-whole-word-btn[aria-pressed="true"], .combo-trigger:is(.icon-animation, .preview-mode, .view-select),
   .segmented button[aria-pressed="true"], .scroll-to-top, .empty-state-action):focus-visible {
   box-shadow: inset 0 0 0 2px var(--vscode-button-foreground);
 }
@@ -252,19 +252,19 @@ a:focus-visible,
   }
 
   &.icons-list--staggered .icon-item,
-  &.icons-list--list .icon-item {
+  &.icons-list--cheatsheet .icon-item {
     justify-content: start;
     flex-direction: row;
     text-align: left;
   }
 
-  &.icons-list--list {
-    --list-icon-track: calc(var(--icon-box-size) + 1rem + 2px);
-    --list-icon-width: min(var(--list-icon-track), max(0px, calc(50% - 0.5rem)));
+  &.icons-list--cheatsheet {
+    --cheatsheet-icon-track: calc(var(--icon-box-size) + 1rem + 2px);
+    --cheatsheet-icon-width: min(var(--cheatsheet-icon-track), max(0px, calc(50% - 0.5rem)));
     display: grid;
     grid-template-columns: repeat(auto-fit,
-      minmax(0, var(--list-icon-width))
-      minmax(min(140px, max(0px, calc(100% - var(--list-icon-width) - 0.5rem))), 1fr));
+      minmax(0, var(--cheatsheet-icon-width))
+      minmax(min(140px, max(0px, calc(100% - var(--cheatsheet-icon-width) - 0.5rem))), 1fr));
 
     .icon-item {
       display: grid;
@@ -289,7 +289,7 @@ a:focus-visible,
     }
   }
 
-  &.icons-list--grid {
+  &:is(.icons-list--compact, .icons-list--roomy) {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(max(80px, calc(var(--icon-box-size))), 100%), 1fr));
 
@@ -301,6 +301,14 @@ a:focus-visible,
       justify-items: center;
       min-width: 0;
       text-align: center;
+    }
+
+    &.icons-list--roomy {
+      grid-template-columns: repeat(auto-fit, minmax(min(max(128px, calc(var(--icon-box-size) + 3rem)), 100%), 1fr));
+
+      .icon-item {
+        padding: 1.25rem;
+      }
     }
 
     .icon {
@@ -334,6 +342,11 @@ a:focus-visible,
       padding: var(--icon-padding);
       justify-content: center;
       align-items: center;
+    }
+
+    &.icons-list--icon-only.icons-list--roomy {
+      --icon-padding: 1.75rem;
+      grid-template-columns: repeat(auto-fit, minmax(min(max(128px, calc(var(--icon-box-size) + var(--icon-padding) * 2)), 100%), 1fr));
     }
 
     .icon-name {
@@ -436,7 +449,7 @@ a:focus-visible,
 
 /*
  * Named elements are drawn above everything else (even the fixed loader) while a view transition runs,
- * so the sticky panel and the view button icon are only named during the card transitions.
+ * so the sticky panel is only named during the card transitions.
  * The panel gets its own layer there because groups are stacked in paint order, which keeps it above the gliding cards.
  */
 main:has(.icons-list--transitioning) {
@@ -444,9 +457,33 @@ main:has(.icons-list--transitioning) {
     view-transition-name: info-container;
   }
 
-  .view-toggle-btn svg {
-    view-transition-name: view-toggle-icon;
+  .view-select--transitioning .combo-trigger svg {
+    view-transition-name: view-select-icon;
   }
+}
+
+::view-transition-old(view-select-icon),
+::view-transition-new(view-select-icon) {
+  animation-duration: 0.22s;
+  animation-fill-mode: both;
+}
+
+::view-transition-old(view-select-icon) {
+  animation-name: view-select-icon-out;
+  animation-timing-function: ease-in;
+}
+
+::view-transition-new(view-select-icon) {
+  animation-name: view-select-icon-in;
+  animation-timing-function: ease-out;
+}
+
+@keyframes view-select-icon-out {
+  to { opacity: 0; transform: scale(0.5) rotate(-90deg); }
+}
+
+@keyframes view-select-icon-in {
+  from { opacity: 0; transform: scale(0.5) rotate(90deg); }
 }
 
 .info-container {
@@ -1235,13 +1272,13 @@ input[type="range"] {
   }
 }
 
-/* Animation picker and preview switch: they show only the icon of the chosen entry, styled like the buttons next to them. */
+/* Search row pickers show only an icon, styled like the buttons next to them. */
 .search-container > .combo {
   display: flex;
   flex: none;
 }
 
-.combo-trigger:is(.icon-animation, .preview-mode) {
+.combo-trigger:is(.icon-animation, .preview-mode, .view-select) {
   justify-content: center;
   width: auto;
   height: 26px;
@@ -1264,7 +1301,7 @@ input[type="range"] {
   }
 }
 
-:is(.icon-animation, .preview-mode) svg,
+:is(.icon-animation, .preview-mode, .view-select) svg,
 .combo-popup--rich .combo-option svg {
   display: block;
   flex: none;
@@ -1419,7 +1456,6 @@ input[type="range"] {
   }
 }
 
-.view-toggle-btn,
 .invert-bg-btn,
 .match-whole-word-btn,
 .icon-options-toggle {
@@ -1455,7 +1491,6 @@ input[type="range"] {
   }
 }
 
-.view-toggle-btn,
 .invert-bg-btn {
   padding: 0 8px;
 
@@ -1463,55 +1498,6 @@ input[type="range"] {
     display: block;
     width: 1rem;
     height: 1rem;
-  }
-}
-
-.view-toggle-btn {
-  svg {
-    display: none;
-  }
-
-  /* The icon shows the view the button switches to: staggered -> list -> grid -> staggered. */
-  &:not([data-current-view="list"], [data-current-view="grid"]) .list-icon,
-  &[data-current-view="list"] .grid-icon,
-  &[data-current-view="grid"] .staggered-list-icon {
-    display: block;
-  }
-}
-
-/* View switch button: the old icon turns away and the new one turns in. */
-::view-transition-group(view-toggle-icon) {
-  animation-duration: 0.25s;
-}
-
-::view-transition-old(view-toggle-icon),
-::view-transition-new(view-toggle-icon) {
-  mix-blend-mode: normal;
-  animation-duration: 0.25s;
-  animation-fill-mode: both;
-}
-
-::view-transition-old(view-toggle-icon) {
-  animation-name: view-toggle-icon-out;
-  animation-timing-function: ease-in;
-}
-
-::view-transition-new(view-toggle-icon) {
-  animation-name: view-toggle-icon-in;
-  animation-timing-function: ease-out;
-}
-
-@keyframes view-toggle-icon-out {
-  to {
-    opacity: 0;
-    transform: scale(0.5) rotate(-90deg);
-  }
-}
-
-@keyframes view-toggle-icon-in {
-  from {
-    opacity: 0;
-    transform: scale(0.5) rotate(90deg);
   }
 }
 

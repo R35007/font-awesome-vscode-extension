@@ -17,6 +17,7 @@ import { readIconSvgs, withSvg } from "../iconFiles";
 import { logger } from "../logger";
 import { AnimationStore, copyAnimationCss } from "../animations";
 import { ComparisonSnapshot, makeComparison, readComparisonInput, syncComparison } from "../comparison";
+import { DEFAULT_VIEW, normalizeViewType } from "../viewType";
 import getWebView, { getAnimationData, getLoadingView, getStatusView } from "./WebView";
 
 const RENDER_DELAY_MS = 150;
@@ -50,12 +51,6 @@ const loadResvg = (extensionPath: string) => (resvgLoaded ??= (async () => {
   resvgLoaded = undefined;
   throw err;
 }));
-
-const ViewType = {
-  Staggered: "staggered",
-  List: "list",
-  Grid: "grid",
-};
 
 const PNG_COLORS = { Black: "#000000", Gray: "#808080", White: "#ffffff" };
 
@@ -103,7 +98,7 @@ export class IconsView implements vscode.WebviewViewProvider {
     iconSize: 25,
     searchText: "",
     matchWholeWord: false,
-    viewType: ViewType.Staggered,
+    viewType: DEFAULT_VIEW,
     isInverted: false,
     iconAnimation: "none",
     pauseOnHover: false,
@@ -175,7 +170,7 @@ export class IconsView implements vscode.WebviewViewProvider {
 
     const copySnippetAs = this._storage.getValue("copySnippetAs", this.defaultViewState.copySnippetAs);
     const snippetMode = this._storage.getValue("snippetMode", this.defaultViewState.snippetMode);
-    const viewType = this._storage.getValue("viewType", this.defaultViewState.viewType);
+    const viewType = normalizeViewType(this._storage.getValue("viewType", this.defaultViewState.viewType));
     const matchWholeWord = this._storage.getValue("matchWholeWord", this.defaultViewState.matchWholeWord);
 
     const iconFamily = migrateFamily(this._storage.getValue("iconFamily", this.defaultViewState.iconFamily));

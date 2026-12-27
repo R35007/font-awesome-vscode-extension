@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
 import { CONTROL_CHOICES, TIME_LIMITS } from "../animations";
 import { comparisonMarkup } from "../comparison";
-import { InvertIcon, ViewTypeIcons, WholeWordIcon, escapeHtml, getLoaderMarkup, svg } from "../IconView_Sidebar/WebView";
+import { InvertIcon, WholeWordIcon, escapeHtml, getLoaderMarkup, svg, viewPickerMarkup } from "../IconView_Sidebar/WebView";
 
 const SELECTED_ICON = svg("", "0 0 16 16", "M1 1h5v2H3v3H1zm9 0h5v5h-2V3h-3zM1 10h2v3h3v2H1zm12 0h2v5h-5v-2h3zM8 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6z");
 
@@ -79,14 +79,14 @@ export const getAnimationsView = (webview: vscode.Webview, extensionUri: vscode.
           <input type="search" id="search-icon-textbox" placeholder="Search" aria-label="Search animations" autocomplete="off" spellcheck="false">
         </div>
         <button type="button" id="match-whole-word-btn" class="match-whole-word-btn" title="Match Whole Word" aria-label="Match whole word" aria-pressed="false">${WholeWordIcon}</button>
-        <button type="button" id="view-toggle-btn" class="view-toggle-btn" data-current-view="grid" title="Switch view" aria-label="Switch view">${ViewTypeIcons}</button>
+        ${viewPickerMarkup()}
         <button type="button" id="invert-bg-btn" class="invert-bg-btn" title="Invert Color" aria-label="Invert color" aria-pressed="false">${InvertIcon}</button>
         <button type="button" id="preview-icon-btn" class="match-whole-word-btn preview-icon-btn" title="Preview on the selected icon" aria-label="Preview on the selected icon" aria-pressed="false">${SELECTED_ICON}</button>
         <button type="button" id="icon-options-toggle" class="icon-options-toggle" aria-controls="icon-options" aria-expanded="true" aria-label="Collapse options" title="Collapse options"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M4 10l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </div>
       <output id="total-icons" class="search-results-count" for="search-icon-textbox"></output>
     </div>
-    <ul id="icons-list" class="icons-list icons-list--grid" role="listbox" aria-label="Animations"></ul>
+    <ul id="icons-list" class="icons-list icons-list--compact" role="listbox" aria-label="Animations"></ul>
     <div id="empty-state" class="empty-state" role="status" hidden>
       <span id="empty-state-icon" class="empty-state-icon" aria-hidden="true"></span>
       <p>No animations found</p>

@@ -14,11 +14,12 @@ import { readIconSvgSync } from "../iconFiles";
 import { getLabel } from "../iconSnippets";
 import { logger } from "../logger";
 import { getAnimationsView } from "./WebView";
+import { DEFAULT_VIEW, normalizeViewType } from "../viewType";
 
 const DEFAULT_STATE = {
   searchText: "",
   selectedId: "",
-  viewType: "grid",
+  viewType: DEFAULT_VIEW,
   matchWholeWord: false,
   isInverted: false,
   useSelectedIcon: false,
@@ -171,7 +172,7 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
 
   private get state(): State {
     const state = Object.fromEntries(Object.entries(DEFAULT_STATE).map(([key, value]) => [key, this._storage.getValue<unknown>(`animationsView.${key}`, value)])) as State;
-    return { ...state, controls: toControls(state.controls) };
+    return { ...state, viewType: normalizeViewType(state.viewType), controls: toControls(state.controls) };
   }
 
   /** Drives the buttons and checkmarks of the view title. */

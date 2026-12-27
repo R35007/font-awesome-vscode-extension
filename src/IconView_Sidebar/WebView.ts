@@ -4,22 +4,14 @@ import { IconSnippet } from "../enum.constants.modal";
 import { readIconSvgSync } from "../iconFiles";
 import { Animation, toPreviewCss } from "../animations";
 import { comparisonMarkup } from "../comparison";
-
-const ViewType = {
-    Staggered: "staggered",
-    List: "list",
-    Grid: "grid",
-};
+import { DEFAULT_VIEW, normalizeViewType } from "../viewType";
+import { logger } from "../logger";
 
 export const svg = (cls: string, viewBox: string, path: string) =>
     `<svg class="${cls}" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}"><path d="${path}"/></svg>`;
 
 // Font Awesome Free 6.2.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc.
-export const ViewTypeIcons = [
-    svg("staggered-list-icon", "0 0 512 512", "M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM64 256c0-17.7 14.3-32 32-32H480c17.7 0 32 14.3 32 32s-14.3 32-32 32H96c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"),
-    svg("list-icon", "0 0 448 512", "M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"),
-    svg("grid-icon", "0 0 448 512", "M384 96V224H256V96H384zm0 192V416H256V288H384zM192 224H64V96H192V224zM64 288H192V416H64V288zM64 32C28.7 32 0 60.7 0 96V416c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V96c0-35.3-28.7-64-64-64H64z"),
-].join("");
+const staggeredIcon = svg("", "0 0 512 512", "M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM64 256c0-17.7 14.3-32 32-32H480c17.7 0 32 14.3 32 32s-14.3 32-32 32H96c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z");
 
 export const WholeWordIcon = svg("", "0 0 576 512", "M20.8 34c16.5-6.2 35 2.2 41.2 18.7l110.2 294L257.3 55c4-13.7 16.5-23 30.7-23s26.7 9.4 30.7 23l85.1 291.7L514 52.8c6.2-16.5 24.6-24.9 41.2-18.7s24.9 24.7 18.7 41.2l-144 384c-4.8 12.9-17.4 21.3-31.2 20.7s-25.7-9.8-29.5-23L288 178.3 206.7 457c-3.9 13.2-15.8 22.5-29.5 23s-26.3-7.8-31.2-20.7L2 75.2C-4.2 58.7 4.2 40.2 20.8 34z");
 
@@ -32,6 +24,24 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
 const getNonce = () => crypto.randomBytes(16).toString("base64");
 
 export const escapeHtml = (value: unknown) => `${value ?? ""}`.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+
+export const viewPickerMarkup = (view: unknown = DEFAULT_VIEW, visible = true) => {
+    const selected = normalizeViewType(view);
+    const icon = (name: string) => {
+        const markup = readIconSvgSync({ family: "Font Awesome 7 - solid", name });
+        if (!markup) logger.error(`Could not load view icon ${name}`);
+        return markup;
+    };
+    const choices = [
+        ["roomy", "Roomy", icon("grid-2x2")],
+        ["compact", "Compact", icon("grid-3x3")],
+        ["cheatsheet", "Cheatsheet", icon("list")],
+        ["staggered", "Staggered", staggeredIcon],
+    ];
+    const options = choices.map(([value, label, markup]) =>
+        `<option value="${value}" label="${label}" data-icon="${escapeHtml(markup)}"${value === selected ? " selected" : ""}>${label}</option>`).join("");
+    return `<select id="view-select" class="view-select" aria-label="View" data-visible="${visible}"><button type="button"></button>${options}</select>`;
+};
 
 const ICON_CHUNK_SIZE = 250;
 const LOADER_ICON_COUNT = 8;
@@ -256,14 +266,14 @@ export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconS
           <input type="search" id="search-icon-textbox" value="${escapeHtml(searchText)}" placeholder="Search Icons" aria-label="Search icons" autocomplete="off" spellcheck="false">
         </div>
         <button type="button" id="match-whole-word-btn" class="match-whole-word-btn" title="Match Whole Word" aria-label="Match whole word" aria-pressed="${!!matchWholeWord}">${WholeWordIcon}</button>
-        <button type="button" id="view-toggle-btn" class="view-toggle-btn" data-current-view="${escapeHtml(viewType || ViewType.Staggered)}" title="Switch view" aria-label="Switch view"${showIconName ? "" : " hidden"}>${ViewTypeIcons}</button>
+        ${viewPickerMarkup(viewType, showIconName)}
         <button type="button" id="invert-bg-btn" class="invert-bg-btn" title="Invert Color" aria-label="Invert color" aria-pressed="${!!isInverted}">${InvertIcon}</button>
         <select id="icon-animation" class="icon-animation" title="Icon animation" aria-label="Icon animation">${animationButton}</select>
         <button type="button" id="icon-options-toggle" class="icon-options-toggle" aria-controls="icon-options" aria-expanded="true" aria-label="Collapse options" title="Collapse options"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M4 10l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </div>
       <output id="total-icons" class="search-results-count" for="search-icon-textbox"></output>
     </div>
-    <ul id="icons-list" class="icons-list icons-list--${escapeHtml(viewType || ViewType.Staggered)}${isInverted ? " icons-list--inverted" : ""}${showIconName ? "" : " icons-list--icon-only"}" role="listbox" aria-label="Icons"></ul>
+    <ul id="icons-list" class="icons-list icons-list--${normalizeViewType(viewType)}${isInverted ? " icons-list--inverted" : ""}${showIconName ? "" : " icons-list--icon-only"}" role="listbox" aria-label="Icons"></ul>
     <div id="empty-state" class="empty-state" role="status" hidden>
       <span id="empty-state-icon" class="empty-state-icon" aria-hidden="true"></span>
       <p>No icons found</p>

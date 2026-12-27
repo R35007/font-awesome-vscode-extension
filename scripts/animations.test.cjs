@@ -49,6 +49,8 @@ function fixture() {
     "logger.ts": { logger: { error: (...args) => errors.push(args), warn: (...args) => errors.push(args) } },
     "utilities.ts": {
       filterEnabledIcons: (icons) => icons,
+      migrateFamily: (family) => family,
+      isFamilyDisabled: () => false,
       toIconReference: (value) => value && typeof value.name === "string" && typeof value.family === "string" ? { name: value.name, family: value.family } : undefined,
       iconReferenceKey: ({ family, name }) => `${family}\0${name}`,
       parseFavoritesFile: (text) => JSON.parse(text).favorites,
@@ -178,19 +180,66 @@ if (require.main === module) {
     assert.deepEqual(commits, [100, 25, 60]);
   });
 
-  test("view toggle labels call the grid view Grid rather than Compact", () => {
-    const output = { exports: {} };
-    const code = require("esbuild").transformSync(fs.readFileSync(path.join(root, "media", "toolbar.js"), "utf8"), { format: "cjs" }).code;
-    vm.runInNewContext(code, { module: output, exports: output.exports, require: () => ({}) });
-    const attributes = {};
-    const button = { dataset: {}, setAttribute: (key, value) => { attributes[key] = value; } };
-    const list = { classList: { remove() {}, add() {} } };
-    output.exports.showView(button, list, "list");
-    assert.equal(button.title, "Switch to grid view");
-    assert.equal(attributes["aria-label"], button.title);
+  test("saved layout names migrate and both views offer the same layouts", async () => {
+    const f = fixture();
+    f.stubs["iconFiles.ts"].readIconSvgSync = ({ name }) => name.startsWith("grid-") || name === "list"
+      ? `<svg viewBox="0 0 16 16" data-icon="${name}"></svg>` : svg;
+    const { normalizeViewType } = f.load("src\\viewType.ts");
+    for (const [saved, expected] of [["grid", "compact"], ["list", "cheatsheet"], ["roomy", "roomy"], ["staggered", "staggered"], ["invalid", "compact"]]) {
+      assert.equal(normalizeViewType(saved), expected);
+    }
+    const webview = { cspSource: "test", asWebviewUri: (uri) => uri.toString() };
+    const templates = [
+      f.load("src\\IconView_Sidebar\\WebView.ts").default(webview, f.uri(root), [], { iconFamily: "all", iconSize: 32, searchText: "", copySnippetAs: "svg", showIconName: true }, []),
+      f.load("src\\AnimationView_Sidebar\\WebView.ts").getAnimationsView(webview, f.uri(root)),
+    ];
+    for (const html of templates) {
+      assert.match(html, /icons-list--compact/);
+      assert.match(html, /value="roomy" label="Roomy".*value="compact" label="Compact".*selected.*value="cheatsheet" label="Cheatsheet".*value="staggered" label="Staggered"/);
+      assert.match(html, /value="roomy" label="Roomy" data-icon="[^"]*grid-2x2/);
+      assert.match(html, /value="compact" label="Compact" data-icon="[^"]*grid-3x3/);
+      assert.match(html, /value="cheatsheet" label="Cheatsheet" data-icon="[^"]*list/);
+    }
+    const IconsView = f.load("src\\IconView_Sidebar\\index.ts").IconsView;
+    const icons = new IconsView(f.uri(root), f.storage, f.favorites, f.recent, f.catalog, []);
+    assert.equal(icons.viewState.viewType, "compact");
+    assert.equal(f.view.state.viewType, "compact");
+    for (const [saved, expected] of [["grid", "compact"], ["list", "cheatsheet"], ["roomy", "roomy"]]) {
+      await f.storage.setValue("viewType", saved);
+      await f.storage.setValue("animationsView.viewType", saved);
+      assert.equal(icons.viewState.viewType, expected);
+      assert.equal(f.view.state.viewType, expected);
+    }
   });
 
-  test("rapid view switches advance immediately and discard stale transition callbacks", async () => {
+  test("selecting a view updates the card layout and preserves its anchor", () => {
+    const output = { exports: {} };
+    const code = require("esbuild").transformSync(fs.readFileSync(path.join(root, "media", "toolbar.js"), "utf8"), { format: "cjs" }).code;
+    vm.runInNewContext(code, { module: output, exports: output.exports, require: (name) => ({
+      "./cardList.js": { canAnimate: () => false },
+      "./combobox.js": { enhanceSelect() {} },
+      "./sanitize.js": { cleanSvg: () => null },
+    })[name] ?? {} });
+    const classes = new Set(["icons-list--compact"]);
+    const list = { classList: { remove: (...names) => names.forEach((name) => classes.delete(name)), add: (name) => classes.add(name) } };
+    const select = { value: "compact", dataset: {}, options: [], parentElement: { classList: { remove() {} } }, addEventListener(_, handler) { this.change = handler; } };
+    const anchor = {};
+    let restored;
+    const cards = { list, captureLayoutAnchor: () => anchor, syncLayout: (value) => { restored = value; } };
+    const requested = [];
+    output.exports.bindViewSelect(select, cards, (view) => requested.push(view));
+    for (const view of ["roomy", "cheatsheet", "staggered", "compact"]) {
+      select.value = view;
+      select.change();
+      assert.deepEqual([...classes], [`icons-list--${view}`]);
+      assert.equal(restored, anchor);
+    }
+    assert.deepEqual(requested, ["roomy", "cheatsheet", "staggered", "compact"]);
+    output.exports.showViewPicker(select, false);
+    assert.equal(select.parentElement.hidden, true);
+  });
+
+  test("rapid layout selections discard stale transition callbacks", async () => {
     const pending = [];
     const document = {
       addEventListener() {},
@@ -213,40 +262,58 @@ if (require.main === module) {
       return output.exports;
     };
     const cardModule = load("cardList.js", {});
-    const toolbar = load("toolbar.js", { "./cardList.js": cardModule });
+    const toolbar = load("toolbar.js", {
+      "./cardList.js": cardModule,
+      "./combobox.js": { enhanceSelect() {} },
+      "./sanitize.js": { cleanSvg: () => null },
+    });
     const card = (top) => ({ dataset: {}, style: {}, getBoundingClientRect: () => ({ top, bottom: top + 40 }) });
     const oldCard = card(10);
     const newCard = card(20);
     const classes = new Set();
     const list = { children: [oldCard], classList: {
-      add: (name) => classes.add(name), remove: (name) => classes.delete(name), contains: (name) => classes.has(name),
+      add: (name) => classes.add(name), remove: (...names) => names.forEach((name) => classes.delete(name)), contains: (name) => classes.has(name),
     } };
     const activity = [];
     const cards = cardModule.createCardList({ list, onLayoutActivity: (active) => activity.push(active) });
     const applied = [];
     cards.captureLayoutAnchor = () => null;
-    cards.syncLayout = () => { applied.push(button.dataset.currentView); list.children = [newCard]; };
-    const button = { dataset: { currentView: "staggered" }, setAttribute() {}, addEventListener(_, handler) { this.click = handler; } };
+    cards.syncLayout = () => { applied.push(select.value); list.children = [newCard]; };
+    const pickerClasses = new Set();
+    const select = { value: "staggered", dataset: {}, options: [], parentElement: { classList: {
+      add: (name) => pickerClasses.add(name), remove: (name) => pickerClasses.delete(name),
+    } }, addEventListener(_, handler) { this.change = handler; } };
     const requested = [];
-    toolbar.bindViewToggle(button, cards, (view) => requested.push(view));
-    button.click();
-    button.click();
-    assert.deepEqual(requested, ["list", "grid"]);
-    assert.equal(button.dataset.currentView, "grid");
+    toolbar.bindViewSelect(select, cards, (view) => requested.push(view));
+    select.value = "cheatsheet";
+    select.change();
+    select.value = "compact";
+    select.change();
+    assert.deepEqual(requested, ["cheatsheet", "compact"]);
+    assert.equal(select.value, "compact");
+    assert(pickerClasses.has("view-select--transitioning"));
     pending[1].update();
     assert.match(newCard.style.viewTransitionName, /^icon-/);
     pending[0].update();
-    assert.deepEqual(applied, ["grid"]);
+    assert.deepEqual(applied, ["compact"]);
     assert.deepEqual(activity, [true, true]);
     pending[0].finish();
     await new Promise((resolve) => setImmediate(resolve));
     assert.deepEqual(activity, [true, true]);
+    assert(pickerClasses.has("view-select--transitioning"));
     pending[1].finish();
     await new Promise((resolve) => setImmediate(resolve));
     assert.deepEqual(activity, [true, true, false]);
+    assert(!pickerClasses.has("view-select--transitioning"));
+    select.value = "roomy";
+    select.change();
+    pending[2].finish();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(applied, ["compact", "roomy"]);
+    assert(!pickerClasses.has("view-select--transitioning"));
   });
 
-  for (const mode of ["grid", "list"]) test(`resizing a deep virtual ${mode} window preserves the selected anchor and keyboard navigation`, () => {
+  for (const mode of ["compact", "roomy", "cheatsheet"]) test(`resizing a deep virtual ${mode} window preserves the selected anchor and keyboard navigation`, () => {
     const output = { exports: {} };
     let size = 25;
     const columns = () => size < 80 ? 4 : 2;
@@ -293,7 +360,7 @@ if (require.main === module) {
     vm.runInNewContext(code, {
       module: output, exports: output.exports, document, window,
       require: () => ({ reducedMotion: () => true }),
-      getComputedStyle: () => ({ display: "grid", gridTemplateColumns: Array(columns() * (mode === "list" ? 2 : 1)).fill("80px").join(" "), rowGap: "8px", getPropertyValue: () => `${size}px` }),
+      getComputedStyle: () => ({ display: "grid", gridTemplateColumns: Array(columns() * (mode === "cheatsheet" ? 2 : 1)).fill("80px").join(" "), rowGap: "8px", getPropertyValue: () => `${size}px` }),
       IntersectionObserver: class { observe() {} disconnect() {} }, ResizeObserver: class { observe() {} },
       requestAnimationFrame: (callback) => { frames.set(++frameId, callback); return frameId; },
       setTimeout: (callback) => { timers.push(callback); return timers.length; }, clearTimeout() {},
@@ -380,7 +447,7 @@ if (require.main === module) {
     const f = fixture();
     const webview = { cspSource: "test", asWebviewUri: (uri) => uri.toString() };
     const iconHtml = f.load("src\\IconView_Sidebar\\WebView.ts").default(webview, f.uri(root), [], {
-      iconFamily: "all", iconSize: 32, searchText: "", copySnippetAs: "svg", viewType: "grid", showIconName: true,
+      iconFamily: "all", iconSize: 32, searchText: "", copySnippetAs: "svg", viewType: "compact", showIconName: true,
     }, []);
     const animationHtml = f.load("src\\AnimationView_Sidebar\\WebView.ts").getAnimationsView(webview, f.uri(root));
     for (const html of [iconHtml, animationHtml]) {

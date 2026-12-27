@@ -2,7 +2,7 @@
 // CSS, already adjusted by the controls.
 import { createCardList } from "./cardList.js";
 import { createTooltip, tooltipDetails, tooltipCode, bindTooltip, bindPreviewTooltips } from "./tooltip.js";
-import { debounce, showView, bindViewToggle, showCollapsed, bindCollapse, bindSearchRow, bindScrollToTop, bindIconSize, showResultCount } from "./toolbar.js";
+import { debounce, showView, bindViewSelect, showViewPicker, showCollapsed, bindCollapse, bindSearchRow, bindScrollToTop, bindIconSize, showResultCount } from "./toolbar.js";
 import { sanitize, normalize, sortBySearch, compareLabels } from "./search.js";
 import { createBadges } from "./badges.js";
 import { startLoader } from "./loader.js";
@@ -23,7 +23,7 @@ const dom = {
   search: $("search-icon-textbox"),
   total: $("total-icons"),
   wholeWordBtn: $("match-whole-word-btn"),
-  viewBtn: $("view-toggle-btn"),
+  viewSelect: $("view-select"),
   invertBtn: $("invert-bg-btn"),
   previewIconBtn: $("preview-icon-btn"),
   optionsToggle: $("icon-options-toggle"),
@@ -316,7 +316,7 @@ const showPreviewIcon = () => {
 };
 
 const showNames = () => {
-  dom.viewBtn.hidden = !state.showName;
+  showViewPicker(dom.viewSelect, state.showName);
   dom.list.classList.toggle("icons-list--icon-only", !state.showName);
 };
 
@@ -348,7 +348,7 @@ dom.previewIconBtn.addEventListener("click", () => {
   redraw();
 });
 
-bindViewToggle(dom.viewBtn, cardList, (view) => setState("viewType", view));
+bindViewSelect(dom.viewSelect, cardList, (view) => setState("viewType", view));
 bindCollapse(dom.optionsToggle, dom.options, (collapsed) => setState("collapsed", collapsed));
 
 bindSearchRow(dom.search, dom.optionsToggle);
@@ -470,7 +470,7 @@ window.addEventListener("message", ({ data }) => {
       showControls();
       dom.search.value = state.searchText;
       dom.wholeWordBtn.setAttribute("aria-pressed", state.matchWholeWord);
-      showView(dom.viewBtn, dom.list, state.viewType);
+      showView(dom.viewSelect, dom.list, state.viewType);
       showInverted();
       showCollapsed(dom.optionsToggle, dom.options, state.collapsed);
       showPreviewIcon();
