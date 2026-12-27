@@ -16,7 +16,7 @@ import { SNIPPET_TYPES, SnippetType, getLabel as labelOf, getSnippet } from "../
 import { readIconSvgs, withSvg } from "../iconFiles";
 import { logger } from "../logger";
 import { AnimationStore, copyAnimationCss } from "../animations";
-import { ComparisonSnapshot, makeComparison, readComparisonInput } from "../comparison";
+import { ComparisonSnapshot, makeComparison, readComparisonInput, syncComparison } from "../comparison";
 import getWebView, { getAnimationData, getLoadingView, getStatusView } from "./WebView";
 
 const RENDER_DELAY_MS = 150;
@@ -474,6 +474,7 @@ export class IconsView implements vscode.WebviewViewProvider {
     } catch (error) {
       logger.error(`Could not handle the "${data?.type}" message of the view`, error);
       if (data?.type === Action.SET_COMPARISON || data?.type === Action.COMPARISON_ERROR) vscode.window.showErrorMessage("Could not select the icon for comparison.");
+      if (data?.type === Action.SYNC_COMPARISON) vscode.window.showErrorMessage("Could not sync the icon comparison.");
     }
   };
 
@@ -482,6 +483,7 @@ export class IconsView implements vscode.WebviewViewProvider {
       case Action.WEBVIEW_READY: {
         this._pageReady = true;
         this.menuAction("SetComparison", this._comparison);
+        this.menuAction("ToggleSyncComparison", Settings.syncComparison);
         this.syncFiltersContext();
         this.menuAction("ToggleIconHover", Settings.showIconHover !== false);
         this.menuAction("ToggleAnimations", Settings.showAnimations !== false);
@@ -503,6 +505,17 @@ export class IconsView implements vscode.WebviewViewProvider {
       }
       case Action.COMPARISON_ERROR:
         throw new Error("The context icon is no longer available");
+      case Action.SYNC_COMPARISON: {
+        if (!Settings.syncComparison || !this._comparison) break;
+        const input = readComparisonInput({ ...data.payload.value, svg: this._comparison.svg, label: this._comparison.label, pauseOnHover: this._comparison.pauseOnHover });
+        const animation = input.animationId === "none" ? undefined : this._animations.get(input.animationId);
+        if (input.animationId !== "none" && !animation) throw new Error("The current animation is no longer available");
+        this._comparison = {
+          ...syncComparison(this._comparison, input, animation),
+          snippetAnimation: animation && { className: animation.className, faClass: animation.faClass },
+        };
+        break;
+      }
       case Action.SET_COMPARISON: {
         const revision = ++this._comparisonRevision;
         if (data.payload.value === null || data.payload.value === undefined) this._comparison = undefined;

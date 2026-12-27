@@ -1,7 +1,7 @@
 import { setSvg } from "./sanitize.js";
 import { reducedMotion } from "./motion.js";
 
-export const createComparison = (post, currentSize) => {
+export const createComparison = (post, currentSize, currentPreview) => {
   const group = document.getElementById("preview-group");
   const header = group.closest(".icon-header");
   const preview = document.getElementById("comparison-preview");
@@ -14,6 +14,29 @@ export const createComparison = (post, currentSize) => {
   let snapshot;
   let revision = 0;
   let closing;
+  let syncEnabled = false;
+  let lastSync;
+
+  const sync = () => {
+    if (!syncEnabled || !snapshot || closing) return;
+    const value = currentPreview();
+    show({
+      ...snapshot,
+      size: value.size,
+      inverted: value.inverted,
+      ...(value.animationId === undefined ? {} : {
+        previewCss: value.previewCss ?? "",
+        previewSpace: value.previewSpace ?? 1.45,
+        animationLabel: value.animationLabel ?? "No Animation",
+        ...(snapshot.icon ? { snippetAnimation: value.snippetAnimation } : {}),
+      }),
+    });
+    const input = { size: value.size, inverted: value.inverted, animationId: value.animationId, controls: value.controls };
+    const serialized = JSON.stringify(input);
+    if (serialized === lastSync) return;
+    lastSync = serialized;
+    post("SYNC_COMPARISON", { value: input });
+  };
 
   const resize = () => {
     if (!snapshot) return;
@@ -32,12 +55,13 @@ export const createComparison = (post, currentSize) => {
       closing = undefined;
       close.disabled = false;
     }
+    const previous = snapshot;
     snapshot = value;
     header.classList.toggle("has-comparison", !!value);
     current.setAttribute("aria-label", value ? `Current: ${currentLabel}` : currentLabel);
     preview.hidden = !value;
-    sheet.replaceSync(value?.previewCss ?? "");
-    setSvg(icon, value?.svg);
+    if (previous?.previewCss !== value?.previewCss) sheet.replaceSync(value?.previewCss ?? "");
+    if (previous?.svg !== value?.svg) setSvg(icon, value?.svg);
     if (!value) return;
     icon.setAttribute("aria-label", `Comparison: ${value.label}`);
     preview.classList.toggle("comparison-preview--inverted", value.inverted);
@@ -74,8 +98,17 @@ export const createComparison = (post, currentSize) => {
     sheet,
     show,
     resize,
+    sync,
+    setSync: (value) => {
+      syncEnabled = value;
+      lastSync = undefined;
+      sync();
+    },
     get snapshot() { return snapshot; },
-    begin: () => ++revision,
+    begin: () => {
+      lastSync = undefined;
+      return ++revision;
+    },
     commit: (request, value) => {
       if (request === revision) post("SET_COMPARISON", { value });
     },

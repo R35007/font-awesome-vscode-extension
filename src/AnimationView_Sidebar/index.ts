@@ -8,6 +8,7 @@ import LocalStorageService from "../LocalStorageService";
 import IconCollectionStore from "../IconCollectionStore";
 import { Animation, AnimationControls, AnimationStore, applyControls, controlledCss, copyAnimationCss, toControls, toCss, toPreviewCss } from "../animations";
 import { ComparisonSnapshot, makeComparison, readComparisonInput } from "../comparison";
+import { Settings } from "../Settings";
 import { ANIMATIONS_VIEW, Action, WebViewAPIMessage } from "../enum.constants.modal";
 import { readIconSvgSync } from "../iconFiles";
 import { getLabel } from "../iconSnippets";
@@ -103,6 +104,10 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
     if (!id || !this._view || !await this._view.webview.postMessage({ type: "SelectForCompare", value: id })) {
       vscode.window.showErrorMessage("Could not compare the animation because its card is unavailable.");
     }
+  }
+
+  public setSyncComparison(value: boolean) {
+    this.post("ToggleSyncComparison", value);
   }
 
   /** The controls of the view, with what the playback mode adds to the copied CSS. */
@@ -229,6 +234,7 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
             favorites: this._favorites.items.map(({ name }) => name),
             recents: this._recent.items.map(({ name }) => name),
             comparison: this._comparison,
+            syncComparison: Settings.syncComparison,
           });
           await this.syncSelectedIcon();
           break;
@@ -239,6 +245,12 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
         }
         case Action.COMPARISON_ERROR:
           throw new Error("The context animation is no longer available");
+        case Action.SYNC_COMPARISON: {
+          if (!Settings.syncComparison || !this._comparison) break;
+          const input = readComparisonInput({ ...data.payload.value, svg: this._comparison.svg, label: this._comparison.label, pauseOnHover: this._comparison.pauseOnHover, animationId: "none" });
+          this._comparison = { ...this._comparison, size: input.size, inverted: input.inverted };
+          break;
+        }
         case Action.SET_COMPARISON: {
           if (data.payload.value === null || data.payload.value === undefined) this._comparison = undefined;
           else {
@@ -281,6 +293,7 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
     } catch (error) {
       logger.error(`Could not handle the "${data?.type}" message of the animations view`, error);
       if (data?.type === Action.SET_COMPARISON || data?.type === Action.COMPARISON_ERROR) vscode.window.showErrorMessage("Could not select the animation for comparison.");
+      if (data?.type === Action.SYNC_COMPARISON) vscode.window.showErrorMessage("Could not sync the animation comparison.");
     }
   };
 

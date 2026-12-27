@@ -58,6 +58,9 @@ export class Settings {
   static get showAnimations() {
     return Settings.getSettings('showAnimations') as boolean;
   }
+  static get syncComparison() {
+    return Settings.getSettings('syncComparison') === true;
+  }
   static get enableMcpServer() {
     return Settings.getSettings('enableMcpServer') !== false;
   }

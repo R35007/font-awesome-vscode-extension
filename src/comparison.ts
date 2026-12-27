@@ -75,3 +75,21 @@ export const makeComparison = (input: ComparisonInput, animation?: Animation): C
     reserveSpace: false,
   }) : "",
 });
+
+export const syncComparison = (snapshot: ComparisonSnapshot, value: unknown, animation?: Animation): ComparisonSnapshot => {
+  const input = readComparisonInput({
+    ...(value && typeof value === "object" ? value : {}),
+    svg: snapshot.svg,
+    label: snapshot.label,
+    pauseOnHover: snapshot.pauseOnHover,
+  });
+  const preview = makeComparison(input, animation);
+  return {
+    ...snapshot,
+    size: preview.size,
+    inverted: preview.inverted,
+    animationLabel: preview.animationLabel,
+    previewSpace: preview.previewSpace,
+    previewCss: preview.previewCss,
+  };
+};

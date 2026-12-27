@@ -152,7 +152,12 @@ export const getAnimationData = (animations: readonly Animation[]) => {
     const none = { id: "none", label: "No Animation", faClass: "", className: "", icon: readIconSvgSync({ family: LOADER_FAMILY, name: "ban" }), previewCss: "" };
     return [none, ...animations.map((animation) => {
         const { id, label, faClass, className, icon } = animation;
-        return { id, label, faClass, className, icon: icon || fallbackIcon, previewCss: toPreviewCss(animation) };
+        return {
+            id, label, faClass, className, icon: icon || fallbackIcon,
+            previewCss: toPreviewCss(animation),
+            comparisonCss: toPreviewCss(animation, { target: "html .comparison-icon > svg", reserveSpace: false }),
+            previewSpace: animation.previewSpace,
+        };
     })];
 };
 

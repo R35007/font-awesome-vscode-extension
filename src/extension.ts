@@ -101,9 +101,16 @@ export async function activate(context: vscode.ExtensionContext) {
         vscode.commands.executeCommand('setContext', 'showAnimations', value);
         iconsView.menuAction("ToggleAnimations", value);
     };
+    const syncComparison = () => {
+        const value = Settings.syncComparison;
+        vscode.commands.executeCommand('setContext', 'syncComparison', value);
+        iconsView.menuAction("ToggleSyncComparison", value);
+        animationsView.setSyncComparison(value);
+    };
     syncSnippetSuggestionContext();
     syncIconHover();
     syncAnimations();
+    syncComparison();
     setContext('iconPauseOnHover', storage.getValue('iconPauseOnHover', false));
     setContext('favoriteAnimationsOnly', storage.getValue('favoriteAnimationsOnly', false));
     const setIconPauseOnHover = (value: boolean) => {
@@ -115,11 +122,14 @@ export async function activate(context: vscode.ExtensionContext) {
         vscode.commands.registerCommand(Commands.DISABLE_ICON_PAUSE_ON_HOVER, () => setIconPauseOnHover(false)),
         vscode.commands.registerCommand(Commands.SHOW_FAVORITE_ANIMATIONS_ONLY, () => iconsView.setFavoriteAnimationsOnly(true)),
         vscode.commands.registerCommand(Commands.SHOW_ALL_DROPDOWN_ANIMATIONS, () => iconsView.setFavoriteAnimationsOnly(false)),
+        vscode.commands.registerCommand(Commands.TOGGLE_SYNC_COMPARISON, () => Settings.setSettings('syncComparison', !Settings.syncComparison)),
+        vscode.commands.registerCommand(Commands.DISABLE_SYNC_COMPARISON, () => Settings.setSettings('syncComparison', false)),
     );
     context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => {
         if (event.affectsConfiguration('font-awesome.settings.showSnippetSuggestion')) syncSnippetSuggestionContext();
         if (event.affectsConfiguration('font-awesome.settings.showIconHover')) syncIconHover();
         if (event.affectsConfiguration('font-awesome.settings.showAnimations')) syncAnimations();
+        if (event.affectsConfiguration('font-awesome.settings.syncComparison')) syncComparison();
         if (event.affectsConfiguration('font-awesome.settings.disabledIconFamilies')) iconsView.applyIconFamilies();
     }));
 

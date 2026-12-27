@@ -462,6 +462,79 @@ if (require.main === module) {
     assert.equal(sent.at(-1).value, undefined);
   });
 
+  test("both comparison views sync preview properties without replacing the pinned identity", async () => {
+    const f = fixture();
+    const IconsView = f.load("src\\IconView_Sidebar\\index.ts").IconsView;
+    const pinned = { name: "pinned", family: "test", categories: [], keywords: [] };
+    const icons = new IconsView(f.uri(root), f.storage, f.favorites, f.recent, f.catalog, [pinned]);
+    const iconMessages = [];
+    const animationMessages = [];
+    icons._view = { webview: { postMessage: (message) => { iconMessages.push(message); return Promise.resolve(true); } } };
+    f.view._view = { webview: { postMessage: (message) => { animationMessages.push(message); return Promise.resolve(true); } } };
+    const initial = { size: 32, inverted: false, animationId: "spin", pauseOnHover: true };
+    await icons.onDidReceiveMessage({ type: "SET_COMPARISON", payload: { value: { ...initial, icon: pinned, label: "Pinned" } } });
+    await f.view.onDidReceiveMessage({ type: "SET_COMPARISON", payload: { value: { ...initial, svg, label: "Spin", controls: {} } } });
+    const iconSnapshot = icons._comparison;
+    const animationSnapshot = f.view._comparison;
+    const next = f.items.find(({ id }) => id !== "spin");
+    const change = { size: 80, inverted: true, animationId: next.id, controls: { duration: 3 } };
+    const sync = (view, value) => view.onDidReceiveMessage({ type: "SYNC_COMPARISON", payload: { value } });
+
+    await sync(icons, change);
+    await sync(f.view, change);
+    assert.equal(icons._comparison, iconSnapshot);
+    assert.equal(f.view._comparison, animationSnapshot);
+
+    f.stubs["Settings.ts"].Settings.syncComparison = true;
+    await sync(icons, change);
+    await sync(f.view, change);
+    for (const snapshot of [icons._comparison, f.view._comparison]) {
+      assert.equal(snapshot.size, 80);
+      assert.equal(snapshot.inverted, true);
+      assert.equal(snapshot.svg, svg);
+      assert.equal(snapshot.pauseOnHover, true);
+    }
+    assert.equal(icons._comparison.icon.name, "pinned");
+    assert.equal(icons._comparison.animationLabel, next.label);
+    assert.equal(icons._comparison.label, "Pinned");
+    assert.equal(f.view._comparison.animationDetails.id, "spin");
+    assert.equal(f.view._comparison.label, "Spin");
+    assert.equal(f.view._comparison.previewCss, animationSnapshot.previewCss);
+    assert.equal(f.view._comparison.previewSpace, animationSnapshot.previewSpace);
+    assert.equal(f.view._comparison.animationLabel, animationSnapshot.animationLabel);
+    assert.equal(f.view._comparison.animationDetails, animationSnapshot.animationDetails);
+    assert.equal(iconMessages.at(-1).type, "SetComparison");
+    assert.equal(animationMessages.at(-1).type, "SetComparison");
+
+    await sync(icons, { ...change, animationId: "none" });
+    assert.equal(icons._comparison.previewCss, "");
+    assert.equal(icons._comparison.snippetAnimation, undefined);
+    await sync(f.view, { ...change, animationId: "none" });
+    assert.equal(f.view._comparison.previewCss, animationSnapshot.previewCss);
+    assert.equal(f.view._comparison.animationDetails.id, "spin");
+    f.stubs["Settings.ts"].Settings.syncComparison = false;
+    await sync(f.view, { ...change, size: 20, inverted: false });
+    assert.equal(f.view._comparison.size, 80);
+    assert.equal(f.view._comparison.inverted, true);
+    assert.deepEqual(f.errors, []);
+  });
+
+  test("comparison sync is an unchecked setting in both view title menus", () => {
+    const manifest = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+    assert.equal(manifest.contributes.configuration.properties["font-awesome.settings.syncComparison"].default, false);
+    const command = manifest.contributes.commands.find(({ command }) => command === "font-awesome.toggleSyncComparison");
+    assert(!command.title.includes("✓"));
+    const checked = manifest.contributes.commands.find(({ command }) => command === "font-awesome.disableSyncComparison");
+    assert(checked.title.startsWith("✓"));
+    const menu = manifest.contributes.menus["view/title"].find(({ command }) => command === "font-awesome.toggleSyncComparison");
+    assert.match(menu.when, /font-awesome\.icons-view/);
+    assert.match(menu.when, /font-awesome\.animations-view/);
+    assert.match(menu.when, /!syncComparison/);
+    const checkedMenu = manifest.contributes.menus["view/title"].find(({ command }) => command === checked.command);
+    assert.match(checkedMenu.when, /icons-view && syncComparison/);
+    assert.match(checkedMenu.when, /animations-view && syncComparison/);
+  });
+
   test("comparison input rejects invalid sizes and supports a static snapshot", () => {
     const { load } = fixture();
     const { readComparisonInput, makeComparison } = load("src\\comparison.ts");
@@ -499,10 +572,48 @@ if (require.main === module) {
       ResizeObserver: class { observe() {} },
     });
     const messages = [];
-    const comparison = output.exports.createComparison((type, payload) => messages.push({ type, payload }), () => 60);
+    const currentPreview = { size: 60, inverted: false, animationId: "spin", animationLabel: "Spin", previewCss: "spin preview", previewSpace: 2 };
+    const comparison = output.exports.createComparison((type, payload) => messages.push({ type, payload }), () => 60, () => currentPreview);
     comparison.show({ svg, label: "Pinned", size: 150, inverted: true, pauseOnHover: false, previewSpace: 1.45, previewCss: "" });
     assert.equal(parseFloat(group.style.values["--comparison-pinned-size"]), 44);
     assert.equal(parseFloat(group.style.values["--comparison-current-size"]), 17.6);
+    comparison.sync();
+    assert.equal(messages.length, 0);
+    comparison.setSync(true);
+    assert.equal(messages.at(-1).type, "SYNC_COMPARISON");
+    assert.equal(messages.at(-1).payload.value.size, currentPreview.size);
+    assert.equal(comparison.snapshot.size, 60);
+    assert.equal(comparison.snapshot.inverted, false);
+    assert.equal(comparison.snapshot.previewCss, "spin preview");
+    assert.equal(comparison.sheet.css, "spin preview");
+    assert.equal(comparison.snapshot.svg, svg);
+    assert.equal(comparison.snapshot.label, "Pinned");
+    assert.equal(group.style.values["--comparison-current-size"], group.style.values["--comparison-pinned-size"]);
+    comparison.sync();
+    assert.equal(messages.length, 1);
+    currentPreview.size = 20;
+    currentPreview.inverted = true;
+    comparison.sync();
+    assert.equal(comparison.snapshot.size, 20);
+    assert.equal(comparison.snapshot.inverted, true);
+    assert.equal(messages.length, 2);
+    comparison.setSync(false);
+    currentPreview.size = 40;
+    comparison.sync();
+    assert.equal(messages.length, 2);
+    assert.equal(comparison.snapshot.size, 20);
+    delete currentPreview.animationId;
+    delete currentPreview.previewCss;
+    delete currentPreview.previewSpace;
+    delete currentPreview.animationLabel;
+    comparison.setSync(true);
+    assert.equal(comparison.snapshot.size, 40);
+    assert.equal(comparison.snapshot.previewCss, "spin preview");
+    assert.equal(comparison.snapshot.previewSpace, 2);
+    assert.equal(comparison.snapshot.animationLabel, "Spin");
+    assert.equal(comparison.sheet.css, "spin preview");
+    comparison.setSync(false);
+    messages.length = 0;
     const first = comparison.begin();
     const second = comparison.begin();
     comparison.commit(first, { label: "old" });

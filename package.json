@@ -187,6 +187,12 @@
           "default": true,
           "description": "Show the view animations (including hovered icons, icons gliding when filtering or switching views, and swapping loader icons). When disabled, the selected icon's chosen animation, scroll progress, and simple color and size changes remain visible. Also available as **Prefere Reduce Motion** in the view title menu, with the opposite checked state."
         },
+        "font-awesome.settings.syncComparison": {
+          "order": 12,
+          "type": "boolean",
+          "default": false,
+          "description": "Sync the comparison preview's size and inverted colors with the current selection. In the Icons view, also sync its animation. The Animations view keeps the comparison's animation unchanged. Also available in both view title menus."
+        },
         "font-awesome.settings.enableMcpServer": {
           "order": 13,
           "type": "boolean",
@@ -310,6 +316,16 @@
       {
         "command": "font-awesome.selectForCompare",
         "title": "Select for Compare",
+        "category": "Font Awesome"
+      },
+      {
+        "command": "font-awesome.toggleSyncComparison",
+        "title": "⠀⠀Sync Comparison",
+        "category": "Font Awesome"
+      },
+      {
+        "command": "font-awesome.disableSyncComparison",
+        "title": "✓⠀Sync Comparison",
         "category": "Font Awesome"
       },
       {
@@ -875,6 +891,8 @@
         }
       ],
       "view/title": [
+        { "command": "font-awesome.toggleSyncComparison", "when": "view == font-awesome.icons-view && !syncComparison || view == font-awesome.animations-view && !syncComparison", "group": "a@8" },
+        { "command": "font-awesome.disableSyncComparison", "when": "view == font-awesome.icons-view && syncComparison || view == font-awesome.animations-view && syncComparison", "group": "a@8" },
         { "command": "font-awesome.showFavoriteAnimationsOnly", "when": "view == font-awesome.icons-view && !favoriteAnimationsOnly", "group": "a@7" },
         { "command": "font-awesome.showAllDropdownAnimations", "when": "view == font-awesome.icons-view && favoriteAnimationsOnly", "group": "a@7" },
         { "command": "font-awesome.enableIconPauseOnHover", "when": "view == font-awesome.icons-view && !iconPauseOnHover", "group": "a@6" },

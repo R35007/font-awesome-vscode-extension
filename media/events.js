@@ -10,7 +10,16 @@ import { createComparison } from "./comparison.js";
 
 let contextIcon = null;
 let contextPress = false;
-const comparison = createComparison(post, () => viewState.iconSize);
+const comparison = createComparison(post, () => viewState.iconSize, () => ({
+  size: viewState.iconSize,
+  inverted: viewState.isInverted,
+  animationId: selectedAnimation()?.id ?? "none",
+  previewCss: selectedAnimation()?.comparisonCss,
+  previewSpace: selectedAnimation()?.previewSpace,
+  animationLabel: selectedAnimation()?.label,
+  snippetAnimation: selectedAnimation()?.id !== "none" && selectedAnimation()
+    ? { className: selectedAnimation().className, faClass: selectedAnimation().faClass } : undefined,
+}));
 document.documentElement.classList.toggle("icon-pause-on-hover", !!viewState.pauseOnHover);
 let syncPreviewTitles = () => {};
 
@@ -103,6 +112,7 @@ const bindToolbar = () => {
     dom.list.style.setProperty("--icon-size", `${size}px`);
     syncLayout(anchor);
     setViewState("iconSize", size);
+    comparison.sync();
     comparison.resize();
   });
 
@@ -114,6 +124,7 @@ const bindToolbar = () => {
     dom.invertBtn.setAttribute("aria-pressed", inverted);
     dom.image.classList.toggle("selected-icon-image--inverted", inverted);
     dom.list.classList.toggle("icons-list--inverted", inverted);
+    comparison.sync();
   });
 
   dom.animation.addEventListener("change", () => {
@@ -121,6 +132,7 @@ const bindToolbar = () => {
     setViewState("iconAnimation", dom.animation.value);
     applyAnimation();
     syncLayout(anchor);
+    comparison.sync();
   });
   // The options of the dropdown are copies next to the hidden select, so their copy buttons are handled around both.
   const animationPicker = dom.animation.parentElement;
@@ -345,6 +357,10 @@ const bindExtensionMessages = () => {
         comparison.show(value);
         setIconContext(document.getElementById("comparison-icon"), value?.icon);
         syncPreviewTitles();
+        comparison.sync();
+        break;
+      case "ToggleSyncComparison":
+        comparison.setSync(value);
         break;
       case "SaveIcon":
         post("SAVE", { selectedIcon: contextIcon });
@@ -364,6 +380,7 @@ const bindExtensionMessages = () => {
       case "UpdateAnimations": {
         const anchor = captureLayoutAnchor();
         setAnimations(value);
+        comparison.sync();
         syncLayout(anchor);
         break;
       }

@@ -51,11 +51,15 @@ let iconHover = true;
 let favorites = [];
 let recents = [];
 let contextPress = false;
-const comparison = createComparison(post, () => state.iconSize);
+const comparison = createComparison(post, () => state.iconSize, () => ({
+  size: state.iconSize,
+  inverted: state.isInverted,
+}));
 
 const setState = (key, value) => {
   state[key] = value;
   post("SET_VIEW_STATE", { key, value });
+  if (["iconSize", "isInverted"].includes(key)) comparison.sync();
 };
 
 const findAnimation = (id) => animations.find((animation) => animation.id === id);
@@ -462,6 +466,7 @@ window.addEventListener("message", ({ data }) => {
       setAnimations(value.animations);
       refresh(false);
       showComparison(value.comparison);
+      comparison.setSync(value.syncComparison);
       stopLoader();
       break;
     case "SelectForCompare": {
@@ -485,10 +490,15 @@ window.addEventListener("message", ({ data }) => {
     }
     case "SetComparison":
       showComparison(value);
+      comparison.sync();
+      break;
+    case "ToggleSyncComparison":
+      comparison.setSync(value);
       break;
     case "UpdateAnimations":
       setAnimations(value);
       redraw();
+      comparison.sync();
       break;
     case "ClearFilters":
       state.controls = {};
@@ -499,6 +509,7 @@ window.addEventListener("message", ({ data }) => {
       setAnimations(value);
       cardList.clearCache();
       refresh(true);
+      comparison.sync();
       break;
     case "UpdateSelectedIcon": {
       const changed = selectedIcon?.svg !== value?.svg;

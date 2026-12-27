@@ -573,6 +573,7 @@ main:has(.icons-list--transitioning) {
   fill: currentColor;
   outline: 2px dashed var(--vscode-focusBorder, var(--vscode-menu-foreground, currentColor));
   outline-offset: -2px;
+  transition: color 0.2s linear, background-color 0.2s linear, border-color 0.2s linear;
 }
 
 .comparison-preview[hidden] {
