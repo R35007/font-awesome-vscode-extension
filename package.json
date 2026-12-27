@@ -215,9 +215,19 @@
         {
           "type": "webview",
           "id": "font-awesome.icons-view",
-          "name": "Font Awesome",
+          "name": "Icons",
           "icon": "images/logo.svg",
-          "contextualTitle": "Font Awesome"
+          "contextualTitle": "Font Awesome",
+          "initialSize": 3
+        },
+        {
+          "type": "webview",
+          "id": "font-awesome.animations-view",
+          "name": "Animations",
+          "icon": "images/logo.svg",
+          "contextualTitle": "Font Awesome",
+          "visibility": "visible",
+          "initialSize": 2
         }
       ]
     },
@@ -395,6 +405,36 @@
         "category": "Font Awesome"
       },
       {
+        "command": "font-awesome.copyAnimation",
+        "title": "Copy Animation"
+      },
+      {
+        "command": "font-awesome.editAnimation",
+        "title": "Edit Animation"
+      },
+      {
+        "command": "font-awesome.clearAnimationFilters",
+        "title": "Clear Filters",
+        "icon": "$(clear-all)",
+        "category": "Font Awesome"
+      },
+      {
+        "command": "font-awesome.showAnimationName",
+        "title": "⠀⠀Animation Name"
+      },
+      {
+        "command": "font-awesome.hideAnimationName",
+        "title": "✓⠀Animation Name"
+      },
+      {
+        "command": "font-awesome.showAnimationCategoryBadge",
+        "title": "⠀⠀Category Badge"
+      },
+      {
+        "command": "font-awesome.hideAnimationCategoryBadge",
+        "title": "✓⠀Category Badge"
+      },
+      {
         "command": "font-awesome.openSettings",
         "title": "Settings",
         "category": "Font Awesome"
@@ -545,6 +585,34 @@
           "when": "false"
         },
         {
+          "command": "font-awesome.copyAnimation",
+          "when": "false"
+        },
+        {
+          "command": "font-awesome.editAnimation",
+          "when": "false"
+        },
+        {
+          "command": "font-awesome.clearAnimationFilters",
+          "when": "false"
+        },
+        {
+          "command": "font-awesome.showAnimationName",
+          "when": "false"
+        },
+        {
+          "command": "font-awesome.hideAnimationName",
+          "when": "false"
+        },
+        {
+          "command": "font-awesome.showAnimationCategoryBadge",
+          "when": "false"
+        },
+        {
+          "command": "font-awesome.hideAnimationCategoryBadge",
+          "when": "false"
+        },
+        {
           "command": "font-awesome.clearFilters",
           "when": "hasActiveFilters"
         },
@@ -672,6 +740,16 @@
           "command": "font-awesome.editIcon",
           "when": "webviewId == 'font-awesome.icons-view' && webviewSection == 'icon'",
           "group": "edit@1"
+        },
+        {
+          "command": "font-awesome.copyAnimation",
+          "when": "webviewId == 'font-awesome.animations-view' && webviewSection == 'animation'",
+          "group": "copy@1"
+        },
+        {
+          "command": "font-awesome.editAnimation",
+          "when": "webviewId == 'font-awesome.animations-view' && webviewSection == 'animation'",
+          "group": "edit@1"
         }
       ],
       "view/title": [
@@ -716,9 +794,34 @@
           "when": "view == font-awesome.icons-view"
         },
         {
-          "command": "font-awesome.resetAnimations",
-          "group": "c@2",
-          "when": "view == font-awesome.icons-view"
+          "command": "font-awesome.clearAnimationFilters",
+          "when": "view == font-awesome.animations-view && hasActiveAnimationFilters",
+          "group": "navigation@-1"
+        },
+        {
+          "command": "font-awesome.editAnimations",
+          "when": "view == font-awesome.animations-view",
+          "group": "navigation@1"
+        },
+        {
+          "command": "font-awesome.showAnimationName",
+          "when": "view == font-awesome.animations-view && !showAnimationName",
+          "group": "a@1"
+        },
+        {
+          "command": "font-awesome.hideAnimationName",
+          "when": "view == font-awesome.animations-view && showAnimationName",
+          "group": "a@1"
+        },
+        {
+          "command": "font-awesome.showAnimationCategoryBadge",
+          "when": "view == font-awesome.animations-view && !showAnimationCategoryBadge",
+          "group": "a@2"
+        },
+        {
+          "command": "font-awesome.hideAnimationCategoryBadge",
+          "when": "view == font-awesome.animations-view && showAnimationCategoryBadge",
+          "group": "a@2"
         },
         {
           "command": "font-awesome.saveIcon",

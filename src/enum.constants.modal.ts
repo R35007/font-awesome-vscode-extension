@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/naming-convention */
 export const ICONS_VIEW = "font-awesome.icons-view";
+export const ANIMATIONS_VIEW = "font-awesome.animations-view";
 
 export enum Commands {
     SAVE_ICON = "font-awesome.saveIcon",
@@ -25,6 +26,13 @@ export enum Commands {
     HIDE_ANIMATIONS = 'font-awesome.hideAnimations',
     EDIT_ANIMATIONS = 'font-awesome.editAnimations',
     RESET_ANIMATIONS = 'font-awesome.resetAnimations',
+    COPY_ANIMATION = 'font-awesome.copyAnimation',
+    EDIT_ANIMATION = 'font-awesome.editAnimation',
+    CLEAR_ANIMATION_FILTERS = 'font-awesome.clearAnimationFilters',
+    SHOW_ANIMATION_NAME = 'font-awesome.showAnimationName',
+    HIDE_ANIMATION_NAME = 'font-awesome.hideAnimationName',
+    SHOW_ANIMATION_CATEGORY_BADGE = 'font-awesome.showAnimationCategoryBadge',
+    HIDE_ANIMATION_CATEGORY_BADGE = 'font-awesome.hideAnimationCategoryBadge',
     OPEN_SETTINGS = 'font-awesome.openSettings',
     SHOW_LOG = 'font-awesome.showLog',
     OPEN_WALKTHROUGH = 'font-awesome.openWalkthrough',

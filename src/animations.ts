@@ -1,6 +1,6 @@
 /**
- * The animations of the dropdown. They are defined in `media/animate.json`; once the user edits them, their own copy
- * in the global storage of the extension is used instead.
+ * The animations of the dropdown and of the Animations view. They are defined in `media/animate.json`; the file the user
+ * edits in the global storage of the extension is applied on top of it.
  */
 import * as fs from "fs";
 import * as path from "path";
@@ -20,6 +20,8 @@ export interface Animation {
   faClass: string;
   icon: string;
   previewSpace: number;
+  /** Lower case. Missing when the entry has none, so an entry of the user can keep the ones of the default it replaces. */
+  categories?: string[];
   css: CssRules;
 }
 
@@ -77,12 +79,24 @@ const keyframeNames = (rules: CssRules): string[] =>
     return typeof value === "object" ? keyframeNames(value) : [];
   });
 
+export interface PreviewOptions {
+  /** What the class selectors of the animation point to. */
+  target?: string;
+  /** Put in front of the keyframe names, so the previews of several animations do not share any. */
+  keyframePrefix?: string;
+  /** Whether to set `--icon-animation-space`, which makes room around the large selected icon. */
+  reserveSpace?: boolean;
+}
+
 /**
  * The CSS that previews an animation in the view: its class selectors point to the previewed icons, and style rules
  * without one of them are left out so they cannot restyle the view. The keyframes are renamed for the same reason,
  * as the view has its own (e.g. `appear`).
  */
-export const toPreviewCss = (animation: Pick<Animation, "id" | "className" | "css" | "previewSpace">): string => {
+export const toPreviewCss = (
+  animation: Pick<Animation, "id" | "className" | "css" | "previewSpace">,
+  { target = PREVIEW_TARGET, keyframePrefix = "preview-", reserveSpace = true }: PreviewOptions = {}
+): string => {
   const matcher = classSelector(animation);
   const names = [...new Set(keyframeNames(animation.css))].filter((name) => /^[\w-]+$/.test(name));
   const usedName = names.length ? new RegExp(`(?<![\\w-])(${names.join("|")})(?![\\w-])`, "g") : undefined;
@@ -91,12 +105,12 @@ export const toPreviewCss = (animation: Pick<Animation, "id" | "className" | "cs
   const rename = (rules: CssRules): CssRules => Object.fromEntries(Object.entries(rules).map(([key, value]) => {
     if (typeof value === "object") return [key, rename(value)];
     const namesAnimation = /^(?:-[a-z]+-)?animation(?:-name)?$|^--/.test(key);
-    return [key, usedName && namesAnimation ? String(value).replace(usedName, "preview-$1") : value];
+    return [key, usedName && namesAnimation ? String(value).replace(usedName, `${keyframePrefix}$1`) : value];
   }));
 
   const preview = (rules: CssRules): string[] => Object.entries(rules).flatMap(([key, value]) => {
     if (typeof value !== "object") return [];
-    if (KEYFRAMES.test(key)) return [serialize({ [`@keyframes preview-${key.replace(KEYFRAMES, "").trim()}`]: value }, "")];
+    if (KEYFRAMES.test(key)) return [serialize({ [`@keyframes ${keyframePrefix}${key.replace(KEYFRAMES, "").trim()}`]: value }, "")];
     if (GROUP_RULE.test(key)) {
       const nested = preview(value);
       return nested.length ? [`${key} {\n${nested.join("\n")}\n}`] : [];
@@ -104,7 +118,7 @@ export const toPreviewCss = (animation: Pick<Animation, "id" | "className" | "cs
     if (key.startsWith("@")) return [serialize({ [key]: value }, "")];
     const selectors = splitSelectors(key)
       .filter((selector) => selector.search(matcher) >= 0)
-      .map((selector) => selector.trim().replace(matcher, () => PREVIEW_TARGET));
+      .map((selector) => selector.trim().replace(matcher, () => target));
     if (!selectors.length) return [];
     targeted = true;
     return [serialize({ [selectors.join(", ")]: rename(value) }, "")];
@@ -112,7 +126,145 @@ export const toPreviewCss = (animation: Pick<Animation, "id" | "className" | "cs
 
   const rules = preview(animation.css);
   if (!targeted) return "";
-  return `:root { --icon-animation-space: ${animation.previewSpace}; }\n@media (prefers-reduced-motion: no-preference) {\n${rules.join("\n")}\n}`;
+  const space = reserveSpace ? `:root { --icon-animation-space: ${animation.previewSpace}; }\n` : "";
+  return `${space}@media (prefers-reduced-motion: no-preference) {\n${rules.join("\n")}\n}`;
+};
+
+/** The values the Animations view puts over the ones of an animation. A missing value keeps the one of the animation. */
+export interface AnimationControls {
+  /** Seconds. */
+  duration?: number;
+  /** Seconds. */
+  delay?: number;
+  easing?: string;
+  iterations?: string;
+  direction?: string;
+  /** Holds the animation still while the pointer is over the element. */
+  pauseOnHover?: boolean;
+}
+
+export const TIME_LIMITS = { duration: { min: 0.1, max: 60 }, delay: { min: 0, max: 60 } };
+/**
+ * How the Animations view plays its cards: all of them, only the hovered and selected ones, all of them but the one under
+ * the pointer (which also goes into the copied CSS), or none.
+ */
+export const PREVIEW_MODES = ["all", "hover", "pauseOnHover", "paused"] as const;
+export type PreviewMode = (typeof PREVIEW_MODES)[number];
+export const CONTROL_CHOICES = {
+  easing: ["linear", "ease", "ease-in", "ease-out", "ease-in-out", "cubic-bezier(0.34, 1.56, 0.64, 1)", "steps(8)"],
+  iterations: ["1", "2", "3", "5", "10", "infinite"],
+  direction: ["normal", "reverse", "alternate", "alternate-reverse"],
+};
+
+/** Only keeps known values, as they end up in CSS. Times outside their limits are clamped. */
+export const toControls = (value: unknown): AnimationControls => {
+  const source = isObject(value) ? value : {};
+  const controls: AnimationControls = {};
+  for (const key of ["duration", "delay"] as const) {
+    const time = source[key];
+    const { min, max } = TIME_LIMITS[key];
+    if (typeof time === "number" && Number.isFinite(time)) controls[key] = Math.min(max, Math.max(min, time));
+  }
+  for (const key of ["easing", "iterations", "direction"] as const) {
+    const choice = source[key];
+    if (typeof choice === "string" && CONTROL_CHOICES[key].includes(choice)) controls[key] = choice;
+  }
+  return controls;
+};
+
+const ANIMATION_DECLARATION = /^(?:-[a-z]+-)?animation(?:-name)?$/;
+const TIMING_FUNCTION = "animation-timing-function";
+const PLAY_STATE = "animation-play-state";
+
+/**
+ * The CSS of an animation with the controls applied. They are added as longhand properties after the declaration of the
+ * animation, so its shorthand does not have to be taken apart.
+ */
+export const applyControls = (css: CssRules, { duration, delay, easing, iterations, direction }: AnimationControls): CssRules => {
+  const overrides = [
+    ["animation-duration", duration === undefined ? undefined : `${duration}s`],
+    ["animation-delay", delay === undefined ? undefined : `${delay}s`],
+    [TIMING_FUNCTION, easing],
+    ["animation-iteration-count", iterations],
+    ["animation-direction", direction],
+  ].filter((entry): entry is [string, string] => entry[1] !== undefined);
+  if (!overrides.length) return css;
+
+  const apply = (rules: CssRules, inKeyframes: boolean): CssRules => {
+    const result: CssRules = {};
+    for (const [key, value] of Object.entries(rules)) {
+      if (typeof value !== "object") {
+        // The easing of a keyframe would win over the chosen one.
+        if (!(easing && inKeyframes && key === TIMING_FUNCTION)) result[key] = value;
+        continue;
+      }
+      const keyframes = KEYFRAMES.test(key);
+      const nested = apply(value, inKeyframes || keyframes);
+      if (keyframes || Object.keys(nested).length) result[key] = nested;
+    }
+    const declaration = Object.keys(result).find((key) => ANIMATION_DECLARATION.test(key));
+    if (inKeyframes || !declaration) return result;
+    const important = /!\s*important/i.test(String(result[declaration])) ? " !important" : "";
+    for (const [property, value] of overrides) {
+      // Deleted first, so it moves behind the shorthand.
+      delete result[property];
+      result[property] = `${value}${important}`;
+    }
+    return result;
+  };
+  return apply(css, false);
+};
+
+/** Adds a `:hover` rule behind each rule that animates, which holds the animation still under the pointer. */
+const addHoverPause = (animation: Pick<Animation, "id" | "className">, css: CssRules): CssRules => {
+  const matcher = classSelector(animation);
+  const add = (rules: CssRules): CssRules => Object.fromEntries(Object.entries(rules).flatMap(([key, value]): [string, CssRules[string]][] => {
+    if (typeof value !== "object" || KEYFRAMES.test(key)) return [[key, value]];
+    if (GROUP_RULE.test(key)) return [[key, add(value)]];
+    const declaration = Object.keys(value).find((name) => ANIMATION_DECLARATION.test(name));
+    // A rule that only animates on hover would never move.
+    const selectors = declaration
+      ? splitSelectors(key).filter((selector) => !selector.includes(":hover") && selector.search(matcher) >= 0)
+      : [];
+    if (!declaration || !selectors.length) return [[key, value]];
+    const important = /!\s*important/i.test(String(value[declaration])) ? " !important" : "";
+    const hovered = selectors.map((selector) => selector.trim().replace(matcher, "$&:hover")).join(", ");
+    return [[key, value], [hovered, { [PLAY_STATE]: `paused${important}` }]];
+  }));
+  return add(css);
+};
+
+/** The CSS of an animation as the controls of the Animations view ask for it. */
+export const controlledCss = (animation: Pick<Animation, "id" | "className" | "css">, controls: AnimationControls): CssRules => {
+  const css = applyControls(animation.css, controls);
+  return controls.pauseOnHover ? addHoverPause(animation, css) : css;
+};
+
+/** Where a top level key is in a JSON text, or -1. */
+export const findKeyOffset = (text: string, key: string) => {
+  const token = /"(?:[^"\\]|\\.)*"|[{}[\]]/g;
+  let depth = 0;
+  for (let match = token.exec(text); match; match = token.exec(text)) {
+    const [value] = match;
+    if (value === "{" || value === "[") depth++;
+    else if (value === "}" || value === "]") depth--;
+    else if (depth === 1 && value === JSON.stringify(key) && /^\s*:/.test(text.slice(token.lastIndex))) return match.index;
+  }
+  return -1;
+};
+
+export const copyAnimationCss = async (animation: Animation | undefined, controls: AnimationControls = {}) => {
+  if (!animation) {
+    vscode.window.showWarningMessage("This animation is no longer available.");
+    return;
+  }
+  try {
+    await vscode.env.clipboard.writeText(toCss(controlledCss(animation, controls)));
+    vscode.window.showInformationMessage(`${animation.label} animation CSS copied to clipboard 📋`);
+  } catch (error) {
+    logger.error("Could not copy the animation CSS", error);
+    vscode.window.showErrorMessage(`Could not copy the animation CSS: ${error instanceof Error ? error.message : String(error)}`);
+  }
 };
 
 const toClassValue = (value: unknown) => {
@@ -122,17 +274,22 @@ const toClassValue = (value: unknown) => {
 };
 
 /** Reads the content of an animations file. A bad entry is left out and reported; throws when the content is not an object. */
-export const parseAnimations = (text: string): { animations: Animation[]; problems: string[] } => {
+export const parseAnimations = (text: string): { animations: Animation[]; problems: string[]; hidden: string[] } => {
   const parsed: unknown = JSON.parse(text);
   if (!isObject(parsed)) throw new Error("expected an object with one entry per animation");
 
   const animations: Animation[] = [];
+  const hidden: string[] = [];
   const problems: string[] = [];
   for (const [id, entry] of Object.entries(parsed)) {
     if (id === "$schema") continue;
     const skip = (reason: string) => problems.push(`"${id}" was skipped: ${reason}`);
     if (!ANIMATION_ID.test(id) || id === "none") {
       skip('an id has lower case letters, digits and "-" only, and cannot be "none"');
+      continue;
+    }
+    if (isObject(entry) && entry.hidden === true) {
+      hidden.push(id);
       continue;
     }
     if (!isObject(entry) || !isRules(entry.css) || !Object.values(entry.css).every((rule) => typeof rule === "object")) {
@@ -156,6 +313,10 @@ export const parseAnimations = (text: string): { animations: Animation[]; proble
       previewSpace: typeof previewSpace === "number" && previewSpace >= 1 ? previewSpace : DEFAULT_PREVIEW_SPACE,
       css: entry.css,
     };
+    const { categories } = entry;
+    if (Array.isArray(categories)) {
+      animation.categories = [...new Set(categories.filter((value): value is string => typeof value === "string").map((value) => value.trim().toLowerCase()).filter(Boolean))];
+    } else if (categories !== undefined) problems.push(`"${id}" has no usable "categories": it must be a list of names`);
     if (entry.icon && !animation.icon) problems.push(`"${id}" has no usable "icon": it must be an inline <svg>...</svg>`);
     if (!toPreviewCss(animation)) {
       const targets = [...toClassList(className), ...(className ? [] : [`animate-${id}`])].map((name) => `.${name}`).join(" or ");
@@ -163,7 +324,29 @@ export const parseAnimations = (text: string): { animations: Animation[]; proble
     }
     animations.push(animation);
   }
-  return { animations, problems };
+  return { animations, problems, hidden };
+};
+
+/**
+ * The animations of the user on top of the defaults: theirs come first, in their order, and replace or hide the default
+ * of the same id. Every other default follows, so new ones show up without touching the file of the user. One that
+ * replaces a default without saying its categories keeps the ones of the default.
+ */
+export const mergeAnimations = (defaults: Animation[], own?: { animations: Animation[]; hidden: string[] }) => {
+  if (!own) return defaults;
+  const replaced = new Set([...own.animations.map(({ id }) => id), ...own.hidden]);
+  const categories = new Map(defaults.map((animation) => [animation.id, animation.categories]));
+  return [
+    ...own.animations.map((animation) => animation.categories ? animation : { ...animation, categories: categories.get(animation.id) }),
+    ...defaults.filter(({ id }) => !replaced.has(id)),
+  ];
+};
+
+/** The JSON text of an animations file with one more entry at its end. */
+export const addEntry = (text: string, id: string, entry: unknown) => {
+  const head = text.slice(0, text.lastIndexOf("}")).trimEnd();
+  const value = JSON.stringify(entry, null, 2).replace(/\n/g, "\n  ");
+  return `${head}${head.endsWith("{") ? "" : ","}\n  ${JSON.stringify(id)}: ${value}\n}\n`;
 };
 
 export class AnimationStore implements vscode.Disposable {
@@ -173,13 +356,11 @@ export class AnimationStore implements vscode.Disposable {
   private readonly _userFile: string;
   private _items: Animation[] = [];
   private _timer?: NodeJS.Timeout;
-  private _watcher?: vscode.FileSystemWatcher;
+  private _watchers: vscode.FileSystemWatcher[] = [];
 
   constructor(private readonly _defaultsFile: string, private readonly _storageFolder: vscode.Uri) {
     this._userFile = path.join(_storageFolder.fsPath, ANIMATIONS_FILE);
-    // The defaults stay in use when the file of the user cannot be read.
-    this.read(_defaultsFile);
-    if (fs.existsSync(this._userFile)) this.read(this._userFile);
+    this.read();
   }
 
   public get items() {
@@ -190,37 +371,44 @@ export class AnimationStore implements vscode.Disposable {
     return this._items.find((animation) => animation.id === id);
   }
 
-  /** Reloads when the file of the user is saved, created or deleted. */
+  /** Reloads when the defaults or the file of the user are saved, created or deleted. */
   public watch() {
     try {
       // The folder has to exist to be watched.
       fs.mkdirSync(this._storageFolder.fsPath, { recursive: true });
-      this._watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(this._storageFolder, ANIMATIONS_FILE));
       const schedule = () => {
         clearTimeout(this._timer);
         this._timer = setTimeout(() => this.reload(), RELOAD_DELAY_MS);
       };
-      this._watcher.onDidCreate(schedule);
-      this._watcher.onDidChange(schedule);
-      this._watcher.onDidDelete(schedule);
+      this._watchers = [this._userFile, this._defaultsFile].map((file) => {
+        const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(path.dirname(file)), path.basename(file)));
+        watcher.onDidCreate(schedule);
+        watcher.onDidChange(schedule);
+        watcher.onDidDelete(schedule);
+        return watcher;
+      });
     } catch (error) {
-      logger.error("Could not watch the animations file", error);
+      logger.error("Could not watch the animations files", error);
     }
   }
 
   public reload() {
-    this.read(fs.existsSync(this._userFile) ? this._userFile : this._defaultsFile);
+    this.read();
     this._onDidChange.fire();
   }
 
-  /** Opens the file of the user, which starts as a copy of the defaults. */
-  public async edit() {
+  /** Opens the file of the user, which starts as a copy of the defaults, at the animation with the given id. */
+  public async edit(id?: string) {
     try {
       if (!fs.existsSync(this._userFile)) {
         await fs.promises.mkdir(this._storageFolder.fsPath, { recursive: true });
         await fs.promises.copyFile(this._defaultsFile, this._userFile);
       }
-      await vscode.window.showTextDocument(vscode.Uri.file(this._userFile), { preview: false });
+      const document = await vscode.workspace.openTextDocument(vscode.Uri.file(this._userFile));
+      if (id && findKeyOffset(document.getText(), id) < 0) await this.addDefault(document, id);
+      const offset = id ? findKeyOffset(document.getText(), id) : -1;
+      const position = offset < 0 ? undefined : document.positionAt(offset);
+      await vscode.window.showTextDocument(document, { preview: false, selection: position && new vscode.Range(position, position) });
     } catch (error) {
       logger.error("Could not open the animations file", error);
       vscode.window.showErrorMessage(`Could not open the animations file: ${error instanceof Error ? error.message : String(error)}`);
@@ -246,20 +434,40 @@ export class AnimationStore implements vscode.Disposable {
 
   public dispose() {
     clearTimeout(this._timer);
-    this._watcher?.dispose();
+    for (const watcher of this._watchers) watcher.dispose();
     this._onDidChange.dispose();
   }
 
-  /** Keeps the current animations when the file cannot be read. */
-  private read(file: string) {
+  /** Copies a default animation the file of the user does not have into the open document, so it can be changed. It is not saved. */
+  private async addDefault(document: vscode.TextDocument, id: string) {
+    const entry = JSON.parse(await fs.promises.readFile(this._defaultsFile, "utf8"))[id];
+    if (!entry) return;
+    const text = document.getText();
+    const edit = new vscode.WorkspaceEdit();
+    edit.replace(document.uri, new vscode.Range(document.positionAt(0), document.positionAt(text.length)), addEntry(text, id, entry));
+    await vscode.workspace.applyEdit(edit);
+  }
+
+  /** Keeps the current animations when a file cannot be read. */
+  private read() {
+    const defaults = this.parse(this._defaultsFile);
+    const hasOwn = fs.existsSync(this._userFile);
+    const own = hasOwn ? this.parse(this._userFile) : undefined;
+    if (this._items.length && (!defaults || (hasOwn && !own))) return;
+    this._items = mergeAnimations(defaults?.animations ?? [], own);
+  }
+
+  private parse(file: string) {
     try {
-      const { animations, problems } = parseAnimations(fs.readFileSync(file, "utf8"));
-      this._items = animations;
+      const result = parseAnimations(fs.readFileSync(file, "utf8"));
+      const { problems } = result;
       for (const problem of problems) logger.warn(`${file}: ${problem}`);
       if (problems.length) this.warn(problems.length === 1 ? problems[0] : `${problems.length} animations have problems.`);
+      return result;
     } catch (error) {
       logger.error(`Could not read ${file}`, error);
       this.warn(`animate.json could not be read: ${error instanceof Error ? error.message : String(error)}`);
+      return undefined;
     }
   }
 

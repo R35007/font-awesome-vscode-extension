@@ -10,19 +10,19 @@ const ViewType = {
     Grid: "grid",
 };
 
-const svg = (cls: string, viewBox: string, path: string) =>
+export const svg = (cls: string, viewBox: string, path: string) =>
     `<svg class="${cls}" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}"><path d="${path}"/></svg>`;
 
 // Font Awesome Free 6.2.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2022 Fonticons, Inc.
-const ViewTypeIcons = [
+export const ViewTypeIcons = [
     svg("staggered-list-icon", "0 0 512 512", "M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM64 256c0-17.7 14.3-32 32-32H480c17.7 0 32 14.3 32 32s-14.3 32-32 32H96c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"),
     svg("list-icon", "0 0 448 512", "M0 96C0 78.3 14.3 64 32 64H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32C14.3 128 0 113.7 0 96zM0 256c0-17.7 14.3-32 32-32H416c17.7 0 32 14.3 32 32s-14.3 32-32 32H32c-17.7 0-32-14.3-32-32zM448 416c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32s14.3-32 32-32H416c17.7 0 32 14.3 32 32z"),
     svg("grid-icon", "0 0 448 512", "M384 96V224H256V96H384zm0 192V416H256V288H384zM192 224H64V96H192V224zM64 288H192V416H64V288zM64 32C28.7 32 0 60.7 0 96V416c0 35.3 28.7 64 64 64H384c35.3 0 64-28.7 64-64V96c0-35.3-28.7-64-64-64H64z"),
 ].join("");
 
-const WholeWordIcon = svg("", "0 0 576 512", "M20.8 34c16.5-6.2 35 2.2 41.2 18.7l110.2 294L257.3 55c4-13.7 16.5-23 30.7-23s26.7 9.4 30.7 23l85.1 291.7L514 52.8c6.2-16.5 24.6-24.9 41.2-18.7s24.9 24.7 18.7 41.2l-144 384c-4.8 12.9-17.4 21.3-31.2 20.7s-25.7-9.8-29.5-23L288 178.3 206.7 457c-3.9 13.2-15.8 22.5-29.5 23s-26.3-7.8-31.2-20.7L2 75.2C-4.2 58.7 4.2 40.2 20.8 34z");
+export const WholeWordIcon = svg("", "0 0 576 512", "M20.8 34c16.5-6.2 35 2.2 41.2 18.7l110.2 294L257.3 55c4-13.7 16.5-23 30.7-23s26.7 9.4 30.7 23l85.1 291.7L514 52.8c6.2-16.5 24.6-24.9 41.2-18.7s24.9 24.7 18.7 41.2l-144 384c-4.8 12.9-17.4 21.3-31.2 20.7s-25.7-9.8-29.5-23L288 178.3 206.7 457c-3.9 13.2-15.8 22.5-29.5 23s-26.3-7.8-31.2-20.7L2 75.2C-4.2 58.7 4.2 40.2 20.8 34z");
 
-const InvertIcon = '<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" version="1.1"><path d="M 84.500 26.435 C 57.023 32.866, 36.133 52.242, 27.828 79 C 24.462 89.845, 24.462 110.155, 27.828 121 C 34.164 141.416, 48.707 158.493, 67.422 167.495 C 78.790 172.962, 85.780 174.456, 100 174.456 C 114.247 174.456, 121.208 172.963, 132.668 167.451 C 151.679 158.307, 167.042 139.698, 172.693 118.968 C 175.124 110.051, 175.124 89.949, 172.693 81.032 C 165.870 56.001, 146.329 35.750, 121.500 27.978 C 112.495 25.159, 93.361 24.362, 84.500 26.435 M 100 100 L 100 162 103.951 162 C 110.872 162, 118.241 159.956, 127.726 155.405 C 140.570 149.243, 149.243 140.570, 155.405 127.726 C 160.555 116.992, 162 110.918, 162 100 C 162 89.082, 160.555 83.008, 155.405 72.274 C 151.962 65.097, 149.461 61.530, 144.150 56.219 C 133.486 45.555, 117.057 38.059, 104.250 38.015 L 100 38 100 100" stroke="none" fill="#ffffff" fill-rule="evenodd"/></svg>';
+export const InvertIcon = '<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" version="1.1"><path d="M 84.500 26.435 C 57.023 32.866, 36.133 52.242, 27.828 79 C 24.462 89.845, 24.462 110.155, 27.828 121 C 34.164 141.416, 48.707 158.493, 67.422 167.495 C 78.790 172.962, 85.780 174.456, 100 174.456 C 114.247 174.456, 121.208 172.963, 132.668 167.451 C 151.679 158.307, 167.042 139.698, 172.693 118.968 C 175.124 110.051, 175.124 89.949, 172.693 81.032 C 165.870 56.001, 146.329 35.750, 121.500 27.978 C 112.495 25.159, 93.361 24.362, 84.500 26.435 M 100 100 L 100 162 103.951 162 C 110.872 162, 118.241 159.956, 127.726 155.405 C 140.570 149.243, 149.243 140.570, 155.405 127.726 C 160.555 116.992, 162 110.918, 162 100 C 162 89.082, 160.555 83.008, 155.405 72.274 C 151.962 65.097, 149.461 61.530, 144.150 56.219 C 133.486 45.555, 117.057 38.059, 104.250 38.015 L 100 38 100 100" stroke="none" fill="#ffffff" fill-rule="evenodd"/></svg>';
 
 const COPY_TYPES = ["name", "svg", "base64", "react", "tsx", "jsx", "class", "html", "vue", "unicode"];
 
@@ -30,7 +30,7 @@ const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
 
 const getNonce = () => crypto.randomBytes(16).toString("base64");
 
-const escapeHtml = (value: unknown) => `${value ?? ""}`.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+export const escapeHtml = (value: unknown) => `${value ?? ""}`.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
 const ICON_CHUNK_SIZE = 250;
 const LOADER_ICON_COUNT = 8;
@@ -84,10 +84,12 @@ const toLoaderMarkup = (markups: string[]) => markups
     .map((markup, index) => `<span class="loader-icon"${index ? " hidden" : ""} aria-hidden="true">${markup}</span>`)
     .join("");
 
+/** The icons of a loader, read while the icons of the view may not be loaded yet. */
+export const getLoaderMarkup = () => toLoaderMarkup(readLoaderMarkups(shuffle(LOADER_ICON_NAMES).map((name) => ({ family: LOADER_FAMILY, name }))));
+
 /** The page of a view whose icons are still being read: the same loader as the icon page, so the view does not change when the icons arrive. */
 export const getLoadingView = (webview: vscode.Webview, extensionUri: vscode.Uri, message: string) => {
     const asUri = (file: string) => webview.asWebviewUri(vscode.Uri.joinPath(extensionUri, "out", "webview", file));
-    const icons = readLoaderMarkups(shuffle(LOADER_ICON_NAMES).map((name) => ({ family: LOADER_FAMILY, name })));
     return /* html */`<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -98,7 +100,7 @@ export const getLoadingView = (webview: vscode.Webview, extensionUri: vscode.Uri
   <title>Font Awesome</title>
 </head>
 <body>
-  <div id="loader" class="loader" role="progressbar" aria-label="${escapeHtml(message)}" hidden>${toLoaderMarkup(icons)}</div>
+  <div id="loader" class="loader" role="progressbar" aria-label="${escapeHtml(message)}" hidden>${getLoaderMarkup()}</div>
   <p class="status-message" role="status">${escapeHtml(message)}</p>
   <script type="module" src="${asUri("loading.js")}"></script>
 </body>

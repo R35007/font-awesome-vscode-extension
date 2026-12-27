@@ -6,6 +6,9 @@ import { Memento } from "vscode";
 const GLOBAL_KEYS = new Set([
   "showIconName", "showCategoryBadge", "sortByFeature", "copySnippetAs", "snippetMode",
   "viewType", "matchWholeWord", "iconSize", "isInverted", "iconAnimation",
+  "animationsView.viewType", "animationsView.matchWholeWord", "animationsView.isInverted",
+  "animationsView.useSelectedIcon", "animationsView.collapsed", "animationsView.controls",
+  "animationsView.showName", "animationsView.showCategoryBadge", "animationsView.preview",
 ]);
 
 export default class LocalStorageService {

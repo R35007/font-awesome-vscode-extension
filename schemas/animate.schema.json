@@ -14,7 +14,10 @@
   },
   "additionalProperties": {
     "type": "object",
-    "required": ["css"],
+    "anyOf": [
+      { "required": ["css"] },
+      { "required": ["hidden"], "properties": { "hidden": { "const": true } } }
+    ],
     "additionalProperties": false,
     "defaultSnippets": [
       {
@@ -57,6 +60,16 @@
         "type": "number",
         "minimum": 1,
         "description": "Room the large selected icon leaves for the movement (1 = none). Defaults to 1.45."
+      },
+      "hidden": {
+        "type": "boolean",
+        "description": "Set to true to remove a built-in animation with this id."
+      },
+      "categories": {
+        "type": "array",
+        "items": { "type": "string", "minLength": 1 },
+        "uniqueItems": true,
+        "description": "Categories the Animations view can filter by. An entry that replaces a built-in animation keeps its categories when this is missing."
       },
       "css": {
         "description": "The CSS of the animation: selectors and at-rules mapped to declarations. Used for the preview and \"Copy CSS\".",

@@ -15,7 +15,7 @@ import { ZipEntry, ZipLayout, countZipTargets, formatZipSummary, getZipEntries, 
 import { SNIPPET_TYPES, SnippetType, getLabel as labelOf, getSnippet } from "../iconSnippets";
 import { readIconSvgs, withSvg } from "../iconFiles";
 import { logger } from "../logger";
-import { AnimationStore, toCss } from "../animations";
+import { AnimationStore, copyAnimationCss } from "../animations";
 import getWebView, { getAnimationData, getLoadingView, getStatusView } from "./WebView";
 
 const RENDER_DELAY_MS = 150;
@@ -83,6 +83,9 @@ export class IconsView implements vscode.WebviewViewProvider {
   private readonly _onDidChangeCatalog = new vscode.EventEmitter<void>();
   /** Fires after the icons were loaded again, e.g. when custom icon sources changed. */
   public readonly onDidChangeCatalog = this._onDidChangeCatalog.event;
+  private readonly _onDidChangeViewState = new vscode.EventEmitter<"selectedIcon" | "iconSize">();
+  /** Fires when the icon size, or the selected icon and its svg, may have changed. */
+  public readonly onDidChangeViewState = this._onDidChangeViewState.event;
   defaultViewState = {
     showOnlyFavoriteIcons: false,
     showOnlyRecentIcons: false,
@@ -205,6 +208,13 @@ export class IconsView implements vscode.WebviewViewProvider {
     if (key === "favoriteIcons") this._favorites.set(value);
     else this._storage.setValue(key, key === "selectedIcon" ? toIconReference(value) : value);
     if (key === "iconFamily" || key === "iconCategory" || key === "searchText") this.syncFiltersContext();
+    if (key === "selectedIcon" || key === "iconSize") this._onDidChangeViewState.fire(key);
+  }
+
+  /** The selected icon with its svg; undefined while the icons are still being read. */
+  public async getSelectedIcon() {
+    const { selectedIcon } = this.viewState;
+    return selectedIcon?.name ? withSvg(selectedIcon) : undefined;
   }
 
   /** Drives the visibility of the clear button in the view title. */
@@ -343,21 +353,6 @@ export class IconsView implements vscode.WebviewViewProvider {
     }
   }
 
-  private async copyAnimation(payload: WebViewAPIMessagePayload) {
-    const animation = this._animations.get(payload?.id);
-    if (!animation) {
-      vscode.window.showWarningMessage("This animation is no longer available.");
-      return;
-    }
-    try {
-      await vscode.env.clipboard.writeText(toCss(animation.css));
-      vscode.window.showInformationMessage(`${animation.label} animation CSS copied to clipboard 📋`);
-    } catch (error) {
-      logger.error("Could not copy the animation CSS", error);
-      vscode.window.showErrorMessage(`Could not copy the animation CSS: ${error instanceof Error ? error.message : String(error)}`);
-    }
-  }
-
   private async insertIcon(payload: WebViewAPIMessagePayload) {
     const snippet = await this.getSnippet(payload);
     if (!snippet) return;
@@ -488,7 +483,7 @@ export class IconsView implements vscode.WebviewViewProvider {
         break;
       }
       case Action.COPY_ANIMATION: {
-        await this.copyAnimation(data.payload);
+        await copyAnimationCss(this._animations.get(data.payload?.id));
         break;
       }
       case Action.INSERT: {
@@ -721,6 +716,7 @@ export class IconsView implements vscode.WebviewViewProvider {
     this._loaded = true;
     this.scheduleRender();
     this._onDidChangeCatalog.fire();
+    this._onDidChangeViewState.fire("selectedIcon");
   }
 
   /** Applies the enabled icon families, using the icons that are already loaded. */
@@ -728,6 +724,7 @@ export class IconsView implements vscode.WebviewViewProvider {
     this.menuAction("ShowLoader", true);
     this._icons = this._allIcons = filterEnabledIcons(this._catalog);
     this.scheduleRender();
+    this._onDidChangeViewState.fire("selectedIcon");
   }
 
   /** Writes collection changes that are still waiting to be saved. */

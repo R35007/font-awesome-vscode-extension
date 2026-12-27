@@ -1,0 +1,127 @@
+// The controls that both views have around their cards: search row, view switch, collapsing and "scroll to top".
+import { canAnimate } from "./cardList.js";
+import { reducedMotion } from "./motion.js";
+
+const VIEWS = ["staggered", "list", "grid"];
+const VIEW_NAMES = { staggered: "staggered", list: "list", grid: "compact" };
+
+export const debounce = (fn, ms = 200) => {
+  let timer;
+  return (...args) => {
+    clearTimeout(timer);
+    timer = setTimeout(fn, ms, ...args);
+  };
+};
+
+// The button shows the view it switches to, and its label says so.
+const nextView = (view) => VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length];
+const labelViewButton = (button) => {
+  const label = `Switch to ${VIEW_NAMES[nextView(button.dataset.currentView)]} view`;
+  button.title = label;
+  button.setAttribute("aria-label", label);
+};
+
+export const showView = (button, list, view) => {
+  button.dataset.currentView = view;
+  labelViewButton(button);
+  list.classList.remove(...VIEWS.map((name) => `icons-list--${name}`));
+  list.classList.add(`icons-list--${view}`);
+};
+
+export const bindViewToggle = (button, cardList, onChange) => {
+  labelViewButton(button);
+  button.addEventListener("click", () => {
+    const view = nextView(button.dataset.currentView);
+    onChange(view);
+    const applyView = () => {
+      const anchor = cardList.captureLayoutAnchor();
+      showView(button, cardList.list, view);
+      cardList.syncLayout(anchor);
+    };
+    if (canAnimate()) cardList.withTransition(applyView);
+    else applyView();
+  });
+};
+
+export const showCollapsed = (toggle, options, collapsed) => {
+  options.hidden = collapsed;
+  toggle.setAttribute("aria-expanded", String(!collapsed));
+  const label = collapsed ? "Expand options" : "Collapse options";
+  toggle.setAttribute("aria-label", label);
+  toggle.title = label;
+};
+
+export const bindCollapse = (toggle, options, onChange) =>
+  toggle.addEventListener("click", () => {
+    const collapsed = toggle.getAttribute("aria-expanded") === "true";
+    showCollapsed(toggle, options, collapsed);
+    onChange?.(collapsed);
+  });
+
+/**
+ * Hides the buttons of the search row that do not fit; the collapse toggle is the last one to go. An element that is
+ * not a button takes part when it has `data-search-action`.
+ */
+export const bindSearchRow = (searchInput, toggle, beforeUpdate) => {
+  const searchContainer = searchInput.closest(".search-container");
+  const search = searchInput.closest(".search");
+  const searchActions = [toggle, ...[...searchContainer.querySelectorAll(":scope > button, :scope > [data-search-action]")].filter((button) => button !== toggle)];
+  const update = () => {
+    beforeUpdate?.();
+    searchActions.forEach((button) => button.classList.remove("search-action--overflow"));
+    let remainingWidth = searchContainer.clientWidth - parseFloat(getComputedStyle(search).flexBasis);
+    for (const button of searchActions) {
+      if (getComputedStyle(button).display === "none") continue;
+      const width = button.getBoundingClientRect().width;
+      if (width <= remainingWidth) {
+        remainingWidth -= width;
+      } else {
+        if (button.contains(document.activeElement)) searchInput.focus();
+        button.classList.add("search-action--overflow");
+      }
+    }
+  };
+  new ResizeObserver(update).observe(searchContainer.closest(".info-container"));
+  const visibilityObserver = new MutationObserver(update);
+  for (const button of searchActions) visibilityObserver.observe(button, { attributes: true, attributeFilter: ["hidden"] });
+};
+
+export const bindScrollToTop = (button, searchInput, cardList) => {
+  const hoverUnavailable = matchMedia("(hover: none)");
+  let pointerAtBottom = false;
+  let usingKeyboard = false;
+
+  const update = () => {
+    const scrolled = window.scrollY > 0;
+    const visible = scrolled && (pointerAtBottom || usingKeyboard || hoverUnavailable.matches || document.activeElement === button);
+    if (!scrolled && document.activeElement === button) searchInput.focus({ preventScroll: true });
+    button.hidden = !visible;
+  };
+
+  window.addEventListener("scroll", update, { passive: true });
+  window.addEventListener("pointermove", (event) => {
+    if (event.pointerType === "touch") return;
+    const atBottom = event.clientY >= window.innerHeight - 80;
+    if (atBottom === pointerAtBottom && !usingKeyboard) return;
+    pointerAtBottom = atBottom;
+    usingKeyboard = false;
+    update();
+  }, { passive: true });
+  document.addEventListener("pointerleave", () => {
+    pointerAtBottom = false;
+    update();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Tab" || usingKeyboard) return;
+    usingKeyboard = true;
+    update();
+  });
+  button.addEventListener("blur", update);
+  button.addEventListener("click", () => {
+    searchInput.focus({ preventScroll: true });
+    // A smooth scroll is cancelled by the window being re-rendered while it runs.
+    window.scrollTo({ top: 0, behavior: reducedMotion() || cardList.isVirtual() ? "instant" : "smooth" });
+  });
+  hoverUnavailable.addEventListener("change", update);
+  update();
+};

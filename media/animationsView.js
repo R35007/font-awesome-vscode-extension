@@ -1,0 +1,409 @@
+// The page of the Animations view, built from the same parts as the icon view. The extension sends the cards with their
+// CSS, already adjusted by the controls.
+import { createCardList } from "./cardList.js";
+import { createTooltip, tooltipDetails, tooltipCode, bindTooltip } from "./tooltip.js";
+import { debounce, showView, bindViewToggle, showCollapsed, bindCollapse, bindSearchRow, bindScrollToTop } from "./toolbar.js";
+import { sanitize, normalize, sortBySearch } from "./search.js";
+import { createBadges } from "./badges.js";
+import { startLoader } from "./loader.js";
+import { enhanceSelect } from "./combobox.js";
+import { cleanSvg, setSvg } from "./sanitize.js";
+
+const stopLoader = startLoader();
+
+const vscode = acquireVsCodeApi();
+const post = (type, payload) => vscode.postMessage({ type, payload });
+
+const $ = (id) => document.getElementById(id);
+const dom = {
+  list: $("icons-list"),
+  options: $("icon-options"),
+  search: $("search-icon-textbox"),
+  total: $("total-icons"),
+  wholeWordBtn: $("match-whole-word-btn"),
+  viewBtn: $("view-toggle-btn"),
+  invertBtn: $("invert-bg-btn"),
+  previewIconBtn: $("preview-icon-btn"),
+  optionsToggle: $("icon-options-toggle"),
+  emptyState: $("empty-state"),
+  emptyIcon: $("empty-state-icon"),
+  editBtn: $("edit-animations-btn"),
+  tooltip: $("icon-tooltip"),
+  scrollToTop: $("scroll-to-top"),
+  category: $("animation-category"),
+  categoryCount: $("category-count"),
+  badges: $("selected-icon-category-badges"),
+  badgesToggle: $("category-badges-toggle"),
+  previewMode: $("preview-mode"),
+};
+const controls = [...document.querySelectorAll("[data-control]")];
+
+let state = { controls: {}, searchText: "" };
+let animations = [];
+let selectedIcon;
+let iconHover = true;
+
+const setState = (key, value) => {
+  state[key] = value;
+  post("SET_VIEW_STATE", { key, value });
+};
+
+const findAnimation = (id) => animations.find((animation) => animation.id === id);
+
+/** The selected animation, or the first one when it is not in the list. */
+const selected = () => findAnimation(state.selectedId) ?? animations[0];
+
+// ---------- Cards ----------
+
+const tooltip = createTooltip(dom.tooltip);
+
+const updateCardTitle = (card, label) => {
+  if (iconHover) card.removeAttribute("title");
+  else card.title = label;
+};
+
+const createCard = (animation) => {
+  const card = document.createElement("li");
+  card.className = "icon-item animation-card";
+  card.role = "option";
+  card.ariaLabel = animation.label;
+  card.dataset.animation = animation.id;
+  card.dataset.vscodeContext = JSON.stringify({ webviewSection: "animation", animationId: animation.id, preventDefaultContextMenuItems: true });
+  card.innerHTML = '<div class="icon"></div><div class="icon-name"></div>';
+  card.lastElementChild.textContent = animation.label;
+  const svg = (state.useSelectedIcon && cleanSvg(selectedIcon?.svg)) || cleanSvg(animation.icon);
+  if (svg) card.firstElementChild.append(svg);
+  return card;
+};
+
+const updateCard = (card, animation) => {
+  updateCardTitle(card, animation.label);
+  return animation.id === selected()?.id;
+};
+
+const cardList = createCardList({ list: dom.list, keyOf: ({ id }) => id, createCard, updateCard, tooltip });
+
+const filtered = () => {
+  const inCategory = state.category === "all" ? animations : animations.filter(({ categories }) => categories.includes(state.category));
+  const query = sanitize(state.searchText.trim());
+  if (!query) return inCategory;
+  const matches = inCategory
+    .map((animation) => ({ animation, name: sanitize(animation.id), label: sanitize(animation.label), nameText: normalize(animation.id), labelText: normalize(animation.label) }))
+    .filter(({ animation, name, label }) => {
+      const texts = [name, label, ...animation.categories.map(sanitize)];
+      return texts.some((text) => (state.matchWholeWord ? query === text : text.includes(query)));
+    });
+  return sortBySearch(matches, state.searchText).map(({ animation }) => animation);
+};
+
+// ---------- Categories ----------
+
+const badges = createBadges(dom.badges, dom.badgesToggle, (category) => setCategory(category));
+const showBadges = () => badges.show(selected()?.categories);
+
+/** Lists the categories of the animations. The saved one may not exist anymore, e.g. after an edit of the file. */
+const renderCategoryOptions = () => {
+  const categories = [...new Set(animations.flatMap((animation) => animation.categories))].sort();
+  if (state.category !== "all" && !categories.includes(state.category)) setState("category", "all");
+  dom.category.replaceChildren(
+    dom.category.querySelector(":scope > button"),
+    new Option("All", "all"),
+    ...categories.map((category) => new Option(category.charAt(0).toUpperCase() + category.slice(1), category))
+  );
+  dom.category.value = state.category;
+  dom.categoryCount.textContent = categories.length;
+};
+
+const setCategory = (category) => {
+  setState("category", category);
+  dom.category.value = category;
+  refresh(false);
+};
+
+const showEmptyState = (empty) => {
+  if (empty && dom.emptyState.hidden) setSvg(dom.emptyIcon, animations[Math.floor(Math.random() * animations.length)]?.icon);
+  dom.emptyState.hidden = !empty;
+};
+
+/** Filters and renders the cards. `selectFirst` also selects the first match and scrolls to top. */
+const refresh = (selectFirst, options) => {
+  const result = filtered();
+  cardList.render(result, {
+    ...options,
+    fallbackFocus: dom.search,
+    before: () => {
+      dom.total.textContent = result.length;
+      if (!selectFirst || !result[0]) return;
+      document.documentElement.scrollTo({ top: 0, behavior: "instant" });
+      setState("selectedId", result[0].id);
+    },
+    after: () => {
+      showEmptyState(!result.length);
+      showBadges();
+    },
+  });
+};
+
+/** Builds the cards again, e.g. when their icon or CSS changed. Their animations start over. */
+const redraw = () => {
+  cardList.clearCache();
+  refresh(false, { preserveFocus: true, animate: false });
+};
+
+const setAnimations = (list) => {
+  animations = list;
+  renderCategoryOptions();
+  // Constructed style sheets need no exception in the content security policy. One per animation, so a broken one stays alone.
+  document.adoptedStyleSheets = list.map(({ previewCss }) => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(previewCss);
+    return sheet;
+  });
+};
+
+// ---------- Tooltip and card events ----------
+
+const showTooltip = (card) => {
+  const animation = findAnimation(card.dataset.animation);
+  if (!animation) return;
+  const rows = [["Name", animation.id], ["Class", animation.className], ["Font Awesome", animation.faClass], ["Categories", animation.categories.join(", ")]];
+  tooltip.show(card, ...tooltipDetails(animation.label, rows), tooltipCode("CSS", animation.css));
+};
+
+const tips = bindTooltip({ list: dom.list, tooltip, showCard: showTooltip, isEnabled: () => iconHover });
+
+const cardOf = ({ target }) => target.closest?.(".icon-item");
+
+const select = (card) => {
+  if (card.dataset.animation !== selected()?.id) {
+    setState("selectedId", card.dataset.animation);
+    showBadges();
+  }
+  cardList.select(card);
+};
+
+/** Plays the animation of the card from the start, for animations that do not repeat forever. Some animate the shapes of the icon. */
+const restart = (card) => {
+  const svg = card.querySelector(".icon > svg");
+  if (!svg) return;
+  const animated = [svg, ...svg.querySelectorAll("*")];
+  for (const element of animated) element.style.animation = "none";
+  svg.getBoundingClientRect();
+  for (const element of animated) element.style.animation = "";
+};
+
+const activate = (card) => {
+  restart(card);
+  post("COPY_ANIMATION", { id: card.dataset.animation });
+};
+
+dom.list.addEventListener("click", (event) => {
+  const card = cardOf(event);
+  if (!card) return;
+  tips.hideTip();
+  select(card);
+  activate(card);
+});
+// With "pause on hover", a card that was just clicked plays until the pointer comes back to it: it would be held at its first frame.
+dom.list.addEventListener("pointerdown", (event) => {
+  const card = cardOf(event);
+  if (!card) return;
+  card.classList.add("animation-card--picked");
+  card.addEventListener("pointerleave", () => card.classList.remove("animation-card--picked"), { once: true });
+});
+dom.list.addEventListener("contextmenu", (event) => cardOf(event) && tips.hideTip());
+dom.list.addEventListener("focusin", (event) => {
+  const card = cardOf(event);
+  if (!card) return;
+  cardList.setTabStop(card);
+  select(card);
+  if (card.matches(":focus-visible")) tips.scheduleTip(card, 100);
+});
+dom.list.addEventListener("keydown", (event) => {
+  const card = cardOf(event);
+  if (!card) return;
+  if (event.key === "Enter" || event.key === " ") {
+    // Space would scroll the page otherwise.
+    event.preventDefault();
+    return activate(card);
+  }
+  cardList.navigate(event, card);
+});
+
+// ---------- Search row ----------
+
+const showInverted = () => {
+  dom.invertBtn.setAttribute("aria-pressed", state.isInverted);
+  dom.list.classList.toggle("icons-list--inverted", state.isInverted);
+};
+
+const showPreviewIcon = () => {
+  dom.previewIconBtn.setAttribute("aria-pressed", state.useSelectedIcon);
+  dom.previewIconBtn.title = state.useSelectedIcon && selectedIcon ? `Previewing on ${selectedIcon.label}` : "Preview on the selected icon";
+};
+
+const showNames = () => {
+  dom.viewBtn.hidden = !state.showName;
+  dom.list.classList.toggle("icons-list--icon-only", !state.showName);
+};
+
+dom.search.addEventListener("input", debounce(() => {
+  setState("searchText", dom.search.value.toLowerCase().trim());
+  refresh(true);
+}));
+dom.search.addEventListener("blur", () => {
+  dom.search.value = dom.search.value.trim();
+});
+
+dom.wholeWordBtn.addEventListener("click", () => {
+  dom.search.value = dom.search.value.trim();
+  setState("searchText", dom.search.value.toLowerCase());
+  setState("matchWholeWord", !state.matchWholeWord);
+  dom.wholeWordBtn.setAttribute("aria-pressed", state.matchWholeWord);
+  if (dom.search.value) refresh(false);
+});
+
+dom.invertBtn.addEventListener("click", () => {
+  setState("isInverted", !state.isInverted);
+  showInverted();
+});
+
+dom.previewIconBtn.addEventListener("click", () => {
+  setState("useSelectedIcon", !state.useSelectedIcon);
+  showPreviewIcon();
+  redraw();
+});
+
+bindViewToggle(dom.viewBtn, cardList, (view) => setState("viewType", view));
+bindCollapse(dom.optionsToggle, dom.options, (collapsed) => setState("collapsed", collapsed));
+
+enhanceSelect(dom.previewMode, { rich: true, mirror: true, searchable: false });
+dom.previewMode.parentElement.dataset.searchAction = "";
+dom.previewMode.addEventListener("change", () => {
+  setState("preview", dom.previewMode.value);
+  showPreviewMode();
+});
+bindSearchRow(dom.search, dom.optionsToggle);
+bindScrollToTop(dom.scrollToTop, dom.search, cardList);
+dom.editBtn.addEventListener("click", () => post("STATUS_ACTION", { key: "editAnimations" }));
+
+// ---------- Controls ----------
+
+/** Which cards play, and whether the one under the pointer holds still. */
+const showPreviewMode = () => {
+  dom.previewMode.value = state.preview;
+  const { classList } = document.documentElement;
+  classList.toggle("animate-all", state.preview === "all" || state.preview === "pauseOnHover");
+  classList.toggle("pause-on-hover", state.preview === "pauseOnHover");
+  classList.toggle("pause-all", state.preview === "paused");
+};
+
+const showControls = () => {
+  for (const control of controls) control.value = state.controls[control.dataset.control] ?? "";
+};
+
+const applyControlValues = () =>
+  setState("controls", Object.fromEntries(controls
+    .filter((control) => control.value !== "")
+    .map((control) => [control.dataset.control, control.type === "number" ? Number(control.value) : control.value])));
+
+for (const control of controls) {
+  if (control instanceof HTMLSelectElement) {
+    enhanceSelect(control);
+    control.addEventListener("change", applyControlValues);
+    continue;
+  }
+  control.addEventListener("input", applyControlValues);
+  // Shows the value that is used once a value outside the limits was typed.
+  control.addEventListener("change", () => {
+    if (control.value !== "") control.value = Math.min(Number(control.max), Math.max(Number(control.min), Number(control.value)));
+  });
+}
+
+enhanceSelect(dom.category);
+dom.category.addEventListener("change", () => {
+  setState("category", dom.category.value);
+  refresh(true);
+});
+
+// ---------- Messages ----------
+
+/** Runs a change that can move the cards, keeping the view at the same place. */
+const changeLayout = (change) => {
+  const anchor = cardList.captureLayoutAnchor();
+  change();
+  cardList.syncLayout(anchor);
+};
+
+const setIconSize = (size) => dom.list.style.setProperty("--icon-size", `${size}px`);
+
+window.matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", () => cardList.syncLayout());
+
+window.addEventListener("message", ({ data }) => {
+  const { type, value } = data ?? {};
+  switch (type) {
+    case "Init":
+      state = value.state;
+      iconHover = value.iconHover;
+      showControls();
+      dom.search.value = state.searchText;
+      dom.wholeWordBtn.setAttribute("aria-pressed", state.matchWholeWord);
+      showView(dom.viewBtn, dom.list, state.viewType);
+      showInverted();
+      showCollapsed(dom.optionsToggle, dom.options, state.collapsed);
+      showPreviewIcon();
+      showNames();
+      dom.badges.hidden = !state.showCategoryBadge;
+      setIconSize(value.iconSize);
+      document.documentElement.classList.toggle("reduce-motion", !value.animationsEnabled);
+      showPreviewMode();
+      setAnimations(value.animations);
+      refresh(false);
+      stopLoader();
+      break;
+    case "UpdateAnimations":
+      setAnimations(value);
+      redraw();
+      break;
+    case "ClearFilters":
+      state.controls = {};
+      state.searchText = "";
+      state.category = "all";
+      showControls();
+      dom.search.value = "";
+      setAnimations(value);
+      cardList.clearCache();
+      refresh(true);
+      break;
+    case "UpdateSelectedIcon": {
+      const changed = selectedIcon?.svg !== value?.svg;
+      selectedIcon = value;
+      showPreviewIcon();
+      if (changed && state.useSelectedIcon) redraw();
+      break;
+    }
+    case "UpdateIconSize":
+      changeLayout(() => setIconSize(value));
+      break;
+    case "ToggleName":
+      changeLayout(() => {
+        state.showName = value;
+        showNames();
+      });
+      break;
+    case "ToggleCategoryBadge":
+      state.showCategoryBadge = value;
+      dom.badges.hidden = !value;
+      break;
+    case "ToggleAnimations":
+      changeLayout(() => document.documentElement.classList.toggle("reduce-motion", !value));
+      break;
+    case "ToggleIconHover":
+      iconHover = value;
+      for (const card of dom.list.children) updateCardTitle(card, card.ariaLabel);
+      tips.setEnabled(value);
+      break;
+  }
+});
+
+post("WEBVIEW_READY");

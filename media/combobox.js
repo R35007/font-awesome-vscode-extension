@@ -14,9 +14,10 @@ const create = (tag, className, attributes = {}) => {
 
 /**
  * With `rich`, the options keep their markup (icons and buttons) and the trigger is the button of the select, e.g. only
- * an icon, so the popup gets the width of its content.
+ * an icon, so the popup gets the width of its content. With `mirror`, that icon is the one of the chosen option. A short
+ * list does not need to be `searchable`; the input then only takes the keys.
  */
-export const enhanceSelect = (select, { rich = false } = {}) => {
+export const enhanceSelect = (select, { rich = false, mirror = false, searchable = true } = {}) => {
   const id = `combo-${++counter}`;
   const label = document.querySelector(`label[for="${select.id}"]`);
   const name = label?.firstChild?.textContent?.trim() || select.getAttribute("aria-label") || select.id;
@@ -53,6 +54,12 @@ export const enhanceSelect = (select, { rich = false } = {}) => {
   empty.textContent = "No matches";
   empty.hidden = true;
   popup.append(input, list, empty);
+  if (!searchable) {
+    popup.classList.add("combo-popup--plain");
+    input.readOnly = true;
+    input.setAttribute("aria-label", name);
+    input.removeAttribute("aria-autocomplete");
+  }
 
   select.hidden = true;
   select.tabIndex = -1;
@@ -71,6 +78,12 @@ export const enhanceSelect = (select, { rich = false } = {}) => {
     trigger.title = select.title || text;
     // Without a label element the button would be announced by its value only.
     if (!label && !rich) trigger.setAttribute("aria-label", `${name}: ${text}`);
+    if (mirror) {
+      const icon = select.selectedOptions[0]?.querySelector("svg");
+      if (icon) trigger.replaceChildren(icon.cloneNode(true));
+      trigger.title = `${name}: ${text}`;
+      trigger.setAttribute("aria-label", trigger.title);
+    }
   };
 
   const setActive = (index, scroll = true) => {
@@ -148,6 +161,11 @@ export const enhanceSelect = (select, { rich = false } = {}) => {
     build("");
     place();
     popup.showPopover();
+    // The popup of a button near the left side would reach past the view.
+    if (rich && popup.getBoundingClientRect().left < 4) {
+      popup.style.left = "4px";
+      popup.style.right = "auto";
+    }
     input.focus();
     setActive(visible.findIndex(({ option }) => option.selected));
   };
@@ -194,6 +212,10 @@ export const enhanceSelect = (select, { rich = false } = {}) => {
     } else if (event.key === "Enter") {
       event.preventDefault();
       if (visible[active]) choose(visible[active].option);
+    } else if (event.key === "Escape") {
+      // Light dismiss does not always fire in the webview.
+      event.preventDefault();
+      close();
     } else if (event.key === "Tab") {
       close();
     }

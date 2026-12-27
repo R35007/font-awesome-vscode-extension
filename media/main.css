@@ -77,7 +77,7 @@ a:focus-visible,
 }
 
 /* The ring hardly shows on a filled button, so such a button also gets a line of its text color inside the ring. */
-:is(.view-toggle-btn, .invert-bg-btn, .icon-options-toggle, .match-whole-word-btn[aria-pressed="true"], .combo-trigger.icon-animation,
+:is(.view-toggle-btn, .invert-bg-btn, .icon-options-toggle, .match-whole-word-btn[aria-pressed="true"], .combo-trigger:is(.icon-animation, .preview-mode),
   .segmented button[aria-pressed="true"], .scroll-to-top, .empty-state-action):focus-visible {
   box-shadow: inset 0 0 0 2px var(--vscode-button-foreground);
 }
@@ -876,6 +876,17 @@ selectedcontent {
   }
 }
 
+/* A short list has no search box; the input stays for the keyboard. */
+.combo-popup--plain .combo-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+}
+
 .combo-list {
   flex: 1;
   min-height: 0;
@@ -1005,18 +1016,18 @@ input[type="range"] {
     flex: none;
   }
 
-  > button.search-action--overflow {
+  > :is(button, .combo).search-action--overflow {
     display: none;
   }
 }
 
-/* Animation picker: shows only the icon of the chosen animation, styled like the buttons next to it. */
+/* Animation picker and preview switch: they show only the icon of the chosen entry, styled like the buttons next to them. */
 .search-container > .combo {
   display: flex;
   flex: none;
 }
 
-.combo-trigger.icon-animation {
+.combo-trigger:is(.icon-animation, .preview-mode) {
   justify-content: center;
   width: auto;
   height: 26px;
@@ -1039,7 +1050,7 @@ input[type="range"] {
   }
 }
 
-.icon-animation svg,
+:is(.icon-animation, .preview-mode) svg,
 .combo-popup--rich .combo-option svg {
   display: block;
   flex: none;
@@ -1547,6 +1558,77 @@ html.reduce-motion {
 
   .info-container::before {
     display: none;
+  }
+}
+
+/* ---------- Animations view: it uses the styles of the icon view, plus its controls ---------- */
+
+.animations-view {
+  .search {
+    flex-basis: 4rem;
+  }
+
+  #search-icon-textbox {
+    padding-right: 2rem;
+  }
+
+  .preview-icon-btn svg {
+    display: block;
+    width: 0.9rem;
+    height: 0.9rem;
+  }
+
+  .icons-list .icon > svg {
+    /* Animations measure their movement in em. */
+    font-size: var(--icon-size);
+  }
+}
+
+/* "Pause on hover": all cards play, and the one under the pointer holds its animation still. */
+html.pause-on-hover .animation-card:hover:not(.animation-card--picked) .icon :is(svg, svg *) {
+  animation-play-state: paused !important;
+}
+
+/* A paused preview shows the icons as they are: many animations are invisible at their first frame. */
+html.pause-all .animation-card .icon :is(svg, svg *) {
+  animation: none !important;
+}
+
+/* The controls of a row share its whole width. */
+.animation-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding-top: 0.5rem;
+
+  .animation-control {
+    flex: 1 1 80px;
+    min-width: 0;
+  }
+
+  .combo-trigger,
+  input {
+    margin-top: 5px;
+  }
+
+  input {
+    width: 100%;
+    height: 26px;
+    padding: 0 8px;
+    border: 1px solid var(--vscode-dropdown-border);
+    border-radius: 2px;
+    background: var(--vscode-input-background);
+    color: var(--vscode-input-foreground);
+
+    &::placeholder {
+      color: var(--vscode-input-placeholderForeground);
+    }
+
+    &:focus {
+      outline: none;
+      border-color: var(--vscode-focusBorder);
+    }
   }
 }
 

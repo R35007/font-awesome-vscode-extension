@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
 import { IconsView } from './IconView_Sidebar';
+import { AnimationsView } from './AnimationView_Sidebar';
 import { ANIMATIONS_FILE, AnimationStore } from './animations';
 import IconCollectionStore, { SYNCED_FAVORITES_KEY } from './IconCollectionStore';
 import LocalStorageService from './LocalStorageService';
@@ -40,6 +41,20 @@ export async function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(vscode.commands.registerCommand(Commands.RESET_ANIMATIONS, () => animations.reset()));
     const iconsView = new IconsView(context.extensionUri, storage, favorites, recent, animations);
     pendingFlush = () => iconsView.flushCollections();
+    const animationsView = new AnimationsView(context.extensionUri, storage, animations, iconsView);
+    // The context menu passes the data of the card that was clicked.
+    type AnimationContext = { animationId?: string } | undefined;
+    context.subscriptions.push(
+        animationsView,
+        vscode.window.registerWebviewViewProvider(AnimationsView.viewType, animationsView, { webviewOptions: { retainContextWhenHidden: true } }),
+        vscode.commands.registerCommand(Commands.COPY_ANIMATION, (card: AnimationContext) => animationsView.copy(card?.animationId)),
+        vscode.commands.registerCommand(Commands.EDIT_ANIMATION, (card: AnimationContext) => animations.edit(card?.animationId)),
+        vscode.commands.registerCommand(Commands.CLEAR_ANIMATION_FILTERS, () => animationsView.clearFilters()),
+        vscode.commands.registerCommand(Commands.SHOW_ANIMATION_NAME, () => animationsView.setOption("showName", true)),
+        vscode.commands.registerCommand(Commands.HIDE_ANIMATION_NAME, () => animationsView.setOption("showName", false)),
+        vscode.commands.registerCommand(Commands.SHOW_ANIMATION_CATEGORY_BADGE, () => animationsView.setOption("showCategoryBadge", true)),
+        vscode.commands.registerCommand(Commands.HIDE_ANIMATION_CATEGORY_BADGE, () => animationsView.setOption("showCategoryBadge", false)),
+    );
 
     const setContext = (key: string, value: any) => {
         storage.setValue(key, value);
@@ -52,11 +67,13 @@ export async function activate(context: vscode.ExtensionContext) {
         const value = Settings.showIconHover !== false;
         vscode.commands.executeCommand('setContext', 'showIconHover', value);
         iconsView.menuAction("ToggleIconHover", value);
+        animationsView.toggleIconHover(value);
     };
     const syncAnimations = () => {
         const value = Settings.showAnimations !== false;
         vscode.commands.executeCommand('setContext', 'showAnimations', value);
         iconsView.menuAction("ToggleAnimations", value);
+        animationsView.toggleAnimations(value);
     };
     syncSnippetSuggestionContext();
     syncIconHover();
@@ -125,7 +142,10 @@ export async function activate(context: vscode.ExtensionContext) {
 
 
     context.subscriptions.push(vscode.commands.registerCommand(Commands.SAVE_ICON, () => iconsView.saveIcon()));
-    context.subscriptions.push(vscode.commands.registerCommand(Commands.REFRESH_VIEW, () => iconsView.refreshView()));
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.REFRESH_VIEW, () => {
+        animations.reload();
+        return iconsView.refreshView();
+    }));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.EDIT_ICON_META, async () => {
         type MetaItem = vscode.QuickPickItem & { metaFile?: string };
         const items: MetaItem[] = [];

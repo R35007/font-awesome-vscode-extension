@@ -1,52 +1,17 @@
 import { viewState, setViewState, post, iconKey } from "./state.js";
 import { startLoader, stopLoader } from "./loader.js";
 import { beginCatalogUpdate, addCatalogChunk, endCatalogUpdate } from "./catalog.js";
-import { reducedMotion } from "./motion.js";
 import { filterAndSort } from "./filter.js";
-import { dom, refresh, renderCategoryOptions, showSelected, updateSliderFill, toggleFavorite, syncFavoriteIcons, showTooltip, hideTooltip, isTooltipFor, setBadgesExpanded, isBadgeHidden, selectCard, setTabStop, findIcon, withTransition, canAnimate, updateIconTitles, captureLayoutAnchor, syncLayout, isVirtualList, moveFocus } from "./render.js";
+import { dom, refresh, renderCategoryOptions, showSelected, updateSliderFill, toggleFavorite, syncFavoriteIcons, showTooltip, bindBadgePick, selectCard, setTabStop, findIcon, updateIconTitles, captureLayoutAnchor, syncLayout, cardList, tooltip } from "./render.js";
 import { applyAnimation, setAnimations } from "./animations.js";
+import { bindTooltip } from "./tooltip.js";
+import { debounce, bindViewToggle, bindCollapse, bindSearchRow, bindScrollToTop } from "./toolbar.js";
 
-const VIEWS = ["staggered", "list", "grid"];
-const VIEW_NAMES = { staggered: "staggered", list: "list", grid: "compact" };
 const SIZE_STEP = 4;
 let contextIcon = null;
 
-const debounce = (fn, ms = 200) => {
-  let timer;
-  return (...args) => {
-    clearTimeout(timer);
-    timer = setTimeout(fn, ms, ...args);
-  };
-};
-
 const activate = (selectedIcon = viewState.selectedIcon) =>
   post(viewState.snippetMode === "insert" ? "INSERT" : "COPY", { selectedIcon, copyType: viewState.copySnippetAs });
-
-const focusSibling = (element, sibling) => element?.[sibling]?.focus();
-
-/** The card in the row above or below that is the closest to the middle of the card. The rows are read from the layout, so it works for the wrapped (staggered) view as well as the grids. */
-const findVerticalNeighbor = (card, direction) => {
-  const rect = card.getBoundingClientRect();
-  const middle = rect.left + rect.width / 2;
-  const sign = direction === "nextElementSibling" ? 1 : -1;
-  let rowTop;
-  let best = null;
-  let bestDistance = Infinity;
-
-  for (let item = card[direction]; item; item = item[direction]) {
-    const itemRect = item.getBoundingClientRect();
-    if ((itemRect.top - rect.top) * sign <= 1) continue;
-    rowTop ??= itemRect.top;
-    // The row has been passed once a card starts lower (or higher, going up) than its first card.
-    if ((itemRect.top - rowTop) * sign > 1) break;
-    const distance = Math.abs(itemRect.left + itemRect.width / 2 - middle);
-    if (distance < bestDistance) {
-      best = item;
-      bestDistance = distance;
-    }
-  }
-  return best;
-};
 
 const SELECTED_POST_DELAY_MS = 250;
 let selectedTimer;
@@ -119,44 +84,15 @@ const bindFilters = () => {
 };
 
 const bindToolbar = () => {
-  dom.optionsToggle.addEventListener("click", () => {
-    const expanded = dom.optionsToggle.getAttribute("aria-expanded") === "true";
-    dom.options.hidden = expanded;
-    dom.optionsToggle.setAttribute("aria-expanded", String(!expanded));
-    const label = expanded ? "Expand options" : "Collapse options";
-    dom.optionsToggle.setAttribute("aria-label", label);
-    dom.optionsToggle.title = label;
-  });
+  bindCollapse(dom.optionsToggle, dom.options);
 
   const narrowView = window.matchMedia("(max-width: 240px)");
-  const searchContainer = dom.search.closest(".search-container");
-  const search = dom.search.closest(".search");
-  const searchActions = [
-    dom.optionsToggle,
-    ...[...searchContainer.querySelectorAll(":scope > button")].filter((button) => button !== dom.optionsToggle),
-  ];
-  const updateResponsiveControls = () => {
+  bindSearchRow(dom.search, dom.optionsToggle, () => {
     dom.mode.classList.remove("is-wrapped");
     const mode = dom.mode.getBoundingClientRect();
     const snippet = dom.snippetType.parentElement.getBoundingClientRect();
     dom.mode.classList.toggle("is-wrapped", !narrowView.matches && !dom.options.hidden && snippet.top >= mode.bottom - 1);
-
-    searchActions.forEach((button) => button.classList.remove("search-action--overflow"));
-    let remainingWidth = searchContainer.clientWidth - parseFloat(getComputedStyle(search).flexBasis);
-    for (const button of searchActions) {
-      if (getComputedStyle(button).display === "none") continue;
-      const width = button.getBoundingClientRect().width;
-      if (width <= remainingWidth) {
-        remainingWidth -= width;
-      } else {
-        if (document.activeElement === button) dom.search.focus();
-        button.classList.add("search-action--overflow");
-      }
-    }
-  };
-  new ResizeObserver(updateResponsiveControls).observe(searchContainer.closest(".info-container"));
-  const visibilityObserver = new MutationObserver(updateResponsiveControls);
-  for (const button of searchActions) visibilityObserver.observe(button, { attributes: true, attributeFilter: ["hidden"] });
+  });
 
   dom.slider.addEventListener("input", () => {
     const anchor = captureLayoutAnchor();
@@ -189,29 +125,7 @@ const bindToolbar = () => {
   dom.sizeDecrease.addEventListener("click", () => stepSize(-1));
   dom.sizeIncrease.addEventListener("click", () => stepSize(1));
 
-  // The button shows the view it switches to, and its label says so.
-  const nextView = (view) => VIEWS[(VIEWS.indexOf(view) + 1) % VIEWS.length];
-  const labelViewBtn = () => {
-    const label = `Switch to ${VIEW_NAMES[nextView(dom.viewBtn.dataset.currentView)]} view`;
-    dom.viewBtn.title = label;
-    dom.viewBtn.setAttribute("aria-label", label);
-  };
-  labelViewBtn();
-
-  dom.viewBtn.addEventListener("click", () => {
-    const view = nextView(dom.viewBtn.dataset.currentView);
-    setViewState("viewType", view);
-    const applyView = () => {
-      const anchor = captureLayoutAnchor();
-      dom.viewBtn.dataset.currentView = view;
-      labelViewBtn();
-      dom.list.classList.remove(...VIEWS.map((name) => `icons-list--${name}`));
-      dom.list.classList.add(`icons-list--${view}`);
-      syncLayout(anchor);
-    };
-    if (canAnimate()) withTransition(applyView);
-    else applyView();
-  });
+  bindViewToggle(dom.viewBtn, cardList, (view) => setViewState("viewType", view));
 
   dom.invertBtn.addEventListener("click", () => {
     const inverted = !viewState.isInverted;
@@ -254,47 +168,12 @@ const bindSelectedIcon = () => {
   });
   dom.snippetType.addEventListener("change", () => setViewState("copySnippetAs", dom.snippetType.value));
 
-  dom.badges.addEventListener("click", ({ target }) => {
-    if (target.closest("#category-badges-toggle")) {
-      return setBadgesExpanded(!dom.badges.classList.contains("expanded"));
-    }
-    const badge = target.closest(".badge");
-    if (badge) setCategory(badge.textContent);
-  });
-  // Keyboard focus on a clipped badge expands the list so the focused badge stays visible.
-  dom.badges.addEventListener("focusin", ({ target }) => {
-    const badge = target.closest(".badge");
-    if (badge && isBadgeHidden(badge)) setBadgesExpanded(true);
-  });
-  dom.badges.addEventListener("keydown", (event) => {
-    const badge = event.target.closest(".badge");
-    if (event.key === "ArrowRight") focusSibling(badge, "nextElementSibling");
-    if (event.key === "ArrowLeft") focusSibling(badge, "previousElementSibling");
-  });
+  bindBadgePick(setCategory);
 };
 
 const bindIconsList = () => {
   const cardOf = ({ target }) => target.closest?.(".icon-item");
-
-  let tooltipTimer;
-  let hideTimer;
-  let hoveredCard = null;
-  const hideTip = () => {
-    clearTimeout(tooltipTimer);
-    clearTimeout(hideTimer);
-    hideTooltip();
-  };
-  // Leaves a grace period so the pointer can travel from the card onto the tooltip.
-  const hideTipSoon = () => {
-    clearTimeout(tooltipTimer);
-    clearTimeout(hideTimer);
-    hideTimer = setTimeout(hideTooltip, 300);
-  };
-  const scheduleTip = (card, delay) => {
-    hideTip();
-    if (!viewState.showIconHover) return;
-    tooltipTimer = setTimeout(showTooltip, delay, card);
-  };
+  const { hideTip, scheduleTip, setEnabled } = bindTooltip({ list: dom.list, tooltip, showCard: showTooltip, isEnabled: () => viewState.showIconHover });
 
   window.addEventListener("message", ({ data }) => {
     const { type, value } = data ?? {};
@@ -307,16 +186,7 @@ const bindIconsList = () => {
     if (type !== "ToggleIconHover") return;
     viewState.showIconHover = value;
     updateIconTitles();
-    hoveredCard = null;
-    if (!value) hideTip();
-  });
-
-  dom.tooltip.addEventListener("mouseenter", () => clearTimeout(hideTimer));
-  dom.tooltip.addEventListener("mouseleave", () => {
-    if (!dom.tooltip.contains(document.activeElement)) hideTipSoon();
-  });
-  dom.tooltip.addEventListener("focusout", (event) => {
-    if (!dom.tooltip.contains(event.relatedTarget) && !dom.list.contains(event.relatedTarget) && !dom.tooltip.matches(":hover")) hideTipSoon();
+    setEnabled(value);
   });
 
   dom.list.addEventListener("click", (event) => {
@@ -343,26 +213,6 @@ const bindIconsList = () => {
     selectIcon(card);
     if (card.matches(":focus-visible")) scheduleTip(card, 100);
   });
-  dom.list.addEventListener("focusout", (event) => {
-    if (!dom.tooltip.contains(event.relatedTarget)) hideTip();
-  });
-  dom.list.addEventListener("mouseover", (event) => {
-    const card = cardOf(event) ?? null;
-    if (card === hoveredCard) return;
-    hoveredCard = card;
-    if (!card) return hideTipSoon();
-    if (isTooltipFor(card)) return clearTimeout(hideTimer);
-    scheduleTip(card, 500);
-  });
-  dom.list.addEventListener("mouseleave", () => {
-    hoveredCard = null;
-    hideTipSoon();
-  });
-  window.addEventListener("scroll", () => {
-    hoveredCard = null;
-    hideTip();
-  }, { passive: true });
-  document.addEventListener("keydown", (event) => event.key === "Escape" && hideTip());
 
   dom.list.addEventListener("keydown", (event) => {
     const card = cardOf(event);
@@ -374,20 +224,7 @@ const bindIconsList = () => {
       return activate();
     }
     if (event.key.toLowerCase() === "f" && !event.ctrlKey && !event.metaKey && !event.altKey) return toggleFavorite(card);
-    // Most cards are not in the DOM in the grid and list views, so the focus moves by index there.
-    if (isVirtualList() && moveFocus(card, event.key)) return event.preventDefault();
-    if (event.key === "ArrowRight") return focusSibling(card, "nextElementSibling");
-    if (event.key === "ArrowLeft") return focusSibling(card, "previousElementSibling");
-    if (event.key === "Home" || event.key === "End") {
-      event.preventDefault();
-      return dom.list[event.key === "Home" ? "firstElementChild" : "lastElementChild"]?.focus();
-    }
-
-    const direction = { ArrowUp: "previousElementSibling", ArrowDown: "nextElementSibling" }[event.key];
-    if (!direction) return;
-    event.preventDefault();
-
-    (findVerticalNeighbor(card, direction) ?? card).focus();
+    cardList.navigate(event, card);
   });
 };
 
@@ -485,46 +322,6 @@ const bindExtensionMessages = () => {
   });
 };
 
-const bindScrollToTop = () => {
-  const hoverUnavailable = matchMedia("(hover: none)");
-  let pointerAtBottom = false;
-  let usingKeyboard = false;
-
-  const update = () => {
-    const scrolled = window.scrollY > 0;
-    const visible = scrolled && (pointerAtBottom || usingKeyboard || hoverUnavailable.matches || document.activeElement === dom.scrollToTop);
-    if (!scrolled && document.activeElement === dom.scrollToTop) dom.search.focus({ preventScroll: true });
-    dom.scrollToTop.hidden = !visible;
-  };
-
-  window.addEventListener("scroll", update, { passive: true });
-  window.addEventListener("pointermove", (event) => {
-    if (event.pointerType === "touch") return;
-    const atBottom = event.clientY >= window.innerHeight - 80;
-    if (atBottom === pointerAtBottom && !usingKeyboard) return;
-    pointerAtBottom = atBottom;
-    usingKeyboard = false;
-    update();
-  }, { passive: true });
-  document.addEventListener("pointerleave", () => {
-    pointerAtBottom = false;
-    update();
-  });
-  document.addEventListener("keydown", (event) => {
-    if (event.key !== "Tab" || usingKeyboard) return;
-    usingKeyboard = true;
-    update();
-  });
-  dom.scrollToTop.addEventListener("blur", update);
-  dom.scrollToTop.addEventListener("click", () => {
-    dom.search.focus({ preventScroll: true });
-    // A smooth scroll is cancelled by the window being re-rendered while it runs.
-    window.scrollTo({ top: 0, behavior: reducedMotion() || isVirtualList() ? "instant" : "smooth" });
-  });
-  hoverUnavailable.addEventListener("change", update);
-  update();
-};
-
 export const bindEvents = () => {
   bindFilters();
   bindToolbar();
@@ -532,6 +329,6 @@ export const bindEvents = () => {
   bindIconsList();
   bindExtensionMessages();
   dom.addFolderBtn.addEventListener("click", () => post("STATUS_ACTION", { key: "browseCustomIconsFolder" }));
-  bindScrollToTop();
+  bindScrollToTop(dom.scrollToTop, dom.search, cardList);
   post("WEBVIEW_READY");
 };
