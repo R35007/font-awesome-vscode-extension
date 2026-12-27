@@ -22,13 +22,20 @@ import getWebView, { getAnimationData, getLoadingView, getStatusView } from "./W
 
 const RENDER_DELAY_MS = 150;
 // Icons are sent to a page that is already open in messages of this size, so the page can handle them one after the other.
-const CATALOG_MESSAGE_SIZE = 2000;
+const CATALOG_MESSAGE_SIZE = 250;
+const CATALOG_YIELD_MS = 0;
+const yieldToExtensionHost = () => new Promise((resolve) => setTimeout(resolve, CATALOG_YIELD_MS));
 
 /** A fingerprint of the icons of each family, to find out which families a page has to be updated with. */
 const digestFamilies = (icons: IconSnippet[]) => {
-  const families = new Map<string, IconSnippet[]>();
-  for (const icon of icons) (families.get(icon.family) ?? families.set(icon.family, []).get(icon.family)!).push(icon);
-  return new Map([...families].map(([family, list]) => [family, crypto.createHash("sha1").update(JSON.stringify(list)).digest("hex")]));
+  const hashes = new Map<string, ReturnType<typeof crypto.createHash>>();
+  for (const icon of icons) {
+    let hash = hashes.get(icon.family);
+    if (!hash) hashes.set(icon.family, hash = crypto.createHash("sha1"));
+    hash.update(JSON.stringify(icon));
+    hash.update("\n");
+  }
+  return new Map([...hashes].map(([family, hash]) => [family, hash.digest("hex")]));
 };
 
 /** The buttons of the status page can only run these commands. */
@@ -108,6 +115,7 @@ export class IconsView implements vscode.WebviewViewProvider {
   // The page that is showing, so a later change can be sent to it instead of replacing it (see renderPage).
   private _pageReady = false;
   private _pageDigests = new Map<string, string>();
+  private _catalogTransferPending = false;
   private _catalogRevision = 0;
   private _resolveLoaded!: () => void;
   /** Settles once the first attempt to read the icons is over, so other features can wait for the catalog without failing. */
@@ -283,6 +291,8 @@ export class IconsView implements vscode.WebviewViewProvider {
 
   /** Replaces the page. The whole catalog is part of the new page, so this is the expensive way to update the view. */
   private showPage(webview: vscode.Webview) {
+    this._catalogRevision++;
+    this._catalogTransferPending = false;
     this._pageReady = false;
     this._pageDigests = digestFamilies(this._icons);
     webview.html = this.buildHtml(webview);
@@ -297,6 +307,7 @@ export class IconsView implements vscode.WebviewViewProvider {
     const webview = this._view?.webview;
     if (!webview) return;
     if (!(this._pageReady && this._loaded && this._icons.length)) return this.showPage(webview);
+    if (this._catalogTransferPending) return;
 
     // Only the families that were turned on, turned off or changed (e.g. a custom icon folder) are sent.
     const digests = digestFamilies(this._icons);
@@ -307,11 +318,39 @@ export class IconsView implements vscode.WebviewViewProvider {
     if (!removeFamilies.length && !added.length) return this.menuAction("HideLoader", true);
 
     const revision = ++this._catalogRevision;
-    this.menuAction("IconsBegin", { revision, removeFamilies });
-    for (let index = 0; index < added.length; index += CATALOG_MESSAGE_SIZE) {
-      this.menuAction("IconsChunk", { revision, icons: added.slice(index, index + CATALOG_MESSAGE_SIZE) });
+    void this.sendCatalog(revision, removeFamilies, added);
+  }
+
+  /** Sends a catalog in bounded messages, yielding so a large custom catalog cannot monopolize the extension host. */
+  private async sendCatalog(revision: number, removeFamilies: string[], added: IconSnippet[]) {
+    const webview = this._view?.webview;
+    if (!webview) return;
+    this._catalogTransferPending = true;
+    try {
+      this.menuAction("ShowLoader", true);
+      const current = () => revision === this._catalogRevision && this._pageReady && this._view?.webview === webview;
+      if (!current() || !await webview.postMessage({ type: "IconsBegin", value: { revision, removeFamilies } })) return;
+      for (let index = 0; index < added.length; index += CATALOG_MESSAGE_SIZE) {
+        if (!current() || !await webview.postMessage({ type: "IconsChunk", value: { revision, icons: added.slice(index, index + CATALOG_MESSAGE_SIZE) } })) return;
+        await yieldToExtensionHost();
+      }
+      if (current()) await webview.postMessage({ type: "IconsEnd", value: { revision } });
+    } catch (error) {
+      logger.error("Could not send the icon catalog to the view", error);
+      vscode.window.showErrorMessage(`Could not load the icon catalog: ${error instanceof Error ? error.message : String(error)}`);
+      this.menuAction("HideLoader", true);
+    } finally {
+      if (revision === this._catalogRevision) {
+        this._catalogTransferPending = false;
+        if (this._pageReady) this.renderPage();
+      }
     }
-    this.menuAction("IconsEnd", { revision });
+  }
+
+  private startInitialCatalogTransfer() {
+    if (!this._loaded || !this._icons.length || this._catalogTransferPending) return;
+    const revision = ++this._catalogRevision;
+    void this.sendCatalog(revision, [], this._icons);
   }
 
   private buildHtml(webview: vscode.Webview) {
@@ -492,6 +531,7 @@ export class IconsView implements vscode.WebviewViewProvider {
           favoriteIcons: this._favorites.items,
           recentIcons: this._recent.items,
         });
+        this.startInitialCatalogTransfer();
         break;
       }
       case Action.SET_VIEW_STATE: {

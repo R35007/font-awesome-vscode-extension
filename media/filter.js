@@ -22,7 +22,7 @@ const toEntry = (icon) => ({
     icon.class,
     ...(icon.categories ?? []),
     ...(icon.keywords ?? [])
-  ].filter(Boolean).map(sanitize),
+  ].filter(Boolean).map(sanitize).join("\u0000"),
   rank: 0
 });
 
@@ -106,7 +106,7 @@ export const filterAndSort = () => {
     (iconFamily === "all" || iconFamily === entry.family) &&
     (iconCategory === "all" || entry.categories.includes(category)) &&
     (!hasSearchText ||
-      (wholeWord ? query === entry.name || query === entry.label : entry.haystack.some((text) => text.includes(query))))
+      (wholeWord ? query === entry.name || query === entry.label : entry.haystack.includes(query)))
   );
 
   const result = (showOnlyRecentIcons ? matches : sort(matches)).map((entry) => entry.icon);

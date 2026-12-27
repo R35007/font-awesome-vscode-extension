@@ -1,4 +1,4 @@
-import { icons, viewState, setIcons, setViewState, prepareIcon, clearSvgCache, iconKey } from "./state.js";
+import { icons, viewState, catalogReady, markCatalogReady, setIcons, setViewState, prepareIcon, clearSvgCache, iconKey } from "./state.js";
 import { rebuildIndex, findIconByKey } from "./filter.js";
 import { refresh, renderFamilyOptions, normalizeFilters, renderCategoryOptions, showSelected } from "./render.js";
 import { stopLoader } from "./loader.js";
@@ -20,6 +20,7 @@ export const endCatalogUpdate = ({ revision }) => {
   if (pending?.revision !== revision) return;
   const { removeFamilies, added } = pending;
   pending = null;
+  const initial = !catalogReady;
   try {
     // The files of a family that changed may have changed too.
     if (removeFamilies.size) clearSvgCache();
@@ -34,7 +35,8 @@ export const endCatalogUpdate = ({ revision }) => {
     if (selected) viewState.selectedIcon = selected;
     else setViewState("selectedIcon", icons[0]);
     showSelected();
-    refresh(false, true);
+    markCatalogReady();
+    refresh(initial, true);
   } finally {
     stopLoader();
   }

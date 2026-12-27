@@ -43,7 +43,6 @@ export const viewPickerMarkup = (view: unknown = DEFAULT_VIEW, visible = true) =
     return `<select id="view-select" class="view-select" aria-label="View" data-visible="${visible}"><button type="button"></button>${options}</select>`;
 };
 
-const ICON_CHUNK_SIZE = 250;
 const LOADER_ICON_COUNT = 8;
 const LOADER_ICON_MAX_LENGTH = 3000;
 /** The family the loader icons are read from while the icons of the view are not loaded yet. */
@@ -73,12 +72,21 @@ const isLoaderSafe = (svg: string) => svg.startsWith("<svg") && svg.length <= LO
  * The svg is read from the icon file, so only the few icons that are picked are read.
  */
 const getLoaderIcons = (icons: IconSnippet[]): string[] => {
-    const isSolid = (icon: IconSnippet) => /font awesome.*solid/i.test(icon.family ?? "");
-    const solid = icons.filter(isSolid);
     const wanted = new Set(LOADER_ICON_NAMES);
-    const curated = solid.filter((icon) => wanted.has(icon.name));
+    const curated: IconSnippet[] = [];
+    const firstIcons: IconSnippet[] = [];
+    const solidIcons: IconSnippet[] = [];
+    for (const icon of icons) {
+        if (firstIcons.length < 2000) firstIcons.push(icon);
+        const solid = /font awesome.*solid/i.test(icon.family ?? "");
+        if (solid) {
+            if (solidIcons.length < 2000) solidIcons.push(icon);
+            if (wanted.has(icon.name)) curated.push(icon);
+        }
+    }
 
-    return readLoaderMarkups(shuffle(curated.length >= 2 ? curated : (solid.length >= 2 ? solid : icons).slice(0, 2000)));
+    const fallback = solidIcons.length >= 2 ? solidIcons : firstIcons;
+    return readLoaderMarkups(shuffle(curated.length >= 2 ? curated : fallback));
 };
 
 const readLoaderMarkups = (pool: IconSnippet[] | { family: string; name: string }[]): string[] => {
@@ -206,13 +214,8 @@ export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconS
     const loaderIcons = getLoaderIcons(icons)
         .map((markup, index) => `<span class="loader-icon"${index ? " hidden" : ""} aria-hidden="true">${markup}</span>`)
         .join("");
-    // The icons are split into small JSON blocks so the webview can parse them in slices and keep the loader animating.
-    // "<" is escaped so that icon markup can never close a JSON data block.
+    // "<" is escaped so icon markup cannot close a JSON data block.
     const toJson = (value: unknown) => JSON.stringify(value).replace(/</g, "\\u003c");
-    const iconChunks = Array.from({ length: Math.ceil(icons.length / ICON_CHUNK_SIZE) }, (_, index) =>
-        `<script type="application/json" class="app-icons">${toJson(icons.slice(index * ICON_CHUNK_SIZE, (index + 1) * ICON_CHUNK_SIZE))}</script>`
-    ).join("\n  ");
-
     return /* html */`<!DOCTYPE html>
 <html lang="en"${showAnimations === false ? ' class="reduce-motion"' : ""}>
 <head>
@@ -288,7 +291,6 @@ export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconS
   </main>
   <script type="application/json" id="app-view-state">${toJson(viewState)}</script>
   <script type="application/json" id="app-animations">${toJson(getAnimationData(animations))}</script>
-  ${iconChunks}
   <script type="module" nonce="${nonce}" src="${asUri("main.js")}"></script>
 </body>
 </html>`;

@@ -8,6 +8,7 @@ try {
   await nextPaint();
   await import("./app.js");
   await nextPaint();
-} finally {
+} catch (error) {
   stopLoader();
+  throw error;
 }

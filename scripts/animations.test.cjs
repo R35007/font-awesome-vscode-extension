@@ -88,6 +88,92 @@ function fixture() {
 module.exports = { fixture, root, svg };
 
 if (require.main === module) {
+  test("initial catalog loading does not render an empty state or reset saved filters", () => {
+    const calls = [];
+    const elements = {
+      family: {}, category: {}, snippetType: {}, animation: {},
+      list: { style: { setProperty() {} } },
+    };
+    const app = require("esbuild").transformSync(fs.readFileSync(path.join(root, "media", "app.js"), "utf8"), { format: "cjs" }).code;
+    const modules = {
+      "./state.js": { viewState: { iconSize: 25, iconFamily: "saved-family", iconCategory: "saved-category" } },
+      "./render.js": {
+        dom: elements,
+        updateSliderFill() {},
+        refresh: () => calls.push("refresh"),
+        normalizeFilters: () => calls.push("normalize"),
+        renderCategoryOptions: () => calls.push("categories"),
+        showSelected: () => calls.push("selected"),
+      },
+      "./events.js": { bindEvents: () => calls.push("ready") },
+      "./combobox.js": { enhanceSelect() {} },
+      "./animations.js": { setAnimations() {} },
+    };
+    vm.runInNewContext(app, {
+      require: (name) => modules[name],
+      document: { getElementById: () => ({ textContent: "[]" }) },
+    });
+    assert.deepEqual(calls, ["ready"]);
+    assert.equal(modules["./state.js"].viewState.iconFamily, "saved-family");
+    assert.equal(modules["./state.js"].viewState.iconCategory, "saved-category");
+  });
+
+  test("the first catalog renders once ready and genuine empty results still appear", () => {
+    const renderSource = fs.readFileSync(path.join(root, "media", "render.js"), "utf8");
+    const refreshSource = renderSource.slice(renderSource.indexOf("export const refresh ="), renderSource.indexOf("// Dropdown labels"));
+    let results = [];
+    let empty;
+    let renderCount = 0;
+    let stopped = 0;
+    const icon = { name: "sample", family: "test", label: "Sample" };
+    const state = {
+      icons: [],
+      viewState: { selectedIcon: icon },
+      catalogReady: false,
+      iconKey: ({ family, name }) => `${family}\0${name}`,
+      prepareIcon: (item) => item,
+      clearSvgCache() {},
+      setIcons(items) { state.icons.splice(0, state.icons.length, ...items); },
+      setViewState(key, value) { state.viewState[key] = value; },
+      markCatalogReady() { state.catalogReady = true; context.catalogReady = true; },
+    };
+    const context = {
+      catalogReady: false, icons: state.icons, dom: { search: {}, totalIcons: {} },
+      filterAndSort: () => results,
+      cardList: { render(items, options) { renderCount++; options.before(); options.after(); } },
+      showResultCount() {}, showSelected() {}, showEmptyState(value) { empty = value; },
+      setViewState: state.setViewState, document: { documentElement: { scrollTo() {} } },
+    };
+    vm.createContext(context);
+    vm.runInContext(refreshSource.replace("export const refresh", "globalThis.refresh"), context);
+    const render = {
+      refresh: context.refresh, showSelected() {},
+      renderFamilyOptions() {}, normalizeFilters() {}, renderCategoryOptions() {},
+    };
+    const filter = { rebuildIndex() {}, findIconByKey: () => icon };
+    const output = { exports: {} };
+    const code = require("esbuild").transformSync(fs.readFileSync(path.join(root, "media", "catalog.js"), "utf8"), { format: "cjs" }).code;
+    vm.runInNewContext(code, {
+      module: output, exports: output.exports,
+      require: (name) => ({ "./state.js": state, "./filter.js": filter, "./render.js": render, "./loader.js": { stopLoader: () => stopped++ } })[name],
+    });
+
+    context.refresh(true);
+    assert.equal(renderCount, 0);
+    output.exports.beginCatalogUpdate({ revision: 1 });
+    output.exports.addCatalogChunk({ revision: 1, icons: [icon] });
+    assert.equal(renderCount, 0);
+    results = [icon];
+    output.exports.endCatalogUpdate({ revision: 1 });
+    assert.equal(renderCount, 1);
+    assert.equal(empty, false);
+    assert.equal(stopped, 1);
+    results = [];
+    context.refresh(true);
+    assert.equal(renderCount, 2);
+    assert.equal(empty, true);
+  });
+
   test("loaded SVG cards reveal once and stay visible when reused for a different layout", async () => {
     const source = fs.readFileSync(path.join(root, "media", "render.js"), "utf8");
     const code = source.slice(source.indexOf("const createCard = (icon)"), source.indexOf("export const cardList"));
@@ -190,9 +276,10 @@ if (require.main === module) {
     }
     const webview = { cspSource: "test", asWebviewUri: (uri) => uri.toString() };
     const templates = [
-      f.load("src\\IconView_Sidebar\\WebView.ts").default(webview, f.uri(root), [], { iconFamily: "all", iconSize: 32, searchText: "", copySnippetAs: "svg", showIconName: true }, []),
+      f.load("src\\IconView_Sidebar\\WebView.ts").default(webview, f.uri(root), [{ name: "sample", family: "test" }], { iconFamily: "all", iconSize: 32, searchText: "", copySnippetAs: "svg", showIconName: true }, []),
       f.load("src\\AnimationView_Sidebar\\WebView.ts").getAnimationsView(webview, f.uri(root)),
     ];
+    assert.doesNotMatch(templates[0], /class="app-icons"/);
     for (const html of templates) {
       assert.match(html, /icons-list--compact/);
       assert.match(html, /value="roomy" label="Roomy".*value="compact" label="Compact".*selected.*value="cheatsheet" label="Cheatsheet".*value="staggered" label="Staggered"/);

@@ -50,6 +50,7 @@ let animationsById = new Map();
 let selectedIcon;
 let iconHover = true;
 let favorites = [];
+let favoriteIds = new Set();
 let recents = [];
 let contextPress = false;
 const comparison = createComparison(post, () => state.iconSize, () => ({
@@ -64,6 +65,10 @@ const setState = (key, value) => {
 };
 
 const findAnimation = (id) => animationsById.get(id);
+const setFavorites = (items) => {
+  favorites = items;
+  favoriteIds = new Set(items);
+};
 
 /** The selected animation, or the first one when it is not in the list. */
 const selected = () => findAnimation(state.selectedId) ?? animations[0];
@@ -94,7 +99,7 @@ const createCard = (animation) => {
 
 const updateCard = (card, animation) => {
   updateCardTitle(card, animation.label);
-  showFavorite(card, animation.label, favorites.includes(animation.id));
+  showFavorite(card, animation.label, favoriteIds.has(animation.id));
   return animation.id === selected()?.id;
 };
 
@@ -110,7 +115,7 @@ const cardList = createCardList({
 });
 
 const filtered = () => {
-  const source = state.showOnlyRecents ? recents.flatMap((id) => findAnimation(id) ?? []) : state.showOnlyFavorites ? animations.filter(({ id }) => favorites.includes(id)) : animations;
+  const source = state.showOnlyRecents ? recents.flatMap((id) => findAnimation(id) ?? []) : state.showOnlyFavorites ? animations.filter(({ id }) => favoriteIds.has(id)) : animations;
   const inCategory = state.category === "all" ? source : source.filter(({ categories }) => categories.includes(state.category));
   const query = sanitize(state.searchText.trim());
   const sort = (list) => state.showOnlyRecents || state.sortByFeature ? list : list.toSorted((a, b) => compareLabels(a.label, b.label));
@@ -255,7 +260,13 @@ const activate = (card) => {
 
 const toggleFavorite = (card) => {
   const id = card.dataset.animation;
-  favorites = favorites.includes(id) ? favorites.filter((favorite) => favorite !== id) : [...favorites, id];
+  if (favoriteIds.has(id)) {
+    favoriteIds.delete(id);
+    favorites = favorites.filter((favorite) => favorite !== id);
+  } else {
+    favoriteIds.add(id);
+    favorites = [...favorites, id];
+  }
   post("SET_FAVORITES", { value: favorites });
   refresh(false, { preserveFocus: true });
 };
@@ -464,7 +475,7 @@ window.addEventListener("message", ({ data }) => {
   switch (type) {
     case "Init":
       state = value.state;
-      favorites = value.favorites;
+      setFavorites(value.favorites);
       recents = value.recents;
       iconHover = value.iconHover;
       showControls();
@@ -537,7 +548,7 @@ window.addEventListener("message", ({ data }) => {
       break;
     }
     case "UpdateFavorites":
-      favorites = value;
+      setFavorites(value);
       refresh(false, { preserveFocus: true });
       break;
     case "UpdateRecents":

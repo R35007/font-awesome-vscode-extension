@@ -3,33 +3,16 @@ const vscode = acquireVsCodeApi();
 export { getSnippet, hasSnippet } from "./generated/iconSnippets.js";
 import { toLabel } from "./generated/iconSnippets.js";
 
-const SLICE_MS = 10;
-const yieldToBrowser = () => new Promise((resolve) => setTimeout(resolve));
-
 // The icon files only hold what cannot be derived; the label is the one derived value that is needed to list and search.
 export const prepareIcon = (icon) => {
   icon.label ||= toLabel(icon.name);
   return icon;
 };
 
-// Parsing the icons in slices keeps the main thread free, so the loader keeps animating.
-const readIcons = async () => {
-  const icons = [];
-  let sliceStart = performance.now();
-  for (const script of document.querySelectorAll("script.app-icons")) {
-    for (const icon of JSON.parse(script.textContent)) {
-      icons.push(prepareIcon(icon));
-    }
-    script.remove();
-    if (performance.now() - sliceStart < SLICE_MS) continue;
-    await yieldToBrowser();
-    sliceStart = performance.now();
-  }
-  return icons;
-};
-
 export const viewState = JSON.parse(document.getElementById("app-view-state").textContent);
-export const icons = await readIcons();
+export const icons = [];
+export let catalogReady = false;
+export const markCatalogReady = () => { catalogReady = true; };
 
 /** Replaces the icons of the page in place, so everything that holds `icons` sees the new list. */
 export const setIcons = (next) => {

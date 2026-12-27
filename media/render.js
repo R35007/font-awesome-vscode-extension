@@ -1,4 +1,4 @@
-import { viewState, iconKey, icons, setViewState, getSnippet, hasSnippet, loadSvg, peekSvg } from "./state.js";
+import { viewState, iconKey, icons, catalogReady, setViewState, getSnippet, hasSnippet, loadSvg, peekSvg } from "./state.js";
 import { allCategories, categoriesByFamily, compareLabels, filterAndSort, findIconByKey } from "./filter.js";
 import { selectedAnimation } from "./animations.js";
 import { setSvg } from "./sanitize.js";
@@ -281,6 +281,7 @@ const showEmptyState = (empty) => {
 
 /** Filters, sorts and renders the icons. `selectFirst` also selects the first match and scrolls to top. */
 export const refresh = (selectFirst, preserveFocus = false) => {
+  if (!catalogReady) return 0;
   const result = filterAndSort();
   cardList.render(result, {
     preserveFocus,
