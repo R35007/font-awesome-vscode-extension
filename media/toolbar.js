@@ -95,6 +95,9 @@ export const bindViewToggle = (button, cardList, onChange) => {
   labelViewButton(button);
   button.addEventListener("click", () => {
     const view = nextView(button.dataset.currentView);
+    // Advance immediately: the transition callback may not run before the next click.
+    button.dataset.currentView = view;
+    labelViewButton(button);
     onChange(view);
     const applyView = () => {
       const anchor = cardList.captureLayoutAnchor();

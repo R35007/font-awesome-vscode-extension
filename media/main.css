@@ -163,6 +163,10 @@ a:focus-visible,
     animation: none;
   }
 
+  &:is(.icons-list--transitioning, .icons-list--resizing) .icon--reveal {
+    animation: none;
+  }
+
 
   .icon {
     display: flex;
@@ -1739,6 +1743,11 @@ input[type="range"] {
 ::view-transition-old(*),
 ::view-transition-new(*) {
   mix-blend-mode: normal;
+}
+
+/* Newly visible cards have no old snapshot; show them without the browser's default fade from blank. */
+::view-transition-new(*):only-child {
+  animation: none;
 }
 
 /*

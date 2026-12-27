@@ -86,6 +86,44 @@ function fixture() {
 module.exports = { fixture, root, svg };
 
 if (require.main === module) {
+  test("loaded SVG cards reveal once and stay visible when reused for a different layout", async () => {
+    const source = fs.readFileSync(path.join(root, "media", "render.js"), "utf8");
+    const code = source.slice(source.indexOf("const createCard = (icon)"), source.indexOf("export const cardList"));
+    let resolveSvg;
+    const classes = new Set();
+    const handlers = {};
+    const image = {
+      classList: {
+        add: (name) => classes.add(name), remove: (name) => classes.delete(name),
+        replace(from, to) { classes.delete(from); classes.add(to); },
+      },
+      addEventListener(name, handler) { handlers[name] = handler; },
+    };
+    const card = { dataset: {}, firstElementChild: image, setAttribute() {}, querySelector: () => ({}) };
+    const context = {
+      document: { createElement: () => card }, favoriteMarkup: "",
+      peekSvg: () => undefined, loadSvg: () => new Promise((resolve) => { resolveSvg = resolve; }),
+      setSvg(element, markup) { element.svg = markup; },
+      setIconContext() {}, iconKey: (icon) => icon.name,
+      updateCardTitle() {}, renderFavorite() {}, favoriteKeys: new Set(), viewState: { selectedIcon: { name: "sample" } },
+    };
+    vm.createContext(context);
+    vm.runInContext(`${code}\nglobalThis.createCard = createCard; globalThis.updateCard = updateCard;`, context);
+    const icon = { name: "sample", label: "Sample", family: "test" };
+    context.createCard(icon);
+    context.updateCard(card, icon);
+    resolveSvg(svg);
+    await Promise.resolve();
+    assert.equal(image.svg, svg);
+    assert(classes.has("icon--reveal"));
+    handlers.animationend({ target: image, animationName: "icon-reveal" });
+    assert(!classes.has("icon--reveal"));
+    classes.add("icon--reveal");
+    context.updateCard(card, icon);
+    assert(!classes.has("icon--reveal"));
+    assert.equal(image.svg, svg);
+  });
+
   test("size input batches card updates per frame and commits the final value", () => {
     const output = { exports: {} };
     const frames = new Map();
@@ -150,6 +188,50 @@ if (require.main === module) {
     output.exports.showView(button, list, "list");
     assert.equal(button.title, "Switch to grid view");
     assert.equal(attributes["aria-label"], button.title);
+  });
+
+  test("rapid view switches advance immediately and discard stale transition callbacks", () => {
+    const pending = [];
+    const document = {
+      addEventListener() {},
+      startViewTransition(update) {
+        const transition = { update, skipTransition() {}, ready: Promise.resolve(), finished: new Promise(() => {}) };
+        pending.push(transition);
+        return transition;
+      },
+    };
+    const load = (name, dependencies) => {
+      const output = { exports: {} };
+      const code = require("esbuild").transformSync(fs.readFileSync(path.join(root, "media", name), "utf8"), { format: "cjs" }).code;
+      vm.runInNewContext(code, {
+        module: output, exports: output.exports, document, window: { innerHeight: 700, addEventListener() {} },
+        require: (name) => dependencies[name] ?? { reducedMotion: () => false },
+        IntersectionObserver: class { observe() {} disconnect() {} }, ResizeObserver: class { observe() {} },
+      });
+      return output.exports;
+    };
+    const cardModule = load("cardList.js", {});
+    const toolbar = load("toolbar.js", { "./cardList.js": cardModule });
+    const card = (top) => ({ dataset: {}, style: {}, getBoundingClientRect: () => ({ top, bottom: top + 40 }) });
+    const oldCard = card(10);
+    const newCard = card(20);
+    const list = { children: [oldCard], classList: { add() {}, remove() {} } };
+    const cards = cardModule.createCardList({ list });
+    const applied = [];
+    cards.captureLayoutAnchor = () => null;
+    cards.syncLayout = () => { applied.push(button.dataset.currentView); list.children = [newCard]; };
+    const button = { dataset: { currentView: "staggered" }, setAttribute() {}, addEventListener(_, handler) { this.click = handler; } };
+    list.classList.add = () => {};
+    const requested = [];
+    toolbar.bindViewToggle(button, cards, (view) => requested.push(view));
+    button.click();
+    button.click();
+    assert.deepEqual(requested, ["list", "grid"]);
+    assert.equal(button.dataset.currentView, "grid");
+    pending[1].update();
+    assert.match(newCard.style.viewTransitionName, /^icon-/);
+    pending[0].update();
+    assert.deepEqual(applied, ["grid"]);
   });
 
   test("resizing a deep virtual window preserves the selected anchor and keyboard navigation", () => {

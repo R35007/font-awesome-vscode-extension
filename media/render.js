@@ -213,6 +213,9 @@ const createCard = (icon) => {
   card.innerHTML = `<div class="icon"></div><div class="icon-name"></div>${favoriteMarkup}`;
   card.querySelector(".icon-name").textContent = icon.label;
   const image = card.firstElementChild;
+  image.addEventListener("animationend", (event) => {
+    if (event.target === image && event.animationName === "icon-reveal") image.classList.remove("icon--reveal");
+  });
   const svg = peekSvg(icon);
   if (svg !== undefined) setSvg(image, svg);
   else {
@@ -227,6 +230,8 @@ const createCard = (icon) => {
 };
 
 const updateCard = (card, icon) => {
+  // Reinserted cached cards must not replay the loading reveal inside a view-transition snapshot.
+  card.firstElementChild.classList.remove("icon--reveal");
   const key = iconKey(icon);
   updateCardTitle(card);
   renderFavorite(card, icon.label, favoriteKeys.has(key));
