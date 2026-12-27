@@ -45,11 +45,10 @@ function fixture() {
   const cache = new Map();
   const stubs = {
     "iconFiles.ts": { readIconSvgSync: () => svg, withSvg: async (icon) => ({ ...icon, svg }) },
-    "Settings.ts": { Settings: { showAnimations: true, showIconHover: true } },
+    "Settings.ts": { Settings: { preferReducedMotion: false, showIconHover: true } },
     "logger.ts": { logger: { error: (...args) => errors.push(args), warn: (...args) => errors.push(args) } },
     "utilities.ts": {
       filterEnabledIcons: (icons) => icons,
-      migrateFamily: (family) => family,
       isFamilyDisabled: () => false,
       toIconReference: (value) => value && typeof value.name === "string" && typeof value.family === "string" ? { name: value.name, family: value.family } : undefined,
       iconReferenceKey: ({ family, name }) => `${family}\0${name}`,
@@ -75,8 +74,8 @@ function fixture() {
   const workspace = new Memento();
   const global = new Memento();
   const storage = new LocalStorage(workspace, global);
-  const favorites = new Store(uri("animation-storage"), storage, "favorites", Infinity, global, "animations");
-  const recent = new Store(uri("animation-storage"), storage, "recentIcons", 20, undefined, "animations");
+  const favorites = new Store(uri("animation-storage"), "favorites", Infinity, global, "animations");
+  const recent = new Store(uri("animation-storage"), "recentIcons", 20, undefined, "animations");
   const items = animations.parseAnimations(fs.readFileSync(path.join(root, "media", "animate.json"), "utf8")).animations;
   const catalog = { items, get: (id) => items.find((item) => item.id === id), onDidChange: () => ({ dispose() {} }), reload() { this.reloads = (this.reloads || 0) + 1; } };
   const icons = { viewState: { iconSize: 32 }, onDidChangeViewState: () => ({ dispose() {} }), getSelectedIcon: async () => ({ name: "sample", label: "Sample", family: "test", svg }), updateAnimationFavorites(value) { this.animationFavorites = value; } };
@@ -266,12 +265,12 @@ if (require.main === module) {
     assert.deepEqual(commits, [100, 25, 60]);
   });
 
-  test("saved layout names migrate and both views offer the same layouts", async () => {
+  test("both views offer the same layouts", async () => {
     const f = fixture();
     f.stubs["iconFiles.ts"].readIconSvgSync = ({ name }) => name.startsWith("grid-") || name === "list"
       ? `<svg viewBox="0 0 16 16" data-icon="${name}"></svg>` : svg;
     const { normalizeViewType } = f.load("src\\viewType.ts");
-    for (const [saved, expected] of [["grid", "compact"], ["list", "cheatsheet"], ["roomy", "roomy"], ["staggered", "staggered"], ["invalid", "compact"]]) {
+    for (const [saved, expected] of [["roomy", "roomy"], ["compact", "compact"], ["cheatsheet", "cheatsheet"], ["staggered", "staggered"], ["invalid", "compact"]]) {
       assert.equal(normalizeViewType(saved), expected);
     }
     const webview = { cspSource: "test", asWebviewUri: (uri) => uri.toString() };
@@ -291,7 +290,7 @@ if (require.main === module) {
     const icons = new IconsView(f.uri(root), f.storage, f.favorites, f.recent, f.catalog, []);
     assert.equal(icons.viewState.viewType, "compact");
     assert.equal(f.view.state.viewType, "compact");
-    for (const [saved, expected] of [["grid", "compact"], ["list", "cheatsheet"], ["roomy", "roomy"]]) {
+    for (const [saved, expected] of [["compact", "compact"], ["cheatsheet", "cheatsheet"], ["roomy", "roomy"]]) {
       await f.storage.setValue("viewType", saved);
       await f.storage.setValue("animationsView.viewType", saved);
       assert.equal(icons.viewState.viewType, expected);
@@ -1080,7 +1079,7 @@ if (require.main === module) {
 
   test("animation collections persist separately, deduplicate, and retain at most 20 recents", async () => {
     const f = fixture();
-    const iconStore = new (f.load("src\\IconCollectionStore.ts").default)(f.uri("icon-storage"), f.storage, "favorites", Infinity, f.global);
+    const iconStore = new (f.load("src\\IconCollectionStore.ts").default)(f.uri("icon-storage"), "favorites", Infinity, f.global);
     iconStore.set([{ name: "heart", family: "solid" }]);
     f.favorites.set([{ name: "spin", family: "animations" }, { name: "spin", family: "animations" }]);
     f.recent.set(Array.from({ length: 25 }, (_, i) => ({ name: `animation-${i}`, family: "animations" })));
@@ -1092,6 +1091,21 @@ if (require.main === module) {
     await f.recent.init();
     assert.equal(f.recent.items.length, 20);
     await f.recent.flush();
+  });
+
+  test("collections and global preferences read only their current storage locations", async () => {
+    const f = fixture();
+    await f.workspace.update("favoriteIcons", [{ name: "heart", family: "test" }]);
+    await f.workspace.update("viewType", "roomy");
+    const iconStore = new (f.load("src\\IconCollectionStore.ts").default)(f.uri("icon-storage"), "favorites", Infinity, f.global);
+    await iconStore.init();
+    assert.deepEqual(iconStore.items, []);
+    assert.equal(f.storage.getValue("viewType", "compact"), "compact");
+    await f.global.update("font-awesome.favoriteIcons", [{ name: "star", family: "test" }]);
+    await f.global.update("viewType", "cheatsheet");
+    await iconStore.init();
+    assert.equal(iconStore.items[0].name, "star");
+    assert.equal(f.storage.getValue("viewType", "compact"), "cheatsheet");
   });
 
   test("only successful copies enter recents; repeat copies move to the front", async () => {
@@ -1118,23 +1132,17 @@ if (require.main === module) {
     assert(!f.messages.some((message) => message.includes("animations cleared")));
   });
 
-  test("playback options are independent, migrate old modes, and only pause changes copied CSS", async () => {
-    for (const legacy of ["hover", "all", "pauseOnHover", "paused"]) {
-      const f = fixture();
-      await f.storage.setValue("animationsView.preview", legacy);
-      await f.view.init();
-      assert.equal(f.view.state.playAll, legacy === "all" || legacy === "pauseOnHover");
-      assert.equal(f.view.state.pauseOnHover, legacy === "pauseOnHover");
-      await f.view.setOption("playAll", false);
-      await f.view.setOption("pauseOnHover", true);
-      await f.view.copy("spin");
-      assert(f.vscode.copied.includes(":hover"));
-      await f.view.setOption("pauseOnHover", false);
-      await f.view.setOption("playAll", true);
-      await f.view.copy("spin");
-      assert(!f.vscode.copied.includes(":hover"));
-      await f.view.flushCollections();
-    }
+  test("playback options are independent and only pause changes copied CSS", async () => {
+    const f = fixture();
+    await f.view.setOption("playAll", false);
+    await f.view.setOption("pauseOnHover", true);
+    await f.view.copy("spin");
+    assert(f.vscode.copied.includes(":hover"));
+    await f.view.setOption("pauseOnHover", false);
+    await f.view.setOption("playAll", true);
+    await f.view.copy("spin");
+    assert(!f.vscode.copied.includes(":hover"));
+    await f.view.flushCollections();
   });
 
   test("collection filters exclude one another and refresh retains all preferences", async () => {
@@ -1217,7 +1225,8 @@ if (require.main === module) {
     check("font-awesome.sortAnimationsByFeatureChecked");
     await f.view.setOption("sortByFeature", false);
     check("font-awesome.sortAnimationsAlphabeticallyChecked");
-    await f.view.init();
+    const View = f.load("src\\AnimationView_Sidebar\\index.ts").AnimationsView;
+    new View(f.uri(root), f.storage, f.catalog, f.icons, f.favorites, f.recent);
     check("font-awesome.sortAnimationsAlphabeticallyChecked");
     await f.view.setOption("sortByFeature", true);
     check("font-awesome.sortAnimationsByFeatureChecked");
@@ -1253,51 +1262,139 @@ if (require.main === module) {
   test("new playback defaults and view preferences persist independently", async () => {
     const f = fixture();
     const { commands, menus } = require("../package.json").contributes;
-    for (const [key, context, on, off] of [
-      ["showTransitions", "animationShowTransitions", "showAnimationTransitions", "hideAnimationTransitions"],
-      ["showHover", "animationShowHover", "showAnimationHover", "hideAnimationHover"],
+    for (const [key, context, on, off, inverted] of [
+      ["showTransitions", "animationPreferReducedMotion", "disableAnimationReducedMotion", "enableAnimationReducedMotion", true],
+      ["showHover", "animationShowHover", "showAnimationHover", "hideAnimationHover", false],
     ]) {
       const entries = menus["view/title"].filter(({ command }) => command === `font-awesome.${on}` || command === `font-awesome.${off}`);
       const visible = () => entries.filter(({ when }) => when.endsWith(`!${context}`) ? !f.contexts.get(context) : f.contexts.get(context));
       assert.equal(visible().length, 1);
       assert.equal(visible()[0].command, `font-awesome.${off}`);
-      assert.equal(commands.find(({ command }) => command === visible()[0].command).title.startsWith("✓"), key !== "showTransitions");
+      assert.equal(commands.find(({ command }) => command === visible()[0].command).title.startsWith("✓"), !inverted);
       await f.view.setOption(key, false);
       assert.equal(visible().length, 1);
       assert.equal(visible()[0].command, `font-awesome.${on}`);
-      assert.equal(commands.find(({ command }) => command === visible()[0].command).title.startsWith("✓"), key === "showTransitions");
+      assert.equal(commands.find(({ command }) => command === visible()[0].command).title.startsWith("✓"), inverted);
     }
-    await f.view.init();
     assert.equal(f.view.state.playAll, true);
     assert.equal(f.view.state.pauseOnHover, true);
     await f.view.setOption("showTransitions", false);
     await f.view.setOption("showHover", false);
     assert.equal(f.view.state.playAll, true);
     assert.equal(f.view.state.pauseOnHover, true);
-    assert.equal(f.contexts.get("animationShowTransitions"), false);
+    assert.equal(f.contexts.get("animationPreferReducedMotion"), true);
     assert.equal(f.contexts.get("animationShowHover"), false);
     assert(f.view.getCards().find(({ id }) => id === "spin").previewCss.includes("animation"));
     await f.view.setOption("playAll", false);
     await f.view.setOption("pauseOnHover", false);
-    await f.view.init();
-    assert.equal(f.view.state.playAll, false);
-    assert.equal(f.view.state.pauseOnHover, false);
+    const View = f.load("src\\AnimationView_Sidebar\\index.ts").AnimationsView;
+    const restored = new View(f.uri(root), f.storage, f.catalog, f.icons, f.favorites, f.recent);
+    assert.equal(restored.state.playAll, false);
+    assert.equal(restored.state.pauseOnHover, false);
   });
 
   test("reduced motion menu checkmarks correspond to disabled transitions in both views", () => {
     const { commands, menus } = require("../package.json").contributes;
-    for (const [view, context, show, hide] of [
-      ["icons-view", "showAnimations", "showAnimations", "hideAnimations"],
-      ["animations-view", "animationShowTransitions", "showAnimationTransitions", "hideAnimationTransitions"],
+    for (const [view, context, enable, disable] of [
+      ["icons-view", "preferReducedMotion", "enableIconReducedMotion", "disableIconReducedMotion"],
+      ["animations-view", "animationPreferReducedMotion", "enableAnimationReducedMotion", "disableAnimationReducedMotion"],
     ]) {
-      for (const [command, enabled] of [[show, false], [hide, true]]) {
+      for (const [command, enabled] of [[enable, false], [disable, true]]) {
         const id = `font-awesome.${command}`;
         const title = commands.find((entry) => entry.command === id).title;
         const menu = menus["view/title"].find((entry) => entry.command === id && entry.when.includes(view));
-        assert(title.includes("Prefere Reduce Motion"));
-        assert.equal(title.startsWith("✓"), !enabled);
+        assert(title.includes("Prefer Reduced Motion"));
+        assert.equal(title.startsWith("✓"), enabled);
         assert(menu.when.endsWith(`${enabled ? "" : "!"}${context}`));
       }
     }
+  });
+
+  test("reduced motion setting respects configuration scope", async () => {
+    const values = { preferReducedMotion: { defaultValue: false } };
+    const writes = [];
+    const config = {
+      inspect: (key) => values[key],
+      get: (key) => values[key].workspaceValue ?? values[key].globalValue ?? values[key].defaultValue,
+      update: async (key, value, target) => writes.push({ key, value, target }),
+    };
+    const vscode = {
+      workspace: { getConfiguration: () => config },
+      ConfigurationTarget: { Workspace: "workspace", Global: "global" },
+    };
+    const output = { exports: {} };
+    const code = ts.transpileModule(fs.readFileSync(path.join(root, "src", "Settings.ts"), "utf8"), {
+      compilerOptions: { module: ts.ModuleKind.CommonJS },
+    }).outputText;
+    vm.runInNewContext(code, { module: output, exports: output.exports, require: () => vscode });
+    const { Settings } = output.exports;
+    assert.equal(Settings.preferReducedMotion, false);
+    values.preferReducedMotion.globalValue = true;
+    assert.equal(Settings.preferReducedMotion, true);
+    values.preferReducedMotion.workspaceValue = false;
+    assert.equal(Settings.preferReducedMotion, false);
+    await Settings.setPreferReducedMotion(true);
+    assert.equal(writes[0].target, "workspace");
+    assert.equal(writes[0].key, "preferReducedMotion");
+    assert.equal(writes[0].value, true);
+    delete values.preferReducedMotion.workspaceValue;
+    await Settings.setPreferReducedMotion(false);
+    assert.equal(writes[1].target, "global");
+  });
+
+  test("metadata uses the family-level object format", () => {
+    const output = { exports: {} };
+    const code = ts.transpileModule(fs.readFileSync(path.join(root, "src", "iconFiles.ts"), "utf8"), {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    vm.runInNewContext(code, { module: output, exports: output.exports, require, __dirname: path.join(root, "src"), console, Buffer });
+    const { parseMetaFile, toMetaRecords } = output.exports;
+    assert.throws(() => parseMetaFile([{ name: "heart" }], "test"), /expected an object/);
+    const records = toMetaRecords({ family: "test", icons: [{ name: "heart", family: "other" }] }, "_meta.json", () => 0);
+    assert.equal(records[0].family, "test");
+  });
+
+  test("MCP discovery and requests use the current protocol", async () => {
+    const source = fs.readFileSync(path.join(root, "src", "mcp", "server.ts"), "utf8");
+    const handler = source.slice(source.indexOf("const handle = async"), source.indexOf('\nlet buffer = ""'));
+    const code = ts.transpileModule(`${handler}\nglobalThis.handle = handle;`, {
+      compilerOptions: { module: ts.ModuleKind.None, target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    const responses = [];
+    const context = {
+      META_PROTOCOL_VERSION: "io.modelcontextprotocol/protocolVersion",
+      META_SERVER_INFO: "io.modelcontextprotocol/serverInfo",
+      SERVER_INFO: {}, SUPPORTED_VERSIONS: ["2026-07-28"], UNSUPPORTED_PROTOCOL_VERSION: -32022,
+      CAPABILITIES: {}, INSTRUCTIONS: "", catalog: { getEnabledView: async () => { throw new Error("tools/list must not load the catalog"); } },
+      toolDefinitions: () => [{ name: "fa_search_icons" }],
+      reply: (id, result) => responses.push({ id, result }),
+      fail: (id, code) => responses.push({ id, code }),
+      console,
+    };
+    vm.runInNewContext(code, context);
+    await context.handle({ id: 1, method: "server/discover" });
+    await context.handle({ id: 2, method: "initialize", params: { protocolVersion: "2025-11-25" } });
+    await context.handle({ id: 3, method: "tools/list", params: { _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28" } } });
+    assert.equal(responses[0].result.supportedVersions[0], "2026-07-28");
+    assert.equal(responses[1].code, -32022);
+    assert.equal(responses[2].result.tools[0].name, "fa_search_icons");
+  });
+
+  test("MCP resources use documented file extensions", async () => {
+    const source = fs.readFileSync(path.join(root, "src", "mcp", "server.ts"), "utf8");
+    const body = source.slice(source.indexOf("const decodePart ="), source.indexOf("\nconst getPrompt ="));
+    const code = ts.transpileModule(`${body}\nglobalThis.readResource = readResource;`, {
+      compilerOptions: { module: ts.ModuleKind.None, target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    const context = {
+      GALLERY_URI: "gallery", GALLERY_MIME_TYPE: "text/html", GALLERY_HTML: "", TOOL_SHOW: "show",
+      RESOURCE_SCHEME: "fontawesome-icons:", SNIPPET_TYPES: ["svg"], SNIPPET_MIME_TYPES: { svg: "image/svg+xml" },
+      catalog: { listCategory: async () => [], getIcon: async () => ({ svg: "<svg/>", snippetTypes: ["svg"] }) },
+    };
+    vm.runInNewContext(code, context);
+    assert.equal((await context.readResource("fontawesome-icons:///test/all.json")).contents[0].mimeType, "application/json");
+    assert.equal((await context.readResource("fontawesome-icons:///test/all/heart.svg")).contents[0].text, "<svg/>");
+    await assert.rejects(context.readResource("fontawesome-icons:///test/all"), /Unknown resource/);
+    await assert.rejects(context.readResource("fontawesome-icons:///test/all/heart/svg"), /Unknown resource/);
   });
 }

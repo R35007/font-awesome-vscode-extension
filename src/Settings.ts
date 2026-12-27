@@ -55,8 +55,11 @@ export class Settings {
   static get showIconHover() {
     return Settings.getSettings('showIconHover') as boolean;
   }
-  static get showAnimations() {
-    return Settings.getSettings('showAnimations') as boolean;
+  static get preferReducedMotion() {
+    return Settings.getSettings('preferReducedMotion') === true;
+  }
+  static setPreferReducedMotion(value: boolean) {
+    return Settings.setSettings('preferReducedMotion', value);
   }
   static get syncComparison() {
     return Settings.getSettings('syncComparison') === true;

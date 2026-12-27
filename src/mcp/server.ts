@@ -4,7 +4,7 @@
  */
 import * as fs from "fs";
 import * as path from "path";
-import { ALL, EnabledView, IconCatalog, PAGE_SIZE, SNIPPET_TYPES, SearchResult, SnippetType } from "./catalog";
+import { ALL, IconCatalog, PAGE_SIZE, SNIPPET_TYPES, SearchResult, SnippetType } from "./catalog";
 import { GALLERY_HTML, GALLERY_MIME_TYPE, GALLERY_URI } from "./gallery";
 
 // The icon is the extension logo (`images/logo.png`) embedded as a data URI, so clients need no file access.
@@ -33,9 +33,7 @@ const SERVER_INFO = {
   version: loadServerVersion(),
   ...(SERVER_ICONS.length ? { icons: SERVER_ICONS } : {}),
 };
-// Servers of the 2026-07-28 revision are stateless: every request carries its protocol version in `_meta`. The earlier revisions use the `initialize` handshake. Both are served.
-const MODERN_VERSIONS = ["2026-07-28"];
-const LEGACY_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+const SUPPORTED_VERSIONS = ["2026-07-28"];
 const META_PROTOCOL_VERSION = "io.modelcontextprotocol/protocolVersion";
 const META_SERVER_INFO = "io.modelcontextprotocol/serverInfo";
 const META_SUBSCRIPTION_ID = "io.modelcontextprotocol/subscriptionId";
@@ -108,7 +106,6 @@ const fail = (id: JsonRpcRequest["id"], code: number, message: string, data?: ob
 
 /** Ids of the open `subscriptions/listen` requests that asked for tool list changes. */
 const toolSubscriptions = new Set<string | number>();
-let legacySession = false;
 
 const textResult = (text: string, isError = false) => ({ content: [{ type: "text", text }], ...(isError ? { isError } : {}) });
 
@@ -128,7 +125,7 @@ const NAME_PROPERTY = {
   description: "The icon name, or a part of it, for example `home`, `arrow-down` or `user circle`. Case, dashes and spaces are ignored. Only the icon name and label are searched, not keywords. Names are not listed here because there are tens of thousands.",
 };
 
-const toolDefinitions = (view: EnabledView) => [
+const toolDefinitions = () => [
   {
     name: TOOL_SEARCH,
     title: "Search icons",
@@ -413,30 +410,28 @@ const galleryResource = {
 const readResource = async (uri: string) => {
   if (uri === GALLERY_URI) return { contents: [{ uri, mimeType: GALLERY_MIME_TYPE, text: GALLERY_HTML, _meta: { ui: { prefersBorder: false } } }] };
   const parts = uri.startsWith(RESOURCE_SCHEME) ? uri.slice(RESOURCE_SCHEME.length).replace(/^\/+/, "").split("/").map(decodePart) : [];
-  if (parts.length < 2 || parts.length > 4 || parts.some((part) => !part)) throw new ResourceNotFound(`Unknown resource: ${uri}`);
+  if (parts.length < 2 || parts.length > 3 || parts.some((part) => !part)) throw new ResourceNotFound(`Unknown resource: ${uri}`);
   const [family, category] = parts;
   const json = (value: unknown) => ({ contents: [{ uri, mimeType: "application/json", text: JSON.stringify(value, null, 2) }] });
 
-  // The last part of a resource is a file name: `{category}.json`, `{iconName}.json` or `{iconName}.{snippetType}`. The older forms without extensions still work.
+  // The last part is `{category}.json`, `{iconName}.json` or `{iconName}.{snippetType}`.
   const split = (value: string) => {
     const dot = value.lastIndexOf(".");
     return dot > 0 ? { base: value.slice(0, dot), extension: value.slice(dot + 1).toLowerCase() } : { base: value, extension: "" };
   };
   if (parts.length === 2) {
     const last = split(category);
-    const categoryName = last.extension === "json" ? last.base : category;
+    if (last.extension !== "json") throw new ResourceNotFound(`Unknown resource: ${uri}`);
+    const categoryName = last.base;
     const icons = await catalog.listCategory(family, categoryName);
     if (!icons) throw new ResourceNotFound(`Unknown or disabled family or category: ${family} / ${categoryName}`);
     return json({ family, category: categoryName, count: icons.length, icons });
   }
 
-  let iconName = parts[2];
-  let snippetType: string | undefined = parts[3];
-  if (parts.length === 3) {
-    const last = split(iconName);
-    if (last.extension === "json") iconName = last.base;
-    else if (SNIPPET_TYPES.some((item) => item === last.extension)) [iconName, snippetType] = [last.base, last.extension];
-  }
+  const last = split(parts[2]);
+  if (last.extension !== "json" && !SNIPPET_TYPES.some((item) => item === last.extension)) throw new ResourceNotFound(`Unknown resource: ${uri}`);
+  const iconName = last.base;
+  const snippetType = last.extension === "json" ? undefined : last.extension;
   const icon = await catalog.getIcon(family, category, iconName);
   if (!icon) throw new ResourceNotFound(`Unknown icon "${iconName}" in ${family} / ${category}, or the family is disabled.`);
   if (snippetType === undefined) return json(icon);
@@ -467,29 +462,18 @@ const completeArgument = async (params: Record<string, any>) => {
 const handle = async ({ id, method, params }: JsonRpcRequest) => {
   const isRequest = id !== undefined && id !== null;
   const requestedVersion = params?._meta?.[META_PROTOCOL_VERSION];
-  const modern = method !== "initialize" && typeof requestedVersion === "string";
   const complete = (result: object, cacheable = false) =>
-    modern ? { resultType: "complete", ...result, ...(cacheable ? { ttlMs: 0, cacheScope: "private" } : {}), _meta: { [META_SERVER_INFO]: SERVER_INFO } } : result;
+    ({ resultType: "complete", ...result, ...(cacheable ? { ttlMs: 0, cacheScope: "private" } : {}), _meta: { [META_SERVER_INFO]: SERVER_INFO } });
 
   try {
-    if (modern && !MODERN_VERSIONS.includes(requestedVersion)) {
-      if (isRequest) fail(id, UNSUPPORTED_PROTOCOL_VERSION, "Unsupported protocol version", { supported: MODERN_VERSIONS, requested: requestedVersion });
+    if (isRequest && method !== "server/discover" && !SUPPORTED_VERSIONS.includes(requestedVersion)) {
+      fail(id, UNSUPPORTED_PROTOCOL_VERSION, "Unsupported protocol version", { supported: SUPPORTED_VERSIONS, requested: requestedVersion });
       return;
     }
 
     switch (method) {
-      case "initialize": {
-        const requested = params?.protocolVersion;
-        legacySession = true;
-        return reply(id, {
-          protocolVersion: LEGACY_VERSIONS.includes(requested) ? requested : LEGACY_VERSIONS[0],
-          capabilities: CAPABILITIES,
-          serverInfo: SERVER_INFO,
-          instructions: INSTRUCTIONS,
-        });
-      }
       case "server/discover":
-        return reply(id, complete({ supportedVersions: MODERN_VERSIONS, capabilities: CAPABILITIES, instructions: INSTRUCTIONS }, true));
+        return reply(id, complete({ supportedVersions: SUPPORTED_VERSIONS, capabilities: CAPABILITIES, instructions: INSTRUCTIONS }, true));
       case "subscriptions/listen": {
         if (!isRequest) return;
         const wantsTools = params?.notifications?.toolsListChanged === true;
@@ -504,7 +488,7 @@ const handle = async ({ id, method, params }: JsonRpcRequest) => {
         if (isRequest) reply(id, {});
         return;
       case "tools/list":
-        return reply(id, complete({ tools: toolDefinitions(await catalog.getEnabledView()) }, true));
+        return reply(id, complete({ tools: toolDefinitions() }, true));
       case "tools/call": {
         const args = (params?.arguments ?? {}) as Record<string, unknown>;
         if (params?.name === TOOL_SEARCH) return reply(id, complete(await callSearch(args)));
@@ -521,7 +505,7 @@ const handle = async ({ id, method, params }: JsonRpcRequest) => {
           return reply(id, complete(await readResource(String(params?.uri ?? "")), true));
         } catch (error) {
           if (!(error instanceof ResourceNotFound)) throw error;
-          return fail(id, modern ? -32602 : -32002, error.message, { uri: params?.uri });
+          return fail(id, -32602, error.message, { uri: params?.uri });
         }
       case "prompts/list":
         return reply(id, complete({ prompts: promptDefinitions }, true));
@@ -569,7 +553,6 @@ process.stdin.on("end", () => process.exit(0));
 
 // The extension rewrites the state file when the disabled families or the custom icons change, which changes the allowed family and category values.
 const notifyToolsChanged = () => {
-  if (legacySession) send({ method: "notifications/tools/list_changed" });
   for (const subscriptionId of toolSubscriptions) send({ method: "notifications/tools/list_changed", params: { _meta: { [META_SUBSCRIPTION_ID]: subscriptionId } } });
 };
 

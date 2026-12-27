@@ -57,27 +57,13 @@ const getBuiltInIcons = async (notify: boolean): Promise<IconSnippet[]> => {
   });
 };
 
-/** Family names used before the built-in families were renamed. */
-const legacyFamilies: Record<string, string> = {
-  brands: "Font Awesome 7 - brand",
-  regular: "Font Awesome 7 - regular",
-  solid: "Font Awesome 7 - solid",
-  light: "Font Awesome 6 - light",
-};
-
-/** Maps a stored family name to its current name, so saved favorites and filters keep working. */
-export const migrateFamily = (family: string = "") => legacyFamilies[family.toLowerCase()] ?? family;
-
 /** Whether the family is switched off in the settings. */
-export const isFamilyDisabled = (family: string | undefined) => {
-  const disabled = Settings.disabledIconFamilies.map(migrateFamily);
-  return disabled.includes(migrateFamily(family));
-};
+export const isFamilyDisabled = (family: string | undefined) => family !== undefined && Settings.disabledIconFamilies.includes(family);
 
 /** Drops the icons of the disabled families. */
 export const filterEnabledIcons = <T extends { family?: string }>(icons: T[]): T[] => {
-  const disabled = new Set(Settings.disabledIconFamilies.map(migrateFamily));
-  return disabled.size ? icons.filter((icon) => !disabled.has(migrateFamily(icon.family))) : [...icons];
+  const disabled = new Set(Settings.disabledIconFamilies);
+  return disabled.size ? icons.filter((icon) => !icon.family || !disabled.has(icon.family)) : [...icons];
 };
 
 /** Lists every family of the icons with its icon count, in the order of the family dropdown. */
@@ -95,7 +81,7 @@ export interface IconReference {
 }
 
 export const toIconReference = (icon: Partial<IconReference> | undefined): IconReference | undefined =>
-  icon && typeof icon.name === "string" && icon.name && typeof icon.family === "string" ? { name: icon.name, family: migrateFamily(icon.family) } : undefined;
+  icon && typeof icon.name === "string" && icon.name && typeof icon.family === "string" ? { name: icon.name, family: icon.family } : undefined;
 
 export const iconReferenceKey = (icon: IconReference) => `${icon.family}\u0000${icon.name}`;
 

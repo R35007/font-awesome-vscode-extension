@@ -9,7 +9,7 @@ const GLOBAL_KEYS = new Set([
   "favoriteAnimationsOnly",
   "animationsView.viewType", "animationsView.matchWholeWord", "animationsView.isInverted",
   "animationsView.useSelectedIcon", "animationsView.collapsed", "animationsView.controls",
-  "animationsView.showName", "animationsView.showCategoryBadge", "animationsView.preview",
+  "animationsView.showName", "animationsView.showCategoryBadge",
   "animationsView.sortByFeature", "animationsView.playAll", "animationsView.pauseOnHover",
   "animationsView.iconSize",
 ]);
@@ -19,8 +19,7 @@ export default class LocalStorageService {
 
   public getValue<T>(key: string, defaultValue: T): T {
     if (this.global && GLOBAL_KEYS.has(key)) {
-      // A value saved by an earlier version lives in the workspace until the preference is changed once.
-      return this.global.get<T>(key) ?? this.workspace.get<T>(key, defaultValue);
+      return this.global.get<T>(key, defaultValue);
     }
     return this.workspace.get<T>(key, defaultValue);
   }

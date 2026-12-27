@@ -9,7 +9,7 @@ import LocalStorageService from "../LocalStorageService";
 import { Settings } from "../Settings";
 import { Action, Commands, ICONS_VIEW, IconSnippet, WebViewAPIMessage, WebViewAPIMessagePayload } from "../enum.constants.modal";
 import IconCollectionStore from "../IconCollectionStore";
-import { IconReference, filterEnabledIcons, getIconFile, getIcons, iconReferenceKey, isFamilyDisabled, migrateFamily, toIconReference } from "../utilities";
+import { IconReference, filterEnabledIcons, getIconFile, getIcons, iconReferenceKey, isFamilyDisabled, toIconReference } from "../utilities";
 
 import { ZipEntry, ZipLayout, countZipTargets, formatZipSummary, getZipEntries, summarizeZipEntries, toSafeFileName, writeIconsZip, createIconsZip } from "../iconZip";
 import { SNIPPET_TYPES, SnippetType, getLabel as labelOf, getSnippet } from "../iconSnippets";
@@ -181,7 +181,7 @@ export class IconsView implements vscode.WebviewViewProvider {
     const viewType = normalizeViewType(this._storage.getValue("viewType", this.defaultViewState.viewType));
     const matchWholeWord = this._storage.getValue("matchWholeWord", this.defaultViewState.matchWholeWord);
 
-    const iconFamily = migrateFamily(this._storage.getValue("iconFamily", this.defaultViewState.iconFamily));
+    const iconFamily = this._storage.getValue("iconFamily", this.defaultViewState.iconFamily);
     const iconCategory = this._storage.getValue("iconCategory", this.defaultViewState.iconCategory);
 
     const iconSize = Math.min(150, Math.max(0, this._storage.getValue("iconSize", this.defaultViewState.iconSize)));
@@ -195,7 +195,7 @@ export class IconsView implements vscode.WebviewViewProvider {
 
     // Only the name and family are stored; the icon itself comes from the loaded icons, so it is never out of date.
     const stored = this._storage.getValue("selectedIcon", undefined) as IconReference | undefined;
-    const storedIcon = stored?.family ? this.findIcon({ name: stored.name, family: migrateFamily(stored.family) }) : undefined;
+    const storedIcon = stored?.family ? this.findIcon(stored) : undefined;
     // An icon that is gone, or of a disabled family, can't stay selected.
     const selectedIcon = storedIcon && !isFamilyDisabled(storedIcon.family) ? storedIcon : this._icons[0] || ({} as IconSnippet);
 
@@ -205,7 +205,7 @@ export class IconsView implements vscode.WebviewViewProvider {
       showIconName,
       showCategoryBadge,
       showIconHover: Settings.showIconHover !== false,
-      showAnimations: Settings.showAnimations !== false,
+      showAnimations: !Settings.preferReducedMotion,
       sortByFeature,
       copySnippetAs,
       snippetMode,
@@ -520,7 +520,7 @@ export class IconsView implements vscode.WebviewViewProvider {
         this.menuAction("ToggleSyncComparison", Settings.syncComparison);
         this.syncFiltersContext();
         this.menuAction("ToggleIconHover", Settings.showIconHover !== false);
-        this.menuAction("ToggleAnimations", Settings.showAnimations !== false);
+        this.menuAction("ToggleAnimations", !Settings.preferReducedMotion);
         this.menuAction("TogglePauseOnHover", this._storage.getValue("iconPauseOnHover", false));
         this.updateAnimationFavorites(this._animationFavorites);
         // The file may have changed while the page was loading.

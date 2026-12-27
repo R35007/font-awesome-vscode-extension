@@ -29,8 +29,8 @@ export async function activate(context: vscode.ExtensionContext) {
     const storage = new LocalStorageService(context.workspaceState, context.globalState);
     // Only the favorites are synced between machines; view preferences and recent icons stay on this machine.
     context.globalState.setKeysForSync([SYNCED_FAVORITES_KEY, SYNCED_ANIMATION_FAVORITES_KEY]);
-    const favorites = new IconCollectionStore(context.globalStorageUri, storage, "favorites", Infinity, context.globalState);
-    const recent = new IconCollectionStore(context.globalStorageUri, storage, "recentIcons", 20);
+    const favorites = new IconCollectionStore(context.globalStorageUri, "favorites", Infinity, context.globalState);
+    const recent = new IconCollectionStore(context.globalStorageUri, "recentIcons", 20);
     // The collections start empty when they cannot be read, so the commands and the view are still registered.
     await Promise.all([favorites.init(), recent.init()]).catch((error) => logger.error("Could not read the favorite and recent icons", error));
     context.subscriptions.push(favorites, recent);
@@ -41,13 +41,12 @@ export async function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(vscode.commands.registerCommand(Commands.RESET_ANIMATIONS, () => animations.reset()));
     const iconsView = new IconsView(context.extensionUri, storage, favorites, recent, animations);
     const animationDirectory = vscode.Uri.joinPath(context.globalStorageUri, "animations");
-    const animationFavorites = new IconCollectionStore(animationDirectory, storage, "favorites", Infinity, context.globalState, "animations");
-    const animationRecents = new IconCollectionStore(animationDirectory, storage, "recentIcons", 20, undefined, "animations");
+    const animationFavorites = new IconCollectionStore(animationDirectory, "favorites", Infinity, context.globalState, "animations");
+    const animationRecents = new IconCollectionStore(animationDirectory, "recentIcons", 20, undefined, "animations");
     await Promise.all([animationFavorites.init(), animationRecents.init()]);
     iconsView.updateAnimationFavorites(animationFavorites.items.map(({ name }) => name));
     context.subscriptions.push(animationFavorites, animationRecents);
     const animationsView = new AnimationsView(context.extensionUri, storage, animations, iconsView, animationFavorites, animationRecents);
-    await animationsView.init();
     pendingFlush = async () => { await Promise.all([iconsView.flushCollections(), animationsView.flushCollections()]); };
     // The context menu passes the data of the card that was clicked.
     type AnimationContext = { animationId?: string; webviewSection?: string } | undefined;
@@ -78,8 +77,8 @@ export async function activate(context: vscode.ExtensionContext) {
         vscode.commands.registerCommand(Commands.TOGGLE_PAUSE_ANIMATIONS_ON_HOVER, () => animationsView.togglePlayback("pauseOnHover")),
         vscode.commands.registerCommand(Commands.DISABLE_PLAY_ALL_ANIMATIONS, () => animationsView.setOption("playAll", false)),
         vscode.commands.registerCommand(Commands.DISABLE_PAUSE_ANIMATIONS_ON_HOVER, () => animationsView.setOption("pauseOnHover", false)),
-        vscode.commands.registerCommand(Commands.SHOW_ANIMATION_TRANSITIONS, () => animationsView.setOption("showTransitions", true)),
-        vscode.commands.registerCommand(Commands.HIDE_ANIMATION_TRANSITIONS, () => animationsView.setOption("showTransitions", false)),
+        vscode.commands.registerCommand(Commands.ENABLE_ANIMATION_REDUCED_MOTION, () => animationsView.setOption("showTransitions", false)),
+        vscode.commands.registerCommand(Commands.DISABLE_ANIMATION_REDUCED_MOTION, () => animationsView.setOption("showTransitions", true)),
         vscode.commands.registerCommand(Commands.SHOW_ANIMATION_HOVER, () => animationsView.setOption("showHover", true)),
         vscode.commands.registerCommand(Commands.HIDE_ANIMATION_HOVER, () => animationsView.setOption("showHover", false)),
     );
@@ -96,10 +95,10 @@ export async function activate(context: vscode.ExtensionContext) {
         vscode.commands.executeCommand('setContext', 'showIconHover', value);
         iconsView.menuAction("ToggleIconHover", value);
     };
-    const syncAnimations = () => {
-        const value = Settings.showAnimations !== false;
-        vscode.commands.executeCommand('setContext', 'showAnimations', value);
-        iconsView.menuAction("ToggleAnimations", value);
+    const syncReducedMotion = () => {
+        const value = Settings.preferReducedMotion;
+        vscode.commands.executeCommand('setContext', 'preferReducedMotion', value);
+        iconsView.menuAction("ToggleAnimations", !value);
     };
     const syncComparison = () => {
         const value = Settings.syncComparison;
@@ -109,7 +108,7 @@ export async function activate(context: vscode.ExtensionContext) {
     };
     syncSnippetSuggestionContext();
     syncIconHover();
-    syncAnimations();
+    syncReducedMotion();
     syncComparison();
     setContext('iconPauseOnHover', storage.getValue('iconPauseOnHover', false));
     setContext('favoriteAnimationsOnly', storage.getValue('favoriteAnimationsOnly', false));
@@ -128,7 +127,7 @@ export async function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => {
         if (event.affectsConfiguration('font-awesome.settings.showSnippetSuggestion')) syncSnippetSuggestionContext();
         if (event.affectsConfiguration('font-awesome.settings.showIconHover')) syncIconHover();
-        if (event.affectsConfiguration('font-awesome.settings.showAnimations')) syncAnimations();
+        if (event.affectsConfiguration('font-awesome.settings.preferReducedMotion')) syncReducedMotion();
         if (event.affectsConfiguration('font-awesome.settings.syncComparison')) syncComparison();
         if (event.affectsConfiguration('font-awesome.settings.disabledIconFamilies')) iconsView.applyIconFamilies();
     }));
@@ -379,11 +378,8 @@ export async function activate(context: vscode.ExtensionContext) {
     };
     context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_ICON_HOVER, () => setIconHover(true)));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.HIDE_ICON_HOVER, () => setIconHover(false)));
-    const setAnimations = async (value: boolean) => {
-        await Settings.setSettings('showAnimations', value);
-    };
-    context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_ANIMATIONS, () => setAnimations(true)));
-    context.subscriptions.push(vscode.commands.registerCommand(Commands.HIDE_ANIMATIONS, () => setAnimations(false)));
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.ENABLE_ICON_REDUCED_MOTION, () => Settings.setPreferReducedMotion(true)));
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.DISABLE_ICON_REDUCED_MOTION, () => Settings.setPreferReducedMotion(false)));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.OPEN_SETTINGS, () =>
         vscode.commands.executeCommand('workbench.action.openSettings', '@ext:Thinker.font-awesome')
     ));

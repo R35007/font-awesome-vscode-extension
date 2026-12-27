@@ -161,20 +161,15 @@ export interface FamilyMeta<T = FamilyMetaEntry> {
 }
 
 /**
- * Reads the content of a meta file. The file is `{ "family": "...", "icons": [...] }`; an older file that is only a list
- * of icons (each with its own `family`) is still understood and gets the fallback family.
+ * Reads the content of a meta file: `{ "family": "...", "icons": [...] }`.
  * `icons` keeps the order and the positions of the file, so an icon can be found again by its position.
  */
-export const parseMetaFile = <T extends { name?: unknown; family?: unknown } = FamilyMetaEntry>(parsed: unknown, fallbackFamily: string): FamilyMeta<T> & { legacy: boolean } => {
-  if (Array.isArray(parsed)) return { family: fallbackFamily, icons: parsed, legacy: true };
+export const parseMetaFile = <T extends { name?: unknown; family?: unknown } = FamilyMetaEntry>(parsed: unknown, fallbackFamily: string): FamilyMeta<T> => {
   const file = parsed as Record<string, unknown> | null;
   if (!file || typeof file !== "object" || !Array.isArray(file.icons)) throw new Error('expected an object with a "family" and a list of "icons"');
   const family = typeof file.family === "string" && file.family ? file.family : fallbackFamily;
-  return { ...file, family, icons: file.icons as T[], legacy: false };
+  return { ...file, family, icons: file.icons as T[] };
 };
-
-/** The family of an icon of a meta file: its own `family` (older files), otherwise the one of the file. */
-export const getMetaIconFamily = (icon: { family?: unknown }, metaFamily: string) => (typeof icon.family === "string" && icon.family ? icon.family : metaFamily);
 
 /** Formats a meta file: one icon per line, so the file stays small and a change shows up as one changed line in a diff. */
 export const formatMetaFile = ({ icons, ...details }: FamilyMeta<object>) =>
@@ -194,7 +189,7 @@ export const syncFamilyMeta = async (folder: string, family: string, icons: Fami
   const generated = [...new Map(icons.map((icon) => [icon.name, icon])).values()];
   generated.sort((a, b) => comparePaths(a.name, b.name));
 
-  let existing: (FamilyMeta & { legacy: boolean }) | undefined;
+  let existing: FamilyMeta | undefined;
   // A file that exists but cannot be read (e.g. invalid JSON while it is being edited) is never overwritten.
   let unreadable = false;
   try {
@@ -209,17 +204,16 @@ export const syncFamilyMeta = async (folder: string, family: string, icons: Fami
   const known = new Map<string, FamilyMetaEntry>();
   for (const entry of existing?.icons ?? []) if (!known.has(entry.name)) known.set(entry.name, entry);
   const generatedNames = new Set(generated.map((icon) => icon.name));
-  const omitFamily = ({ family: _family, ...rest }: FamilyMetaEntry) => rest as FamilyMetaEntry;
   // The icons of the file that are still in the folder keep their place and details; the new ones follow in name order.
   const entries = [
     ...[...known.values()].filter((entry) => generatedNames.has(entry.name)),
     ...generated.filter((icon) => !known.has(icon.name)),
-  ].map((entry) => (existing?.legacy ? omitFamily(entry) : entry));
+  ];
   const upToDate = existing !== undefined && existing.icons.length === entries.length && entries.every((entry) => known.has(entry.name));
   const fileFamily = existing?.family || family;
   if (write && !unreadable && !upToDate) {
     try {
-      const { legacy: _legacy, icons: _icons, family: _family, ...details } = (existing ?? { legacy: false, icons: [] }) as Record<string, unknown> & { legacy: boolean; icons: unknown[] };
+      const { icons: _icons, family: _family, ...details } = existing ?? { family, icons: [] };
       for (const key of Object.keys(extra)) delete details[key];
       await fs.promises.writeFile(file, formatMetaFile({ family: fileFamily, ...extra, ...details, icons: entries }));
     } catch (error) {
@@ -344,7 +338,7 @@ export const toMetaRecords = <T extends { name: string; family?: string }, R = u
 ): MetaRecord<T, R>[] => {
   const { family, icons } = parseMetaFile<T>(parsed, getSetFamily(setFile));
   return icons.flatMap((icon, position) =>
-    icon && typeof icon.name === "string" && icon.name ? [{ icon, family: getMetaIconFamily(icon, family), ref: refOf(position) }] : []
+    icon && typeof icon.name === "string" && icon.name ? [{ icon, family, ref: refOf(position) }] : []
   );
 };
 

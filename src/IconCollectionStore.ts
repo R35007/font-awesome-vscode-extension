@@ -1,7 +1,6 @@
 import { TextDecoder, TextEncoder } from "util";
 import * as vscode from "vscode";
 import { logger } from "./logger";
-import LocalStorageService from "./LocalStorageService";
 import { IconReference, iconReferenceKey, parseFavoritesFile, toIconReference } from "./utilities";
 
 const SAVE_DELAY_MS = 300;
@@ -9,12 +8,10 @@ const SAVE_DELAY_MS = 300;
 /** The global state key of the favorites. It is the only key in Settings Sync, so favorites follow the user to other machines. */
 export const SYNCED_FAVORITES_KEY = "font-awesome.favoriteIcons";
 export const SYNCED_ANIMATION_FAVORITES_KEY = "font-awesome.favoriteAnimations";
-const FAVORITES_MIGRATED_KEY = "font-awesome.favoriteIconsMigrated";
 
 /**
  * Stores icon references. With a `synced` memento (the favorites) the list lives in global state, which Settings Sync can
  * carry to other machines; without it (the recent icons) the list is a file in global storage, which stays on this machine.
- * The previous file and the previous workspace-state list are migrated when needed.
  */
 export default class IconCollectionStore {
   private _items: IconReference[] = [];
@@ -24,7 +21,6 @@ export default class IconCollectionStore {
 
   constructor(
     private readonly _directory: vscode.Uri,
-    private readonly _legacy: LocalStorageService,
     private readonly _collection: "favorites" | "recentIcons",
     private readonly _limit = Infinity,
     private readonly _synced?: vscode.Memento,
@@ -35,17 +31,8 @@ export default class IconCollectionStore {
     return vscode.Uri.joinPath(this._directory, this._collection === "favorites" ? "favorites.json" : "recent-icons.json");
   }
 
-  private get legacyKey() {
-    if (this._scope === "animations") return `animationsView.${this._collection}`;
-    return this._collection === "favorites" ? "favoriteIcons" : "recentIcons";
-  }
-
   private get syncedKey() {
     return this._scope === "animations" ? SYNCED_ANIMATION_FAVORITES_KEY : SYNCED_FAVORITES_KEY;
-  }
-
-  private get migratedKey() {
-    return this._scope === "animations" ? "font-awesome.favoriteAnimationsMigrated" : FAVORITES_MIGRATED_KEY;
   }
 
   public get items(): IconReference[] {
@@ -53,24 +40,12 @@ export default class IconCollectionStore {
   }
 
   public async init() {
-    if (this._synced) return this.initSynced(this._synced);
-    await this.initFromFile();
-  }
-
-  /** Reads the synced list, then adds once the favorites that only exist in the file or workspace state of this machine. */
-  private async initSynced(memento: vscode.Memento) {
-    const stored = memento.get<unknown>(this.syncedKey);
-    const synced = Array.isArray(stored) ? stored.flatMap((icon) => toIconReference(icon) ?? []) : [];
-    if (memento.get<boolean>(this.migratedKey)) {
-      this._items = IconCollectionStore.unique(synced).slice(0, this._limit);
+    if (this._synced) {
+      const stored = this._synced.get<unknown>(this.syncedKey);
+      this._items = IconCollectionStore.unique(Array.isArray(stored) ? stored.flatMap((icon) => toIconReference(icon) ?? []) : []).slice(0, this._limit);
       return;
     }
     await this.initFromFile();
-    this._items = IconCollectionStore.unique([...synced, ...this._items]).slice(0, this._limit);
-    if (await this.write()) {
-      await memento.update(this.migratedKey, true);
-      this._legacy.setValue(this.legacyKey, undefined);
-    }
   }
 
   private async initFromFile() {
@@ -90,10 +65,7 @@ export default class IconCollectionStore {
         );
         return;
       }
-      const legacy = this._legacy.getValue<Partial<IconReference>[]>(this.legacyKey, []);
-      this._items = IconCollectionStore.unique(legacy.flatMap((icon) => toIconReference(icon) ?? [])).slice(0, this._limit);
-      // The synced favorites are written, and the workspace list removed, by initSynced after it merged them.
-      if (this._items.length && !this._synced && (await this.write())) this._legacy.setValue(this.legacyKey, undefined);
+      this._items = [];
     }
   }
 

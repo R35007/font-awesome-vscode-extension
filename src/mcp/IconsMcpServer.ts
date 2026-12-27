@@ -4,7 +4,7 @@ import * as vscode from "vscode";
 import { IconsView } from "../IconView_Sidebar";
 import { Settings } from "../Settings";
 import { logger } from "../logger";
-import { isBuiltInIcon, migrateFamily } from "../utilities";
+import { isBuiltInIcon } from "../utilities";
 
 const PROVIDER_ID = "font-awesome.iconsMcpServer";
 const STATE_FILE_NAME = "mcp-state.json";
@@ -30,7 +30,7 @@ export function registerIconsMcpServer(context: vscode.ExtensionContext, iconsVi
   const writeState = async () => {
     const state = JSON.stringify({
       version: 1,
-      disabledFamilies: Settings.disabledIconFamilies.map(migrateFamily),
+      disabledFamilies: Settings.disabledIconFamilies,
       customIcons: iconsView.catalog
         .filter((icon) => !isBuiltInIcon(icon))
         .map((icon) => ({

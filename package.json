@@ -181,11 +181,11 @@
           },
           "description": "Icon families to leave out of the view and the `fa:` suggestions. Also available as **Icon Families** in the view title menu."
         },
-        "font-awesome.settings.showAnimations": {
+        "font-awesome.settings.preferReducedMotion": {
           "order": 12,
           "type": "boolean",
-          "default": true,
-          "description": "Show the view animations (including hovered icons, icons gliding when filtering or switching views, and swapping loader icons). When disabled, the selected icon's chosen animation, scroll progress, and simple color and size changes remain visible. Also available as **Prefere Reduce Motion** in the view title menu, with the opposite checked state."
+          "default": false,
+          "description": "Reduce Icons view motion, including hovered icons, filtering and view transitions, and loader animations. The selected icon's chosen animation, scroll progress, and simple color and size changes remain visible. Also available as **Prefer Reduced Motion** in the Icons view title menu."
         },
         "font-awesome.settings.syncComparison": {
           "order": 12,
@@ -407,12 +407,12 @@
         "title": "✓⠀Show Tooltip"
       },
       {
-        "command": "font-awesome.showAnimations",
-        "title": "✓⠀Prefere Reduce Motion"
+        "command": "font-awesome.disableIconReducedMotion",
+        "title": "✓⠀Prefer Reduced Motion"
       },
       {
-        "command": "font-awesome.hideAnimations",
-        "title": "⠀⠀Prefere Reduce Motion"
+        "command": "font-awesome.enableIconReducedMotion",
+        "title": "⠀⠀Prefer Reduced Motion"
       },
       {
         "command": "font-awesome.editAnimations",
@@ -529,14 +529,38 @@
         "command": "font-awesome.disablePauseAnimationsOnHover",
         "title": "✓⠀Pause on Hover"
       },
-      { "command": "font-awesome.enableIconPauseOnHover", "title": "⠀⠀Pause on Hover" },
-      { "command": "font-awesome.disableIconPauseOnHover", "title": "✓⠀Pause on Hover" },
-      { "command": "font-awesome.showAnimationTransitions", "title": "✓⠀Prefere Reduce Motion" },
-      { "command": "font-awesome.hideAnimationTransitions", "title": "⠀⠀Prefere Reduce Motion" },
-      { "command": "font-awesome.showAnimationHover", "title": "⠀⠀Show Tooltip" },
-      { "command": "font-awesome.hideAnimationHover", "title": "✓⠀Show Tooltip" },
-      { "command": "font-awesome.showFavoriteAnimationsOnly", "title": "⠀⠀Favorite Animations Only" },
-      { "command": "font-awesome.showAllDropdownAnimations", "title": "✓⠀Favorite Animations Only" },
+      {
+        "command": "font-awesome.enableIconPauseOnHover",
+        "title": "⠀⠀Pause on Hover"
+      },
+      {
+        "command": "font-awesome.disableIconPauseOnHover",
+        "title": "✓⠀Pause on Hover"
+      },
+      {
+        "command": "font-awesome.disableAnimationReducedMotion",
+        "title": "✓⠀Prefer Reduced Motion"
+      },
+      {
+        "command": "font-awesome.enableAnimationReducedMotion",
+        "title": "⠀⠀Prefer Reduced Motion"
+      },
+      {
+        "command": "font-awesome.showAnimationHover",
+        "title": "⠀⠀Show Tooltip"
+      },
+      {
+        "command": "font-awesome.hideAnimationHover",
+        "title": "✓⠀Show Tooltip"
+      },
+      {
+        "command": "font-awesome.showFavoriteAnimationsOnly",
+        "title": "⠀⠀Favorite Animations Only"
+      },
+      {
+        "command": "font-awesome.showAllDropdownAnimations",
+        "title": "✓⠀Favorite Animations Only"
+      },
       {
         "command": "font-awesome.openSettings",
         "title": "Settings",
@@ -643,26 +667,86 @@
     ],
     "menus": {
       "commandPalette": [
-        { "command": "font-awesome.showFavoriteAnimationsOnly", "when": "false" },
-        { "command": "font-awesome.showAllDropdownAnimations", "when": "false" },
-        { "command": "font-awesome.enableIconPauseOnHover", "when": "false" },
-        { "command": "font-awesome.disableIconPauseOnHover", "when": "false" },
-        { "command": "font-awesome.showAnimationTransitions", "when": "false" },
-        { "command": "font-awesome.hideAnimationTransitions", "when": "false" },
-        { "command": "font-awesome.showAnimationHover", "when": "false" },
-        { "command": "font-awesome.hideAnimationHover", "when": "false" },
-        { "command": "font-awesome.toggleAnimationFavorites", "when": "false" },
-        { "command": "font-awesome.hideAnimationFavorites", "when": "false" },
-        { "command": "font-awesome.toggleAnimationRecents", "when": "false" },
-        { "command": "font-awesome.hideAnimationRecents", "when": "false" },
-        { "command": "font-awesome.sortAnimationsByFeature", "when": "false" },
-        { "command": "font-awesome.sortAnimationsByFeatureChecked", "when": "false" },
-        { "command": "font-awesome.sortAnimationsAlphabetically", "when": "false" },
-        { "command": "font-awesome.sortAnimationsAlphabeticallyChecked", "when": "false" },
-        { "command": "font-awesome.togglePlayAllAnimations", "when": "false" },
-        { "command": "font-awesome.togglePauseAnimationsOnHover", "when": "false" },
-        { "command": "font-awesome.disablePlayAllAnimations", "when": "false" },
-        { "command": "font-awesome.disablePauseAnimationsOnHover", "when": "false" },
+        {
+          "command": "font-awesome.showFavoriteAnimationsOnly",
+          "when": "false"
+        },
+        {
+          "command": "font-awesome.showAllDropdownAnimations",
+          "when": "false"
+        },
+        {
+          "command": "font-awesome.enableIconPauseOnHover",
+          "when": "false"
+        },
+        {
+          "command": "font-awesome.disableIconPauseOnHover",
+          "when": "false"
+        },
+        {
+          "command": "font-awesome.disableAnimationReducedMotion",
+          "when": "false"
+        },
+        {
+          "command": "font-awesome.enableAnimationReducedMotion",
+          "when": "false"
+        },
+        {
+          "command": "font-awesome.showAnimationHover",
+          "when": "false"
+        },
+        {
+          "command": "font-awesome.hideAnimationHover",
+          "when": "false"
+        },
+        {
+          "command": "font-awesome.toggleAnimationFavorites",
+          "when": "false"
+        },
+        {
+          "command": "font-awesome.hideAnimationFavorites",
+          "when": "false"
+        },
+        {
+          "command": "font-awesome.toggleAnimationRecents",
+          "when": "false"
+        },
+        {
+          "command": "font-awesome.hideAnimationRecents",
+          "when": "false"
+        },
+        {
+          "command": "font-awesome.sortAnimationsByFeature",
+          "when": "false"
+        },
+        {
+          "command": "font-awesome.sortAnimationsByFeatureChecked",
+          "when": "false"
+        },
+        {
+          "command": "font-awesome.sortAnimationsAlphabetically",
+          "when": "false"
+        },
+        {
+          "command": "font-awesome.sortAnimationsAlphabeticallyChecked",
+          "when": "false"
+        },
+        {
+          "command": "font-awesome.togglePlayAllAnimations",
+          "when": "false"
+        },
+        {
+          "command": "font-awesome.togglePauseAnimationsOnHover",
+          "when": "false"
+        },
+        {
+          "command": "font-awesome.disablePlayAllAnimations",
+          "when": "false"
+        },
+        {
+          "command": "font-awesome.disablePauseAnimationsOnHover",
+          "when": "false"
+        },
         {
           "command": "font-awesome.copyIconSnippet.name",
           "when": "false"
@@ -784,11 +868,11 @@
           "when": "false"
         },
         {
-          "command": "font-awesome.showAnimations",
+          "command": "font-awesome.disableIconReducedMotion",
           "when": "false"
         },
         {
-          "command": "font-awesome.hideAnimations",
+          "command": "font-awesome.enableIconReducedMotion",
           "when": "false"
         },
         {
@@ -891,16 +975,56 @@
         }
       ],
       "view/title": [
-        { "command": "font-awesome.toggleSyncComparison", "when": "view == font-awesome.icons-view && !syncComparison || view == font-awesome.animations-view && !syncComparison", "group": "a@8" },
-        { "command": "font-awesome.disableSyncComparison", "when": "view == font-awesome.icons-view && syncComparison || view == font-awesome.animations-view && syncComparison", "group": "a@8" },
-        { "command": "font-awesome.showFavoriteAnimationsOnly", "when": "view == font-awesome.icons-view && !favoriteAnimationsOnly", "group": "a@7" },
-        { "command": "font-awesome.showAllDropdownAnimations", "when": "view == font-awesome.icons-view && favoriteAnimationsOnly", "group": "a@7" },
-        { "command": "font-awesome.enableIconPauseOnHover", "when": "view == font-awesome.icons-view && !iconPauseOnHover", "group": "a@6" },
-        { "command": "font-awesome.disableIconPauseOnHover", "when": "view == font-awesome.icons-view && iconPauseOnHover", "group": "a@6" },
-        { "command": "font-awesome.showAnimationTransitions", "when": "view == font-awesome.animations-view && !animationShowTransitions", "group": "a@6" },
-        { "command": "font-awesome.hideAnimationTransitions", "when": "view == font-awesome.animations-view && animationShowTransitions", "group": "a@6" },
-        { "command": "font-awesome.showAnimationHover", "when": "view == font-awesome.animations-view && !animationShowHover", "group": "a@5" },
-        { "command": "font-awesome.hideAnimationHover", "when": "view == font-awesome.animations-view && animationShowHover", "group": "a@5" },
+        {
+          "command": "font-awesome.toggleSyncComparison",
+          "when": "view == font-awesome.icons-view && !syncComparison || view == font-awesome.animations-view && !syncComparison",
+          "group": "a@8"
+        },
+        {
+          "command": "font-awesome.disableSyncComparison",
+          "when": "view == font-awesome.icons-view && syncComparison || view == font-awesome.animations-view && syncComparison",
+          "group": "a@8"
+        },
+        {
+          "command": "font-awesome.showFavoriteAnimationsOnly",
+          "when": "view == font-awesome.icons-view && !favoriteAnimationsOnly",
+          "group": "a@7"
+        },
+        {
+          "command": "font-awesome.showAllDropdownAnimations",
+          "when": "view == font-awesome.icons-view && favoriteAnimationsOnly",
+          "group": "a@7"
+        },
+        {
+          "command": "font-awesome.enableIconPauseOnHover",
+          "when": "view == font-awesome.icons-view && !iconPauseOnHover",
+          "group": "a@6"
+        },
+        {
+          "command": "font-awesome.disableIconPauseOnHover",
+          "when": "view == font-awesome.icons-view && iconPauseOnHover",
+          "group": "a@6"
+        },
+        {
+          "command": "font-awesome.disableAnimationReducedMotion",
+          "when": "view == font-awesome.animations-view && animationPreferReducedMotion",
+          "group": "a@6"
+        },
+        {
+          "command": "font-awesome.enableAnimationReducedMotion",
+          "when": "view == font-awesome.animations-view && !animationPreferReducedMotion",
+          "group": "a@6"
+        },
+        {
+          "command": "font-awesome.showAnimationHover",
+          "when": "view == font-awesome.animations-view && !animationShowHover",
+          "group": "a@5"
+        },
+        {
+          "command": "font-awesome.hideAnimationHover",
+          "when": "view == font-awesome.animations-view && animationShowHover",
+          "group": "a@5"
+        },
         {
           "command": "font-awesome.clearFilters",
           "when": "view == font-awesome.icons-view && hasActiveFilters",
@@ -1072,13 +1196,13 @@
           "group": "a@4"
         },
         {
-          "command": "font-awesome.showAnimations",
-          "when": "view == font-awesome.icons-view && !showAnimations",
+          "command": "font-awesome.disableIconReducedMotion",
+          "when": "view == font-awesome.icons-view && preferReducedMotion",
           "group": "a@5"
         },
         {
-          "command": "font-awesome.hideAnimations",
-          "when": "view == font-awesome.icons-view && showAnimations",
+          "command": "font-awesome.enableIconReducedMotion",
+          "when": "view == font-awesome.icons-view && !preferReducedMotion",
           "group": "a@5"
         },
         {

@@ -5,7 +5,7 @@
 import * as fs from "fs";
 import * as path from "path";
 import { SNIPPET_TYPES, SnippetType, getLabel, getSnippet as generateSnippet, hasSnippet } from "../iconSnippets";
-import { readIconSvg, listIconSetFiles, getSetFamily, scanFamilyIcons, mergeIconSets, readFolderStamps, parseMetaFile, getMetaIconFamily, toMetaRecords, MetaRecord } from "../iconFiles";
+import { readIconSvg, listIconSetFiles, getSetFamily, scanFamilyIcons, mergeIconSets, readFolderStamps, parseMetaFile, toMetaRecords, MetaRecord } from "../iconFiles";
 
 export { SNIPPET_TYPES, SnippetType };
 
@@ -377,7 +377,7 @@ export class IconCatalog {
     }
     const { family, icons } = parseMetaFile<StateIcon>(JSON.parse(await fs.promises.readFile(path.join(this.iconsFolder, fileName), "utf-8")), getSetFamily(fileName));
     // The family is stored once per file; the icons are used with it, as if each one had its own.
-    const withFamilies = icons.map((icon) => (icon && typeof icon === "object" ? { ...icon, family: getMetaIconFamily(icon, family) } : icon));
+    const withFamilies = icons.map((icon) => (icon && typeof icon === "object" ? { ...icon, family } : icon));
     this.files.set(fileName, withFamilies);
     while (this.files.size > MAX_CACHED_FILES) this.files.delete(this.files.keys().next().value as string);
     return withFamilies;

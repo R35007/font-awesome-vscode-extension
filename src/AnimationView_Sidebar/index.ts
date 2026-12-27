@@ -78,14 +78,6 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
     this.syncContext();
   }
 
-  public async init() {
-    const legacy = this._storage.getValue<string | undefined>("animationsView.preview", undefined);
-    for (const [key, value] of [["playAll", legacy === undefined || legacy === "all" || legacy === "pauseOnHover"], ["pauseOnHover", legacy === undefined || legacy === "pauseOnHover"]] as const) {
-      if (this._storage.getValue<boolean | undefined>(`animationsView.${key}`, undefined) === undefined) await this._storage.setValue(`animationsView.${key}`, value);
-    }
-    this.syncContext();
-  }
-
   public resolveWebviewView(webviewView: vscode.WebviewView) {
     this._view = webviewView;
     webviewView.webview.options = { enableScripts: true, localResourceRoots: [this._extensionUri] };
@@ -181,7 +173,7 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
     vscode.commands.executeCommand("setContext", "hasActiveAnimationFilters", !!searchText.trim() || category !== "all" || Object.keys(controls).length > 0);
     vscode.commands.executeCommand("setContext", "showAnimationName", showName);
     vscode.commands.executeCommand("setContext", "showAnimationCategoryBadge", showCategoryBadge);
-    for (const [key, value] of Object.entries({ animationSortByFeature: sortByFeature, animationPlayAll: playAll, animationPauseOnHover: pauseOnHover, animationShowTransitions: showTransitions, animationShowHover: showHover, showOnlyFavoriteAnimations: showOnlyFavorites, showOnlyRecentAnimations: showOnlyRecents })) {
+    for (const [key, value] of Object.entries({ animationSortByFeature: sortByFeature, animationPlayAll: playAll, animationPauseOnHover: pauseOnHover, animationPreferReducedMotion: !showTransitions, animationShowHover: showHover, showOnlyFavoriteAnimations: showOnlyFavorites, showOnlyRecentAnimations: showOnlyRecents })) {
       vscode.commands.executeCommand("setContext", key, value);
     }
   }
