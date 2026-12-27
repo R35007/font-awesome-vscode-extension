@@ -46,6 +46,7 @@ const controls = [...document.querySelectorAll("[data-control]")];
 
 let state = { controls: {}, searchText: "" };
 let animations = [];
+let animationsById = new Map();
 let selectedIcon;
 let iconHover = true;
 let favorites = [];
@@ -62,7 +63,7 @@ const setState = (key, value) => {
   if (["iconSize", "isInverted"].includes(key)) comparison.sync();
 };
 
-const findAnimation = (id) => animations.find((animation) => animation.id === id);
+const findAnimation = (id) => animationsById.get(id);
 
 /** The selected animation, or the first one when it is not in the list. */
 const selected = () => findAnimation(state.selectedId) ?? animations[0];
@@ -97,7 +98,16 @@ const updateCard = (card, animation) => {
   return animation.id === selected()?.id;
 };
 
-const cardList = createCardList({ list: dom.list, keyOf: ({ id }) => id, createCard, updateCard, tooltip });
+let animationSheets = [];
+let layoutActive = false;
+const cardList = createCardList({
+  list: dom.list, keyOf: ({ id }) => id, createCard, updateCard, tooltip,
+  onLayoutActivity: (active) => {
+    if (layoutActive === active) return;
+    layoutActive = active;
+    for (const sheet of animationSheets) sheet.disabled = active;
+  },
+});
 
 const filtered = () => {
   const source = state.showOnlyRecents ? recents.flatMap((id) => findAnimation(id) ?? []) : state.showOnlyFavorites ? animations.filter(({ id }) => favorites.includes(id)) : animations;
@@ -180,13 +190,16 @@ const redraw = () => {
 
 const setAnimations = (list) => {
   animations = list;
+  animationsById = new Map(list.map((animation) => [animation.id, animation]));
   renderCategoryOptions();
   // Constructed style sheets need no exception in the content security policy. One per animation, so a broken one stays alone.
-  document.adoptedStyleSheets = [comparison.sheet, ...list.map(({ previewCss }) => {
+  animationSheets = list.map(({ previewCss }) => {
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(previewCss);
+    sheet.disabled = layoutActive;
     return sheet;
-  })];
+  });
+  document.adoptedStyleSheets = [comparison.sheet, ...animationSheets];
 };
 
 // ---------- Tooltip and card events ----------

@@ -1824,6 +1824,11 @@ html.reduce-motion {
     /* Animations measure their movement in em. */
     font-size: var(--icon-size);
   }
+
+  /* Keep SVGs static and visible while their cards resize or are captured for a layout transition. */
+  .icons-list:is(.icons-list--resizing, .icons-list--transitioning) .icon :is(svg, svg *) {
+    animation: none !important;
+  }
 }
 
 /* Hold whichever preview is under the pointer, independently of which cards play. */

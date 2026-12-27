@@ -190,12 +190,14 @@ if (require.main === module) {
     assert.equal(attributes["aria-label"], button.title);
   });
 
-  test("rapid view switches advance immediately and discard stale transition callbacks", () => {
+  test("rapid view switches advance immediately and discard stale transition callbacks", async () => {
     const pending = [];
     const document = {
       addEventListener() {},
       startViewTransition(update) {
-        const transition = { update, skipTransition() {}, ready: Promise.resolve(), finished: new Promise(() => {}) };
+        let finish;
+        const finished = new Promise((resolve) => { finish = resolve; });
+        const transition = { update, skipTransition() {}, ready: Promise.resolve(), finished, finish };
         pending.push(transition);
         return transition;
       },
@@ -215,13 +217,16 @@ if (require.main === module) {
     const card = (top) => ({ dataset: {}, style: {}, getBoundingClientRect: () => ({ top, bottom: top + 40 }) });
     const oldCard = card(10);
     const newCard = card(20);
-    const list = { children: [oldCard], classList: { add() {}, remove() {} } };
-    const cards = cardModule.createCardList({ list });
+    const classes = new Set();
+    const list = { children: [oldCard], classList: {
+      add: (name) => classes.add(name), remove: (name) => classes.delete(name), contains: (name) => classes.has(name),
+    } };
+    const activity = [];
+    const cards = cardModule.createCardList({ list, onLayoutActivity: (active) => activity.push(active) });
     const applied = [];
     cards.captureLayoutAnchor = () => null;
     cards.syncLayout = () => { applied.push(button.dataset.currentView); list.children = [newCard]; };
     const button = { dataset: { currentView: "staggered" }, setAttribute() {}, addEventListener(_, handler) { this.click = handler; } };
-    list.classList.add = () => {};
     const requested = [];
     toolbar.bindViewToggle(button, cards, (view) => requested.push(view));
     button.click();
@@ -232,6 +237,13 @@ if (require.main === module) {
     assert.match(newCard.style.viewTransitionName, /^icon-/);
     pending[0].update();
     assert.deepEqual(applied, ["grid"]);
+    assert.deepEqual(activity, [true, true]);
+    pending[0].finish();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(activity, [true, true]);
+    pending[1].finish();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(activity, [true, true, false]);
   });
 
   for (const mode of ["grid", "list"]) test(`resizing a deep virtual ${mode} window preserves the selected anchor and keyboard navigation`, () => {
@@ -240,6 +252,7 @@ if (require.main === module) {
     const columns = () => size < 80 ? 4 : 2;
     const height = () => size + 30;
     const frames = new Map();
+    const timers = [];
     let frameId = 0;
     const window = {
       innerHeight: 700, scrollY: 0, addEventListener() {},
@@ -249,10 +262,14 @@ if (require.main === module) {
       activeElement: null, addEventListener() {}, querySelector: () => null,
       documentElement: { scrollTo({ top }) { window.scrollY = top; } },
     };
-    const classes = () => ({ add() {}, remove() {}, toggle() {}, contains: () => false });
+    const classNames = new Set([`icons-list--${mode}`]);
+    const classes = () => ({
+      add: (name) => classNames.add(name), remove: (name) => classNames.delete(name),
+      toggle() {}, contains: (name) => classNames.has(name),
+    });
     const list = {
       clientWidth: 360, className: `icons-list icons-list--${mode}`, children: [],
-      classList: { ...classes(), contains: (name) => name === `icons-list--${mode}` },
+      classList: classes(),
       style: { paddingTop: "0", paddingBottom: "0", setProperty(_, value) { size = parseFloat(value); } },
       get firstElementChild() { return this.children[0]; },
       get lastElementChild() { return this.children.at(-1); },
@@ -279,9 +296,13 @@ if (require.main === module) {
       getComputedStyle: () => ({ display: "grid", gridTemplateColumns: Array(columns() * (mode === "list" ? 2 : 1)).fill("80px").join(" "), rowGap: "8px", getPropertyValue: () => `${size}px` }),
       IntersectionObserver: class { observe() {} disconnect() {} }, ResizeObserver: class { observe() {} },
       requestAnimationFrame: (callback) => { frames.set(++frameId, callback); return frameId; },
-      setTimeout: () => 1, clearTimeout() {},
+      setTimeout: (callback) => { timers.push(callback); return timers.length; }, clearTimeout() {},
     });
-    const cards = output.exports.createCardList({ list, keyOf: (id) => id, createCard, updateCard: () => false, tooltip: { hide() {} } });
+    const activity = [];
+    const cards = output.exports.createCardList({
+      list, keyOf: (id) => id, createCard, updateCard: () => false, tooltip: { hide() {} },
+      onLayoutActivity: (active) => activity.push(active),
+    });
     cards.render(Array.from({ length: 100000 }, (_, id) => id), { animate: false });
     cards.navigate({ key: "End", preventDefault() {} }, list.firstElementChild);
     assert.equal(document.activeElement.id, 99999);
@@ -297,6 +318,14 @@ if (require.main === module) {
       assert(Math.abs(selected.getBoundingClientRect().top - anchor.top) < 1);
       for (let index = 1; index < list.children.length; index++) assert.equal(list.children[index].id, list.children[index - 1].id + 1);
     }
+    assert.equal(activity.at(-1), true);
+    classNames.add("icons-list--transitioning");
+    timers.at(-1)();
+    assert.equal(activity.at(-1), true);
+    classNames.delete("icons-list--transitioning");
+    cards.resizeIcons(60);
+    timers.at(-1)();
+    assert.equal(activity.at(-1), false);
     cards.navigate({ key: "Home", preventDefault() {} }, selected);
     assert.equal(document.activeElement.id, 0);
   });
