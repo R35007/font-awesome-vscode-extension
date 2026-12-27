@@ -3,6 +3,7 @@ import { allCategories, categoriesByFamily, compareLabels, filterAndSort, findIc
 import { selectedAnimation } from "./animations.js";
 import { setSvg } from "./sanitize.js";
 import { createCardList, canAnimate } from "./cardList.js";
+import { showResultCount } from "./toolbar.js";
 import { createTooltip, tooltipDetails, tooltipCode } from "./tooltip.js";
 import { createBadges } from "./badges.js";
 import { favoriteMarkup, showFavorite } from "./favorites.js";
@@ -56,8 +57,8 @@ export const updateSliderFill = () => {
 
 // ---------- Selected icon ----------
 
-const setIconContext = (element, icon) => {
-  const context = { webviewSection: "icon", preventDefaultContextMenuItems: true };
+export const setIconContext = (element, icon, comparisonCard = false) => {
+  const context = { webviewSection: "icon", comparisonCard, preventDefaultContextMenuItems: true };
   for (const { value } of dom.snippetType.options) {
     context[`hasIconSnippet_${value}`] = !!icon && hasSnippet(icon, value);
   }
@@ -170,25 +171,29 @@ const tooltipRows = (icon) => [
   ["Categories", icon.categories?.join(", ")]
 ];
 
-export const showTooltip = (card, svgLoaded = false) => {
-  const icon = findIcon(card.dataset.iconName, card.dataset.iconFamily);
+export const showIconTooltip = (card, icon, { size, animationLabel, animation = selectedAnimation(), svgLoaded = false } = {}) => {
   if (!icon) return;
-  const content = tooltipDetails(icon.label, tooltipRows(icon));
+  const rows = tooltipRows(icon);
+  if (size !== undefined) rows.push(["Size", `${size}px`]);
+  if (animationLabel) rows.push(["Animation", animationLabel]);
+  const content = tooltipDetails(icon.label, rows);
 
   // Snippet types that are not already listed above get a collapsed accordion with the content.
   const type = viewState.copySnippetAs;
   const svg = peekSvg(icon);
   if (svg === undefined && !svgLoaded && !["name", "class", "unicode"].includes(type)) {
     // The snippet is built from the svg, so the tooltip is shown again once the svg is there.
-    loadSvg(icon).then(() => tooltip.isFor(card) && showTooltip(card, true));
+    loadSvg(icon).then(() => tooltip.isFor(card) && showIconTooltip(card, icon, { size, animationLabel, animation, svgLoaded: true }));
   }
-  const snippet = svg === undefined ? "" : getSnippet({ ...icon, svg }, type, selectedAnimation());
+  const snippet = svg === undefined ? "" : getSnippet({ ...icon, svg }, type, animation);
   if (snippet && !["name", "class", "unicode"].includes(type)) {
     content.push(tooltipCode(`Snippet (${type})`, snippet.length > SNIPPET_PREVIEW_LIMIT ? `${snippet.slice(0, SNIPPET_PREVIEW_LIMIT)}…` : snippet));
   }
 
   tooltip.show(card, ...content);
 };
+
+export const showTooltip = (card) => showIconTooltip(card, findIcon(card.dataset.iconName, card.dataset.iconFamily));
 
 // ---------- Icon cards ----------
 
@@ -217,7 +222,7 @@ const createCard = (icon) => {
       image.classList.replace("icon--loading", "icon--reveal");
     });
   }
-  setIconContext(card, icon);
+  setIconContext(card, icon, true);
   return card;
 };
 
@@ -276,7 +281,7 @@ export const refresh = (selectFirst, preserveFocus = false) => {
     preserveFocus,
     fallbackFocus: dom.search,
     before: () => {
-      dom.totalIcons.textContent = result.length;
+      showResultCount(dom.totalIcons, result.length, icons.length);
       if (!selectFirst || !result[0]) return;
       // Instant, so the jump to the top does not fight the view transition.
       document.documentElement.scrollTo({ top: 0, behavior: "instant" });

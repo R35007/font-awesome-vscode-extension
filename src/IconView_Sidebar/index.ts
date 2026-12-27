@@ -16,6 +16,7 @@ import { SNIPPET_TYPES, SnippetType, getLabel as labelOf, getSnippet } from "../
 import { readIconSvgs, withSvg } from "../iconFiles";
 import { logger } from "../logger";
 import { AnimationStore, copyAnimationCss } from "../animations";
+import { ComparisonSnapshot, makeComparison, readComparisonInput } from "../comparison";
 import getWebView, { getAnimationData, getLoadingView, getStatusView } from "./WebView";
 
 const RENDER_DELAY_MS = 150;
@@ -79,6 +80,9 @@ export class IconsView implements vscode.WebviewViewProvider {
   public static readonly viewType = ICONS_VIEW;
 
   private _view?: vscode.WebviewView;
+  private _comparison?: ComparisonSnapshot;
+  private _animationFavorites: string[] = [];
+  private _comparisonRevision = 0;
   private _renderTimer?: NodeJS.Timeout;
   private readonly _onDidChangeCatalog = new vscode.EventEmitter<void>();
   /** Fires after the icons were loaded again, e.g. when custom icon sources changed. */
@@ -102,6 +106,7 @@ export class IconsView implements vscode.WebviewViewProvider {
     viewType: ViewType.Staggered,
     isInverted: false,
     iconAnimation: "none",
+    pauseOnHover: false,
   };
 
   private _loaded = false;
@@ -133,6 +138,17 @@ export class IconsView implements vscode.WebviewViewProvider {
 
   private syncAnimationList() {
     this.menuAction("UpdateAnimations", getAnimationData(this._animations.items));
+  }
+
+  public updateAnimationFavorites(ids: string[]) {
+    this._animationFavorites = ids;
+    this.menuAction("UpdateAnimationFavorites", { ids, only: this._storage.getValue("favoriteAnimationsOnly", false) });
+  }
+
+  public async setFavoriteAnimationsOnly(value: boolean) {
+    await this._storage.setValue("favoriteAnimationsOnly", value);
+    await vscode.commands.executeCommand("setContext", "favoriteAnimationsOnly", value);
+    this.menuAction("UpdateAnimationFavorites", { ids: this._animationFavorites, only: value });
   }
 
   private get selectedAnimation() {
@@ -198,6 +214,9 @@ export class IconsView implements vscode.WebviewViewProvider {
       viewType,
       isInverted,
       iconAnimation,
+      pauseOnHover: this._storage.getValue("iconPauseOnHover", false),
+      favoriteAnimationsOnly: this._storage.getValue("favoriteAnimationsOnly", false),
+      favoriteAnimations: this._animationFavorites,
       selectedIcon,
       favoriteIcons,
       recentIcons: this._recent.items,
@@ -454,6 +473,7 @@ export class IconsView implements vscode.WebviewViewProvider {
       await this.handleMessage(data);
     } catch (error) {
       logger.error(`Could not handle the "${data?.type}" message of the view`, error);
+      if (data?.type === Action.SET_COMPARISON || data?.type === Action.COMPARISON_ERROR) vscode.window.showErrorMessage("Could not select the icon for comparison.");
     }
   };
 
@@ -461,9 +481,12 @@ export class IconsView implements vscode.WebviewViewProvider {
     switch (data?.type) {
       case Action.WEBVIEW_READY: {
         this._pageReady = true;
+        this.menuAction("SetComparison", this._comparison);
         this.syncFiltersContext();
         this.menuAction("ToggleIconHover", Settings.showIconHover !== false);
         this.menuAction("ToggleAnimations", Settings.showAnimations !== false);
+        this.menuAction("TogglePauseOnHover", this._storage.getValue("iconPauseOnHover", false));
+        this.updateAnimationFavorites(this._animationFavorites);
         // The file may have changed while the page was loading.
         this.syncAnimationList();
         this.menuAction("SyncCollections", {
@@ -476,6 +499,32 @@ export class IconsView implements vscode.WebviewViewProvider {
       }
       case Action.SET_VIEW_STATE: {
         this.setViewState(data.payload.key, data.payload.value);
+        break;
+      }
+      case Action.COMPARISON_ERROR:
+        throw new Error("The context icon is no longer available");
+      case Action.SET_COMPARISON: {
+        const revision = ++this._comparisonRevision;
+        if (data.payload.value === null || data.payload.value === undefined) this._comparison = undefined;
+        else {
+          const input = readComparisonInput({ ...data.payload.value, svg: "pending" });
+          const reference = toIconReference(data.payload.value.icon);
+          const icon = reference && this._allIcons.find((item) => item.name === reference.name && item.family === reference.family);
+          if (!icon) throw new Error("The comparison icon is no longer available");
+          const animation = input.animationId === "none" ? undefined : this._animations.get(input.animationId);
+          if (input.animationId !== "none" && !animation) throw new Error("The comparison animation is no longer available");
+          const snapshot = makeComparison(input, animation);
+          const { svg } = await withSvg(icon);
+          if (revision !== this._comparisonRevision) break;
+          if (!svg) throw new Error("The comparison icon could not be read");
+          this._comparison = {
+            ...snapshot,
+            svg,
+            icon: { ...icon, label: labelOf(icon), svg },
+            snippetAnimation: animation && { className: animation.className, faClass: animation.faClass },
+          };
+        }
+        this.menuAction("SetComparison", this._comparison);
         break;
       }
       case Action.COPY: {
@@ -761,6 +810,12 @@ export class IconsView implements vscode.WebviewViewProvider {
   public async saveContextIcon() {
     if (!this._view || !await this._view.webview.postMessage({ type: "SaveIcon" })) {
       vscode.window.showErrorMessage("Could not save the icon because the icon view is unavailable.");
+    }
+  }
+
+  public async compareContextIcon() {
+    if (!this._view || !await this._view.webview.postMessage({ type: "SelectForCompare" })) {
+      vscode.window.showErrorMessage("Could not compare the icon because the icon view is unavailable.");
     }
   }
 }

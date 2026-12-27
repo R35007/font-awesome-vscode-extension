@@ -1,14 +1,15 @@
 // The page of the Animations view, built from the same parts as the icon view. The extension sends the cards with their
 // CSS, already adjusted by the controls.
 import { createCardList } from "./cardList.js";
-import { createTooltip, tooltipDetails, tooltipCode, bindTooltip } from "./tooltip.js";
-import { debounce, showView, bindViewToggle, showCollapsed, bindCollapse, bindSearchRow, bindScrollToTop, bindIconSize } from "./toolbar.js";
+import { createTooltip, tooltipDetails, tooltipCode, bindTooltip, bindPreviewTooltips } from "./tooltip.js";
+import { debounce, showView, bindViewToggle, showCollapsed, bindCollapse, bindSearchRow, bindScrollToTop, bindIconSize, showResultCount } from "./toolbar.js";
 import { sanitize, normalize, sortBySearch, compareLabels } from "./search.js";
 import { createBadges } from "./badges.js";
 import { startLoader } from "./loader.js";
 import { enhanceSelect } from "./combobox.js";
 import { cleanSvg, setSvg } from "./sanitize.js";
 import { favoriteMarkup, showFavorite } from "./favorites.js";
+import { createComparison } from "./comparison.js";
 
 const stopLoader = startLoader();
 
@@ -49,6 +50,8 @@ let selectedIcon;
 let iconHover = true;
 let favorites = [];
 let recents = [];
+let contextPress = false;
+const comparison = createComparison(post, () => state.iconSize);
 
 const setState = (key, value) => {
   state[key] = value;
@@ -76,7 +79,7 @@ const createCard = (animation) => {
   card.ariaLabel = animation.label;
   card.setAttribute("aria-keyshortcuts", "F");
   card.dataset.animation = animation.id;
-  card.dataset.vscodeContext = JSON.stringify({ webviewSection: "animation", animationId: animation.id, preventDefaultContextMenuItems: true });
+  card.dataset.vscodeContext = JSON.stringify({ webviewSection: "animation", animationId: animation.id, comparisonCard: true, preventDefaultContextMenuItems: true });
   card.innerHTML = `<div class="icon"></div><div class="icon-name"></div>${favoriteMarkup}`;
   card.querySelector(".icon-name").textContent = animation.label;
   const svg = (state.useSelectedIcon && cleanSvg(selectedIcon?.svg)) || cleanSvg(animation.icon);
@@ -151,7 +154,7 @@ const refresh = (selectFirst, options) => {
     ...options,
     fallbackFocus: dom.search,
     before: () => {
-      dom.total.textContent = result.length;
+      showResultCount(dom.total, result.length, animations.length);
       if (result.length && !result.some(({ id }) => id === state.selectedId)) setState("selectedId", result[0].id);
       if (!selectFirst || !result[0]) return;
       document.documentElement.scrollTo({ top: 0, behavior: "instant" });
@@ -175,23 +178,37 @@ const setAnimations = (list) => {
   animations = list;
   renderCategoryOptions();
   // Constructed style sheets need no exception in the content security policy. One per animation, so a broken one stays alone.
-  document.adoptedStyleSheets = list.map(({ previewCss }) => {
+  document.adoptedStyleSheets = [comparison.sheet, ...list.map(({ previewCss }) => {
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(previewCss);
     return sheet;
-  });
+  })];
 };
 
 // ---------- Tooltip and card events ----------
 
-const showTooltip = (card) => {
-  const animation = findAnimation(card.dataset.animation);
+const showAnimationTooltip = (card, animation, size, animationLabel) => {
   if (!animation) return;
   const rows = [["Name", animation.id], ["Class", animation.className], ["Font Awesome", animation.faClass], ["Categories", animation.categories.join(", ")]];
+  if (size !== undefined) rows.push(["Size", `${size}px`]);
+  if (animationLabel) rows.push(["Animation", animationLabel]);
   tooltip.show(card, ...tooltipDetails(animation.label, rows), tooltipCode("CSS", animation.css));
 };
 
-const tips = bindTooltip({ list: dom.list, tooltip, showCard: showTooltip, isEnabled: () => iconHover });
+const showTooltip = (card) => showAnimationTooltip(card, findAnimation(card.dataset.animation));
+const group = document.getElementById("preview-group");
+const comparisonIcon = document.getElementById("comparison-icon");
+const tips = bindTooltip({ list: dom.list, tooltip, showCard: showTooltip, isEnabled: () => iconHover, additionalRoots: [group] });
+const syncPreviewTitles = bindPreviewTooltips({
+  tips, tooltip, current: dom.image, comparison: comparisonIcon,
+  isEnabled: () => iconHover,
+  showCurrent: (target) => showAnimationTooltip(target, selected(), state.iconSize, selected()?.label),
+  showComparison: (target) => {
+    const snapshot = comparison.snapshot;
+    if (snapshot?.animationDetails) showAnimationTooltip(target, snapshot.animationDetails, snapshot.size, snapshot.animationLabel);
+  },
+});
+document.getElementById("comparison-close").addEventListener("click", tips.hideTip);
 
 const cardOf = ({ target }) => target.closest?.(".icon-item");
 
@@ -240,6 +257,8 @@ const playPicked = (card) => {
   card.addEventListener("pointerleave", () => card.classList.remove("animation-card--picked"), { once: true });
 };
 dom.list.addEventListener("pointerdown", (event) => {
+  contextPress = event.button === 2;
+  if (contextPress) setTimeout(() => (contextPress = false));
   const card = cardOf(event);
   if (card && !event.target.closest(".fav-btn")) playPicked(card);
 });
@@ -248,7 +267,7 @@ dom.list.addEventListener("focusin", (event) => {
   const card = cardOf(event);
   if (!card) return;
   cardList.setTabStop(card);
-  select(card);
+  if (!contextPress) select(card);
   if (card.matches(":focus-visible")) tips.scheduleTip(card, 100);
 });
 dom.list.addEventListener("keydown", (event) => {
@@ -280,6 +299,7 @@ const showPreviewIcon = () => {
 };
 
 const showNames = () => {
+  dom.viewBtn.hidden = !state.showName;
   dom.list.classList.toggle("icons-list--icon-only", !state.showName);
 };
 
@@ -319,9 +339,40 @@ bindScrollToTop(dom.scrollToTop, dom.search, cardList);
 dom.editBtn.addEventListener("click", () => post("STATUS_ACTION", { key: "editAnimations" }));
 dom.image.addEventListener("pointerdown", () => playPicked(dom.image));
 dom.image.addEventListener("click", () => {
+  tips.hideTip();
   restart(dom.image);
   post("COPY_ANIMATION", { id: selected()?.id });
 });
+dom.image.addEventListener("contextmenu", tips.hideTip);
+comparisonIcon.addEventListener("pointerdown", () => playPicked(comparisonIcon));
+comparisonIcon.addEventListener("click", () => {
+  const id = comparison.snapshot?.animationDetails?.id;
+  if (!id) return;
+  tips.hideTip();
+  if (!findAnimation(id)) {
+    post("COPY_ANIMATION", { id });
+    return;
+  }
+  const card = [...dom.list.children].find((item) => item.dataset.animation === id);
+  if (card) select(card);
+  else {
+    setState("selectedId", id);
+    cardList.select(null);
+    showBadges();
+    showSelected();
+  }
+  restart(comparisonIcon);
+  post("COPY_ANIMATION", { id });
+});
+comparisonIcon.addEventListener("contextmenu", tips.hideTip);
+
+const showComparison = (value) => {
+  comparison.show(value);
+  comparisonIcon.dataset.vscodeContext = JSON.stringify({
+    webviewSection: "animation", animationId: value?.animationDetails?.id, preventDefaultContextMenuItems: true,
+  });
+  syncPreviewTitles();
+};
 
 // ---------- Controls ----------
 
@@ -330,6 +381,15 @@ const showPreviewMode = () => {
   const { classList } = document.documentElement;
   classList.toggle("animate-all", state.playAll);
   classList.toggle("pause-on-hover", state.pauseOnHover);
+};
+
+const showPreferences = () => {
+  document.documentElement.classList.toggle("no-view-transitions", !state.showTransitions);
+  if (!state.showTransitions) document.activeViewTransition?.skipTransition();
+  iconHover = state.showHover;
+  for (const card of dom.list.children) updateCardTitle(card, card.ariaLabel);
+  tips.setEnabled(iconHover);
+  syncPreviewTitles();
 };
 
 const showControls = () => {
@@ -373,6 +433,7 @@ const setIconSize = (size) => dom.list.style.setProperty("--icon-size", `${size}
 const showIconSize = bindIconSize(dom, (size) => {
   changeLayout(() => setIconSize(size));
   setState("iconSize", size);
+  comparison.resize();
 });
 
 window.matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", () => cardList.syncLayout());
@@ -396,11 +457,34 @@ window.addEventListener("message", ({ data }) => {
       dom.badges.hidden = !state.showCategoryBadge;
       setIconSize(state.iconSize);
       showIconSize(state.iconSize);
-      document.documentElement.classList.toggle("reduce-motion", !value.animationsEnabled);
+      showPreferences();
       showPreviewMode();
       setAnimations(value.animations);
       refresh(false);
+      showComparison(value.comparison);
       stopLoader();
+      break;
+    case "SelectForCompare": {
+      const animation = findAnimation(value);
+      if (!animation) {
+        post("COMPARISON_ERROR");
+        break;
+      }
+      const request = comparison.begin();
+      const svg = state.useSelectedIcon && cleanSvg(selectedIcon?.svg) ? selectedIcon.svg : animation.icon;
+      comparison.commit(request, {
+        svg,
+        label: animation.label,
+        size: state.iconSize,
+        inverted: state.isInverted,
+        animationId: animation.id,
+        controls: { ...state.controls },
+        pauseOnHover: state.pauseOnHover,
+      });
+      break;
+    }
+    case "SetComparison":
+      showComparison(value);
       break;
     case "UpdateAnimations":
       setAnimations(value);
@@ -434,20 +518,13 @@ window.addEventListener("message", ({ data }) => {
       break;
     case "UpdateState":
       Object.assign(state, value);
+      showPreferences();
       changeLayout(() => {
         showNames();
         dom.badges.hidden = !state.showCategoryBadge;
         showPreviewMode();
         refresh(false, { preserveFocus: true });
       });
-      break;
-    case "ToggleAnimations":
-      changeLayout(() => document.documentElement.classList.toggle("reduce-motion", !value));
-      break;
-    case "ToggleIconHover":
-      iconHover = value;
-      for (const card of dom.list.children) updateCardTitle(card, card.ariaLabel);
-      tips.setEnabled(value);
       break;
   }
 });

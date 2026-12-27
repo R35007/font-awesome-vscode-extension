@@ -3,6 +3,7 @@ import * as vscode from "vscode";
 import { IconSnippet } from "../enum.constants.modal";
 import { readIconSvgSync } from "../iconFiles";
 import { Animation, toPreviewCss } from "../animations";
+import { comparisonMarkup } from "../comparison";
 
 const ViewType = {
     Staggered: "staggered",
@@ -212,7 +213,7 @@ export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconS
     <div class="info-container">
       <div id="icon-options">
         <header class="icon-header">
-          <button type="button" id="selected-icon-image" class="selected-icon-image${isInverted ? " selected-icon-image--inverted" : ""}" title="click here to save icon" aria-label="Save icon"></button>
+          ${comparisonMarkup(`<button type="button" id="selected-icon-image" class="selected-icon-image${isInverted ? " selected-icon-image--inverted" : ""}" title="Copy or insert selected icon" aria-label="Copy or insert selected icon"></button>`)}
           <div class="header-controls">
             <div class="row filters">
               <div class="filter">
@@ -248,14 +249,14 @@ export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconS
       <div class="row search-container">
         <div class="search">
           <input type="search" id="search-icon-textbox" value="${escapeHtml(searchText)}" placeholder="Search Icons" aria-label="Search icons" autocomplete="off" spellcheck="false">
-          <output id="total-icons" for="search-icon-textbox"></output>
         </div>
         <button type="button" id="match-whole-word-btn" class="match-whole-word-btn" title="Match Whole Word" aria-label="Match whole word" aria-pressed="${!!matchWholeWord}">${WholeWordIcon}</button>
         <button type="button" id="view-toggle-btn" class="view-toggle-btn" data-current-view="${escapeHtml(viewType || ViewType.Staggered)}" title="Switch view" aria-label="Switch view"${showIconName ? "" : " hidden"}>${ViewTypeIcons}</button>
-        <select id="icon-animation" class="icon-animation" title="Icon animation" aria-label="Icon animation">${animationButton}</select>
         <button type="button" id="invert-bg-btn" class="invert-bg-btn" title="Invert Color" aria-label="Invert color" aria-pressed="${!!isInverted}">${InvertIcon}</button>
+        <select id="icon-animation" class="icon-animation" title="Icon animation" aria-label="Icon animation">${animationButton}</select>
         <button type="button" id="icon-options-toggle" class="icon-options-toggle" aria-controls="icon-options" aria-expanded="true" aria-label="Collapse options" title="Collapse options"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M4 10l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </div>
+      <output id="total-icons" class="search-results-count" for="search-icon-textbox"></output>
     </div>
     <ul id="icons-list" class="icons-list icons-list--${escapeHtml(viewType || ViewType.Staggered)}${isInverted ? " icons-list--inverted" : ""}${showIconName ? "" : " icons-list--icon-only"}" role="listbox" aria-label="Icons"></ul>
     <div id="empty-state" class="empty-state" role="status" hidden>

@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const os = require("node:os");
 const vm = require("node:vm");
 const test = require("node:test");
 const ts = require("typescript");
@@ -24,6 +25,7 @@ function fixture() {
   }
   const uri = (fsPath) => ({ fsPath, toString: () => fsPath });
   const vscode = {
+    EventEmitter: class { event() {} fire() {} },
     Uri: { file: uri, joinPath: (base, ...parts) => uri(path.join(base.fsPath, ...parts)) },
     FileSystemError,
     commands: { executeCommand: async (_, key, value) => contexts.set(key, value) },
@@ -42,10 +44,11 @@ function fixture() {
   };
   const cache = new Map();
   const stubs = {
-    "iconFiles.ts": { readIconSvgSync: () => svg },
+    "iconFiles.ts": { readIconSvgSync: () => svg, withSvg: async (icon) => ({ ...icon, svg }) },
     "Settings.ts": { Settings: { showAnimations: true, showIconHover: true } },
     "logger.ts": { logger: { error: (...args) => errors.push(args), warn: (...args) => errors.push(args) } },
     "utilities.ts": {
+      filterEnabledIcons: (icons) => icons,
       toIconReference: (value) => value && typeof value.name === "string" && typeof value.family === "string" ? { name: value.name, family: value.family } : undefined,
       iconReferenceKey: ({ family, name }) => `${family}\0${name}`,
       parseFavoritesFile: (text) => JSON.parse(text).favorites,
@@ -74,15 +77,463 @@ function fixture() {
   const recent = new Store(uri("animation-storage"), storage, "recentIcons", 20, undefined, "animations");
   const items = animations.parseAnimations(fs.readFileSync(path.join(root, "media", "animate.json"), "utf8")).animations;
   const catalog = { items, get: (id) => items.find((item) => item.id === id), onDidChange: () => ({ dispose() {} }), reload() { this.reloads = (this.reloads || 0) + 1; } };
-  const icons = { viewState: { iconSize: 32 }, onDidChangeViewState: () => ({ dispose() {} }), getSelectedIcon: async () => ({ name: "sample", label: "Sample", family: "test", svg }) };
+  const icons = { viewState: { iconSize: 32 }, onDidChangeViewState: () => ({ dispose() {} }), getSelectedIcon: async () => ({ name: "sample", label: "Sample", family: "test", svg }), updateAnimationFavorites(value) { this.animationFavorites = value; } };
   const View = load("src\\AnimationView_Sidebar\\index.ts").AnimationsView;
   const view = new View(uri(root), storage, catalog, icons, favorites, recent);
-  return { animations, load, vscode, storage, workspace, global, favorites, recent, view, items, catalog, messages, errors, contexts, files, uri };
+  return { animations, load, vscode, storage, workspace, global, favorites, recent, view, icons, items, catalog, messages, errors, contexts, files, uri, stubs };
 }
 
 module.exports = { fixture, root, svg };
 
 if (require.main === module) {
+  test("search reserves most of the row before showing optional buttons", () => {
+    const output = { exports: {} };
+    const button = () => {
+      const classes = new Set();
+      return { classes, classList: { add: (name) => classes.add(name), remove: (name) => classes.delete(name) }, getBoundingClientRect: () => ({ width: 32 }), contains: () => false };
+    };
+    const toggle = button();
+    const actions = Array.from({ length: 4 }, button);
+    const container = { clientWidth: 340, querySelectorAll: () => [toggle, ...actions], closest: () => ({}) };
+    const input = { closest: () => container };
+    let resize;
+    const code = require("esbuild").transformSync(fs.readFileSync(path.join(root, "media", "toolbar.js"), "utf8"), { format: "cjs" }).code;
+    vm.runInNewContext(code, {
+      module: output, exports: output.exports, require: () => ({}), document: {},
+      getComputedStyle: () => ({ minWidth: "112px", display: "block" }),
+      ResizeObserver: class { constructor(callback) { resize = callback; } observe() {} },
+      MutationObserver: class { observe() {} },
+    });
+    output.exports.bindSearchRow(input, toggle);
+    const check = () => {
+      const visibleButtons = actions.filter(({ classes }) => !classes.has("search-action--overflow")).length;
+      const searchWidth = container.clientWidth - 32 - visibleButtons * 32;
+      assert(searchWidth >= Math.min(container.clientWidth - 32, Math.max(112, container.clientWidth * 0.6)));
+      assert.equal(toggle.classes.size, 0);
+      return visibleButtons;
+    };
+    assert.equal(check(), 3);
+    container.clientWidth = 400;
+    resize();
+    assert.equal(check(), 4);
+    container.clientWidth = 140;
+    resize();
+    assert.equal(check(), 0);
+  });
+
+  test("search results show filtered and total counts or the unfiltered total", () => {
+    const output = { exports: {} };
+    const code = require("esbuild").transformSync(fs.readFileSync(path.join(root, "media", "toolbar.js"), "utf8"), { format: "cjs" }).code;
+    vm.runInNewContext(code, { module: output, exports: output.exports, require: () => ({}) });
+    const count = {};
+    for (const [filtered, total, expected] of [[41, 200, "Search results: 41 / 200"], [200, 200, "Total: 200"], [0, 200, "Search results: 0 / 200"], [0, 0, "Total: 0"]]) {
+      output.exports.showResultCount(count, filtered, total);
+      assert.equal(count.textContent, expected);
+    }
+  });
+
+  test("both view templates place the result count after the search row", () => {
+    const f = fixture();
+    const webview = { cspSource: "test", asWebviewUri: (uri) => uri.toString() };
+    const iconHtml = f.load("src\\IconView_Sidebar\\WebView.ts").default(webview, f.uri(root), [], {
+      iconFamily: "all", iconSize: 32, searchText: "", copySnippetAs: "svg", viewType: "grid", showIconName: true,
+    }, []);
+    const animationHtml = f.load("src\\AnimationView_Sidebar\\WebView.ts").getAnimationsView(webview, f.uri(root));
+    for (const html of [iconHtml, animationHtml]) {
+      assert.equal((html.match(/id="total-icons"/g) ?? []).length, 1);
+      assert.match(html, /<\/div>\s*<output id="total-icons" class="search-results-count" for="search-icon-textbox"><\/output>/);
+    }
+  });
+
+  test("narrow controls start collapsed but retain manual expansion until the breakpoint changes", () => {
+    const output = { exports: {} };
+    const media = { matches: true, addEventListener(_, listener) { this.change = listener; } };
+    const code = require("esbuild").transformSync(fs.readFileSync(path.join(root, "media", "toolbar.js"), "utf8"), { format: "cjs" }).code;
+    vm.runInNewContext(code, { module: output, exports: output.exports, require: () => ({}), matchMedia: () => media });
+    const attributes = {};
+    const toggle = {
+      setAttribute: (key, value) => { attributes[key] = value; },
+      getAttribute: (key) => attributes[key],
+      addEventListener(_, listener) { this.click = listener; },
+    };
+    const options = { hidden: false };
+    const { bindCollapse, showCollapsed } = output.exports;
+    bindCollapse(toggle, options);
+    assert.equal(options.hidden, true);
+    toggle.click();
+    assert.equal(options.hidden, false);
+    showCollapsed(toggle, options, false);
+    assert.equal(options.hidden, false);
+    media.matches = false;
+    media.change();
+    assert.equal(options.hidden, false);
+    media.matches = true;
+    media.change();
+    assert.equal(options.hidden, true);
+    toggle.click();
+    assert.equal(attributes["aria-expanded"], "true");
+  });
+
+  test("both views expose featured and alphabetical sorting directly in their title menu", () => {
+    const { commands, menus, submenus } = require("../package.json").contributes;
+    assert.equal(submenus?.some(({ id }) => id === "font-awesome.sort") ?? false, false);
+    const entries = menus["view/title"].filter(({ command }) => /(?:sortAnimations|SortBy)/.test(command ?? ""));
+    assert.equal(entries.length, 8);
+    assert(entries.every(({ command }) => /Sort By: (Featured|Alphabetical)$/.test(commands.find((item) => item.command === command).title)));
+  });
+
+  test("animation favorites synchronize with the icons dropdown and its persisted toggle", async () => {
+    const f = fixture();
+    const IconsView = f.load("src\\IconView_Sidebar\\index.ts").IconsView;
+    const view = new IconsView(f.uri(root), f.storage, f.favorites, f.recent, f.catalog, []);
+    const sent = [];
+    view._view = { webview: { postMessage: (message) => { sent.push(message); return Promise.resolve(true); } } };
+    f.view._icons = view;
+    await f.view.onDidReceiveMessage({ type: "SET_FAVORITES", payload: { value: ["spin"] } });
+    assert.deepEqual(sent.at(-1).value, { ids: ["spin"], only: false });
+    await view.setFavoriteAnimationsOnly(true);
+    assert.equal(f.global.get("favoriteAnimationsOnly"), true);
+    assert.equal(f.contexts.get("favoriteAnimationsOnly"), true);
+    assert.deepEqual(sent.at(-1).value, { ids: ["spin"], only: true });
+    await f.view.clearCollection(true);
+    assert.deepEqual(sent.at(-1).value, { ids: [], only: true });
+    await view.setFavoriteAnimationsOnly(false);
+    assert.equal(sent.at(-1).value.only, false);
+  });
+
+  test("favorite animation filtering preserves the current animation and supplies a disabled empty hint", () => {
+    class Element {
+      constructor() { this.children = []; this.dataset = {}; this.style = {}; }
+      append(...items) { this.children.push(...items); }
+      setAttribute() {}
+    }
+    class Option extends Element {
+      constructor(label = "", value = "") { super(); this.label = label; this.value = value; }
+    }
+    const button = new Element();
+    const select = new Element();
+    select.querySelector = () => button;
+    select.replaceChildren = (...children) => { select.children = children; };
+    const document = {
+      getElementById: () => select,
+      createElement: (tag) => tag === "option" ? new Option() : new Element(),
+      adoptedStyleSheets: [],
+      documentElement: { dataset: {} },
+    };
+    const viewState = { iconAnimation: "spin", favoriteAnimationsOnly: false };
+    const output = { exports: {} };
+    const code = require("esbuild").transformSync(fs.readFileSync(path.join(root, "media", "animations.js"), "utf8"), { format: "cjs" }).code;
+    vm.runInNewContext(code, {
+      module: output, exports: output.exports, document, HTMLOptionElement: Option, Option,
+      CSSStyleSheet: class { replaceSync(value) { this.value = value; } },
+      require: (name) => name.includes("state") ? { viewState } : { cleanSvg: () => null },
+    });
+    const { setAnimations, setAnimationFavorites, selectedAnimation } = output.exports;
+    setAnimations([{ id: "none", label: "No Animation" }, { id: "spin", label: "Spin", previewCss: "spin-css" }, { id: "beat", label: "Beat" }]);
+    setAnimationFavorites(["beat"], true);
+    assert.deepEqual(select.children.filter((option) => option instanceof Option && !option.hidden).map((option) => option.value), ["none", "beat"]);
+    assert.equal(select.children.find((option) => option.value === "spin").hidden, true);
+    assert.equal(select.value, "spin");
+    assert.equal(selectedAnimation().id, "spin");
+    setAnimationFavorites([], true);
+    const hint = select.children.find((option) => option.disabled);
+    assert.match(hint.label, /favorite animations.*Animations view/i);
+    assert.equal(select.value, "spin");
+    setAnimationFavorites([], false);
+    assert.equal(select.children.find((option) => option.value === "spin").hidden, undefined);
+  });
+
+  test("newer card renders supersede delayed category transitions", () => {
+    const output = { exports: {} };
+    const pending = [];
+    const document = {
+      addEventListener() {}, querySelector: () => null,
+      createDocumentFragment: () => ({ append() {} }),
+      documentElement: { scrollTo() {} },
+      startViewTransition: (update) => {
+        const transition = { update, skipped: false, skipTransition() { this.skipped = true; }, ready: Promise.resolve(), finished: new Promise(() => {}) };
+        pending.push(transition);
+        return transition;
+      },
+    };
+    const window = { addEventListener() {}, innerHeight: 700, scrollY: 0 };
+    const code = require("esbuild").transformSync(fs.readFileSync(path.join(root, "media", "cardList.js"), "utf8"), { format: "cjs" }).code;
+    vm.runInNewContext(code, {
+      module: output, exports: output.exports, document, window,
+      require: () => ({ reducedMotion: () => false }),
+      getComputedStyle: () => ({ display: "block", getPropertyValue: () => "" }),
+      IntersectionObserver: class { observe() {} disconnect() {} },
+      ResizeObserver: class { observe() {} },
+    });
+    const list = { clientWidth: 100, className: "", children: [], style: {}, classList: { add() {}, remove() {} }, replaceChildren() {}, append() {} };
+    const cards = output.exports.createCardList({ list, tooltip: { hide() {} } });
+    const applied = [];
+    cards.render([], { after: () => applied.push("initial") });
+    cards.render([], { after: () => applied.push("old") });
+    cards.render([], { after: () => applied.push("new") });
+    assert.equal(pending[0].skipped, true);
+    pending[1].update();
+    pending[0].update();
+    assert.deepEqual(applied, ["initial", "new"]);
+    cards.render([], { after: () => applied.push("stale") });
+    cards.render([], { animate: false, after: () => applied.push("direct") });
+    pending[2].update();
+    assert.deepEqual(applied, ["initial", "new", "direct"]);
+  });
+
+  test("selecting a preview outside the filtered cards clears the old card selection", () => {
+    const output = { exports: {} };
+    const code = require("esbuild").transformSync(fs.readFileSync(path.join(root, "media", "cardList.js"), "utf8"), { format: "cjs" }).code;
+    const document = { addEventListener() {}, querySelector: () => null };
+    const window = { addEventListener() {}, innerHeight: 700 };
+    vm.runInNewContext(code, {
+      module: output, exports: output.exports, document, window,
+      require: () => ({ reducedMotion: () => true }),
+      IntersectionObserver: class { observe() {} disconnect() {} },
+      ResizeObserver: class { observe() {} },
+    });
+    const list = { clientWidth: 100 };
+    const cards = output.exports.createCardList({ list });
+    const selected = new Set();
+    const attributes = {};
+    const card = {
+      classList: { add: (value) => selected.add(value), remove: (value) => selected.delete(value) },
+      setAttribute: (name, value) => { attributes[name] = value; },
+    };
+    cards.select(card);
+    assert(selected.has("selected"));
+    cards.select(null);
+    assert(!selected.has("selected"));
+    assert.equal(attributes["aria-selected"], "false");
+    cards.select(card);
+    assert(selected.has("selected"));
+    assert.equal(attributes["aria-selected"], "true");
+  });
+
+  test("comparison context actions are card-only and ordered before copy actions", () => {
+    const manifest = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+    const entries = manifest.contributes.menus["webview/context"];
+    const compare = entries.filter(({ command }) => command === "font-awesome.selectForCompare");
+    const save = entries.find(({ command }) => command === "font-awesome.saveIcon");
+    assert.equal(compare.length, 2);
+    assert(compare.every(({ when }) => when.includes("comparisonCard")));
+    assert(compare.some(({ when, group }) => when.includes("icons-view") && group === "1_save@2"));
+    assert(compare.some(({ when, group }) => when.includes("animations-view") && group === "1_save@1"));
+    assert.equal(save.group, "1_save@1");
+  });
+
+  test("editing animations adds new defaults without overwriting existing or unsaved entries", async () => {
+    const f = fixture();
+    const catalog = JSON.parse(fs.readFileSync(path.join(root, "media", "animate.json"), "utf8"));
+    const complete = JSON.parse(f.animations.addMissingDefaults('{"spin":{"hidden":true}}', catalog));
+    assert.deepEqual(complete.spin, { hidden: true });
+    assert.deepEqual(Object.keys(complete).sort(), Object.keys(catalog).sort());
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), "fa-animations-"));
+    try {
+      const defaultsFile = path.join(directory, "defaults.json");
+      const userDir = path.join(directory, "user");
+      fs.mkdirSync(userDir);
+      const userFile = path.join(userDir, "animate.json");
+      const entry = (value) => ({ css: { ".animate-demo": { animation: value } } });
+      const defaults = { demo: entry("new 1s"), added: entry("added 1s"), hidden: entry("hidden 1s") };
+      fs.writeFileSync(defaultsFile, JSON.stringify(defaults));
+      const disk = JSON.stringify({ demo: entry("custom 1s"), hidden: { hidden: true } }, null, 2);
+      fs.writeFileSync(userFile, disk);
+      let text = disk.replace("custom 1s", "unsaved 2s");
+      const document = { uri: f.uri(userFile), isDirty: true, getText: () => text, positionAt: (offset) => offset };
+      let shown;
+      let edits = 0;
+      f.vscode.Range = class { constructor(start, end) { this.start = start; this.end = end; } };
+      f.vscode.WorkspaceEdit = class { replace(uri, range, replacement) { this.replacement = replacement; } };
+      f.vscode.workspace.openTextDocument = async () => document;
+      f.vscode.workspace.applyEdit = async (edit) => { edits++; text = edit.replacement; return true; };
+      f.vscode.window.showTextDocument = async (doc, options) => { shown = { doc, options }; };
+      f.vscode.window.showWarningMessage = async () => undefined;
+      const store = new f.animations.AnimationStore(defaultsFile, f.uri(userDir));
+      await store.edit("added");
+      assert.deepEqual(JSON.parse(text), { demo: entry("unsaved 2s"), hidden: { hidden: true }, added: defaults.added });
+      assert.equal(fs.readFileSync(userFile, "utf8"), disk);
+      assert.equal(shown.options.selection.start, text.indexOf('"added"'));
+      await store.edit();
+      assert.equal(edits, 1);
+      defaults.demo.categories = ["attention"];
+      defaults.demo.keywords = ["pulse", "beat"];
+      fs.writeFileSync(defaultsFile, JSON.stringify(defaults));
+      await store.edit();
+      assert.deepEqual(JSON.parse(text).demo, { ...entry("unsaved 2s"), categories: ["attention"], keywords: ["pulse", "beat"] });
+      await store.edit();
+      assert.equal(edits, 2);
+      document.isDirty = false;
+      fs.writeFileSync(userFile, JSON.stringify({ demo: { ...entry("disk 3s"), categories: [], keywords: ["custom"] }, added: defaults.added, hidden: { hidden: true } }));
+      await store.edit();
+      assert.equal(JSON.parse(text).demo.css[".animate-demo"].animation, "disk 3s");
+      assert.deepEqual(JSON.parse(text).demo.categories, []);
+      assert.deepEqual(JSON.parse(text).demo.keywords, ["custom"]);
+      document.isDirty = true;
+      text = "{ invalid";
+      await store.edit();
+      assert.equal(text, "{ invalid");
+      assert(f.errors.some((error) => typeof error === "string" && error.includes("Could not add missing default animations")));
+      assert.equal(shown.doc, document);
+      text = disk;
+      f.vscode.workspace.applyEdit = async () => false;
+      await store.edit();
+      assert.equal(text, disk);
+      assert(f.errors.some((error) => typeof error === "string" && error.includes("document could not be updated")));
+    } finally {
+      fs.rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  test("missing animation metadata is backfilled without replacing explicit metadata or hidden entries", () => {
+    const { animations } = fixture();
+    const defaults = { demo: { categories: ["attention"], keywords: ["beat"] }, hidden: { categories: ["exit"], keywords: ["hide"] } };
+    const source = '{"demo": { "css": {}, "keywords": [] }, "hidden": {"hidden": true}}';
+    const result = animations.addMissingDefaults(source, defaults);
+    assert.deepEqual(JSON.parse(result), { demo: { categories: ["attention"], css: {}, keywords: [] }, hidden: { hidden: true } });
+    assert.equal(animations.addMissingDefaults(result, defaults), result);
+  });
+
+  test("icon comparison keeps the newest request and survives webview recreation while loading", async () => {
+    const f = fixture();
+    const pending = new Map();
+    f.stubs["iconFiles.ts"].withSvg = (icon) => new Promise((resolve) => pending.set(icon.name, resolve));
+    const IconsView = f.load("src\\IconView_Sidebar\\index.ts").IconsView;
+    const icons = ["first", "second"].map((name) => ({ name, family: "test", categories: ["shapes"], keywords: [] }));
+    const view = new IconsView(f.uri(root), f.storage, f.favorites, f.recent, f.catalog, icons);
+    const sent = [];
+    view._view = { webview: { postMessage: (message) => { sent.push(message); return Promise.resolve(true); } } };
+    const input = (name) => ({ icon: { name, family: "test" }, label: name, size: 32, inverted: false, animationId: "none", pauseOnHover: false });
+    const first = view.onDidReceiveMessage({ type: "SET_COMPARISON", payload: { value: input("first") } });
+    const second = view.onDidReceiveMessage({ type: "SET_COMPARISON", payload: { value: input("second") } });
+    pending.get("second")({ ...icons[1], svg });
+    await second;
+    pending.get("first")({ ...icons[0], svg });
+    await first;
+    assert.equal(view._comparison.label, "second");
+    assert.deepEqual(view._comparison.icon.categories, ["shapes"]);
+    assert.equal(view._comparison.icon.svg, svg);
+    assert.equal(sent.at(-1).value.label, "second");
+
+    const loading = view.onDidReceiveMessage({ type: "SET_COMPARISON", payload: { value: input("first") } });
+    view._view = { webview: { postMessage: (message) => { sent.push(message); return Promise.resolve(true); } } };
+    pending.get("first")({ ...icons[0], svg });
+    await loading;
+    assert.equal(sent.at(-1).value.label, "first");
+    const cancelled = view.onDidReceiveMessage({ type: "SET_COMPARISON", payload: { value: input("second") } });
+    await view.onDidReceiveMessage({ type: "SET_COMPARISON", payload: { value: null } });
+    pending.get("second")({ ...icons[1], svg });
+    await cancelled;
+    assert.equal(view._comparison, undefined);
+  });
+
+  test("comparison snapshots preserve animation settings and are isolated from later changes", async () => {
+    const f = fixture();
+    const sent = [];
+    f.view._view = { webview: { postMessage: (message) => { sent.push(message); return Promise.resolve(true); } } };
+    const input = {
+      svg, label: "Spin", size: 48, inverted: true, animationId: "spin",
+      controls: { duration: 2, direction: "reverse" }, pauseOnHover: true,
+    };
+    await f.view.onDidReceiveMessage({ type: "SET_COMPARISON", payload: { value: input } });
+    const snapshot = sent.at(-1).value;
+    assert.equal(snapshot.size, 48);
+    assert.equal(snapshot.animationLabel, "Spin");
+    assert.equal(snapshot.inverted, true);
+    assert.equal(snapshot.pauseOnHover, true);
+    assert.equal(snapshot.animationDetails.id, "spin");
+    assert.match(snapshot.animationDetails.css, /animation-duration:\s*2s/);
+    assert.match(snapshot.previewCss, /html \.comparison-icon > svg/);
+    assert.match(snapshot.previewCss, /comparison-/);
+    assert.match(snapshot.previewCss, /animation-duration:\s*2s/);
+    assert.match(snapshot.previewCss, /animation-direction:\s*reverse/);
+    assert.doesNotMatch(snapshot.previewCss, /\.selected-icon-image/);
+
+    await f.view.setState("controls", { duration: 5 });
+    assert.equal(f.view._comparison.previewCss, snapshot.previewCss);
+    assert.equal(f.view._comparison.animationLabel, "Spin");
+    await f.view.onDidReceiveMessage({ type: "WEBVIEW_READY" });
+    assert.equal(sent.findLast(({ type }) => type === "Init").value.comparison, snapshot);
+    assert.equal(f.workspace.values.has("animationsView.comparison"), false);
+    assert.equal(f.global.values.has("animationsView.comparison"), false);
+
+    await f.view.onDidReceiveMessage({ type: "SET_COMPARISON", payload: { value: null } });
+    assert.equal(f.view._comparison, undefined);
+    assert.equal(sent.at(-1).value, undefined);
+  });
+
+  test("comparison input rejects invalid sizes and supports a static snapshot", () => {
+    const { load } = fixture();
+    const { readComparisonInput, makeComparison } = load("src\\comparison.ts");
+    const input = { svg, label: "Icon", size: 32, inverted: false, animationId: "none", pauseOnHover: false };
+    const snapshot = makeComparison(readComparisonInput(input));
+    assert.equal(snapshot.previewCss, "");
+    assert.equal(snapshot.animationLabel, "No Animation");
+    assert.throws(() => readComparisonInput({ ...input, size: 151 }), /Invalid comparison/);
+    assert.throws(() => readComparisonInput({ ...input, svg: "" }), /Invalid comparison/);
+  });
+
+  test("comparison sizes scale together and closing invalidates pending selections", async () => {
+    const classes = () => ({ toggle() {} });
+    const style = () => ({ values: {}, setProperty(key, value) { this.values[key] = value; } });
+    const header = { classList: classes() };
+    const group = { clientWidth: 128, style: style(), closest: () => header };
+    let finishAnimation;
+    let reduced = true;
+    const preview = {
+      classList: classes(), setAttribute() {},
+      animate: () => ({ finished: new Promise((resolve) => { finishAnimation = resolve; }), cancel() {} }),
+    };
+    const icon = { style: style(), setAttribute() {} };
+    const close = { addEventListener(_, handler) { this.click = handler; } };
+    const current = { getAttribute: () => "Save icon", setAttribute() {}, getClientRects: () => [], focus() {} };
+    const fallback = { focus() { this.focused = true; } };
+    const elements = { "preview-group": group, "comparison-preview": preview, "comparison-icon": icon, "comparison-close": close, "selected-icon-image": current, "icon-options-toggle": fallback };
+    const document = { adoptedStyleSheets: [], getElementById: (id) => elements[id] };
+    const output = { exports: {} };
+    const code = require("esbuild").transformSync(fs.readFileSync(path.join(root, "media", "comparison.js"), "utf8"), { format: "cjs" }).code;
+    vm.runInNewContext(code, {
+      module: output, exports: output.exports, document,
+      require: (name) => name === "./motion.js" ? { reducedMotion: () => reduced } : { setSvg(element, markup) { element.svg = markup; } },
+      CSSStyleSheet: class { replaceSync(value) { this.css = value; } },
+      ResizeObserver: class { observe() {} },
+    });
+    const messages = [];
+    const comparison = output.exports.createComparison((type, payload) => messages.push({ type, payload }), () => 60);
+    comparison.show({ svg, label: "Pinned", size: 150, inverted: true, pauseOnHover: false, previewSpace: 1.45, previewCss: "" });
+    assert.equal(parseFloat(group.style.values["--comparison-pinned-size"]), 44);
+    assert.equal(parseFloat(group.style.values["--comparison-current-size"]), 17.6);
+    const first = comparison.begin();
+    const second = comparison.begin();
+    comparison.commit(first, { label: "old" });
+    comparison.commit(second, { label: "new" });
+    close.click();
+    comparison.commit(second, { label: "late" });
+    assert.equal(messages.length, 2);
+    assert.equal(messages[0].payload.value.label, "new");
+    assert.equal(messages[1].payload.value, null);
+    assert.equal(preview.hidden, true);
+    assert.equal(fallback.focused, true);
+
+    reduced = false;
+    const snapshot = { svg, label: "Pinned", size: 60, inverted: false, pauseOnHover: false, previewSpace: 1.45, previewCss: "" };
+    comparison.show(snapshot);
+    close.click();
+    comparison.show(undefined);
+    assert.equal(preview.hidden, false);
+    assert.equal(close.disabled, true);
+    comparison.show({ ...snapshot, label: "Replacement" });
+    finishAnimation();
+    await Promise.resolve();
+    assert.equal(preview.hidden, false);
+    assert.equal(comparison.snapshot.label, "Replacement");
+    close.click();
+    finishAnimation();
+    await Promise.resolve();
+    assert.equal(preview.hidden, true);
+    assert.equal(close.disabled, false);
+  });
+
   test("keywords normalize, diagnose invalid values, and inherit without replacing explicit metadata", () => {
     const { animations } = fixture();
     const entry = { className: "", css: { ".animate-demo": { animation: "demo 1s" } }, keywords: ["Rotate", " rotate ", "", 9] };
@@ -99,6 +550,13 @@ if (require.main === module) {
 
   test("all catalog entries have meaningful keywords and retain previewable CSS", () => {
     const { items, animations } = fixture();
+    const catalog = JSON.parse(fs.readFileSync(path.join(root, "media", "animate.json"), "utf8"));
+    for (const [id, entry] of Object.entries(catalog)) {
+      for (const field of ["categories", "keywords"]) {
+        assert(Array.isArray(entry[field]) && entry[field].length > 0, `${id}: missing ${field}`);
+        assert(entry[field].every((value) => typeof value === "string" && value.trim()), `${id}: invalid ${field}`);
+      }
+    }
     for (const item of items) {
       assert(item.keywords.length >= 3, item.id);
       assert(animations.toPreviewCss(item), item.id);
@@ -186,6 +644,37 @@ if (require.main === module) {
     assert(!card.previewCss.includes('.selected-icon-image[data-animation="fade"]'));
   });
 
+  test("animation title filters match icon-view artwork and fill only while active", async () => {
+    const f = fixture();
+    const { commands, menus } = require("../package.json").contributes;
+    const iconOf = (id) => commands.find(({ command }) => command === `font-awesome.${id}`).icon;
+    for (const [animation, icon] of [
+      ["toggleAnimationFavorites", "showOnlyFavoriteIcons"],
+      ["hideAnimationFavorites", "showAllIcons"],
+      ["toggleAnimationRecents", "showRecentIcons"],
+      ["hideAnimationRecents", "hideRecentIcons"],
+    ]) {
+      assert.deepEqual(iconOf(animation), iconOf(icon));
+      const artwork = iconOf(animation);
+      if (typeof artwork === "object") {
+        for (const file of Object.values(artwork)) assert(fs.existsSync(path.join(root, file)));
+      }
+    }
+    const entries = menus["view/title"].filter(({ command }) =>
+      /font-awesome\.(?:toggle|hide)Animation(?:Favorites|Recents)$/.test(command));
+    const visible = () => entries.filter(({ when }) => {
+      const key = when.includes("showOnlyFavoriteAnimations") ? "showOnlyFavoriteAnimations" : "showOnlyRecentAnimations";
+      return when.includes(`!${key}`) ? !f.contexts.get(key) : f.contexts.get(key);
+    }).map(({ command }) => command.replace("font-awesome.", "")).sort();
+    assert.deepEqual(visible(), ["toggleAnimationFavorites", "toggleAnimationRecents"]);
+    await f.view.toggleCollection("showOnlyFavorites");
+    assert.deepEqual(visible(), ["hideAnimationFavorites", "toggleAnimationRecents"]);
+    await f.view.toggleCollection("showOnlyRecents");
+    assert.deepEqual(visible(), ["hideAnimationRecents", "toggleAnimationFavorites"]);
+    await f.view.toggleCollection("showOnlyRecents");
+    assert.deepEqual(visible(), ["toggleAnimationFavorites", "toggleAnimationRecents"]);
+  });
+
   test("animation size persists independently, survives refresh, and rejects invalid values", async () => {
     const f = fixture();
     await f.storage.setValue("iconSize", 48);
@@ -198,6 +687,29 @@ if (require.main === module) {
       await assert.rejects(f.view.setState("iconSize", value), /Invalid animation/);
     }
     assert.equal(f.view.state.iconSize, 72);
+  });
+
+  test("animation sort menu checks exactly the selected option and restores it", async () => {
+    const f = fixture();
+    const { commands, menus } = require("../package.json").contributes;
+    const entries = menus["view/title"].filter(({ command, when }) => command?.startsWith("font-awesome.sortAnimations") && when.includes("font-awesome.animations-view"));
+    const title = (command) => commands.find((item) => item.command === command).title;
+    const visible = () => entries.filter(({ when }) =>
+      when.endsWith("!animationSortByFeature") ? !f.contexts.get("animationSortByFeature") : f.contexts.get("animationSortByFeature"));
+    const check = (selected) => {
+      const options = visible();
+      assert.equal(options.length, 2);
+      assert.deepEqual(options.filter(({ command }) => title(command).startsWith("✓")).map(({ command }) => command), [selected]);
+    };
+
+    check("font-awesome.sortAnimationsByFeatureChecked");
+    await f.view.setOption("sortByFeature", false);
+    check("font-awesome.sortAnimationsAlphabeticallyChecked");
+    await f.view.init();
+    check("font-awesome.sortAnimationsAlphabeticallyChecked");
+    await f.view.setOption("sortByFeature", true);
+    check("font-awesome.sortAnimationsByFeatureChecked");
+    assert.equal(f.global.get("animationsView.sortByFeature"), true);
   });
 
   test("playback menu titles show a tick only while their independent option is enabled", async () => {
@@ -215,14 +727,65 @@ if (require.main === module) {
       const visible = () => entries.filter((item) => item.when.endsWith(`!${context}`) ? !f.contexts.get(context) : f.contexts.get(context));
       assert(entries.every((item) => item.group.startsWith("a@")));
       assert.equal(visible().length, 1);
-      assert.equal(visible()[0].command, command);
-      await f.view.togglePlayback(key);
-      assert.equal(f.contexts.get(context), true);
-      assert.equal(visible().length, 1);
       assert.equal(visible()[0].command, checkedCommand);
-      await f.view.setOption(key, false);
+      await f.view.togglePlayback(key);
       assert.equal(f.contexts.get(context), false);
+      assert.equal(visible().length, 1);
       assert.equal(visible()[0].command, command);
+      await f.view.setOption(key, true);
+      assert.equal(f.contexts.get(context), true);
+      assert.equal(visible()[0].command, checkedCommand);
+    }
+  });
+
+  test("new playback defaults and view preferences persist independently", async () => {
+    const f = fixture();
+    const { commands, menus } = require("../package.json").contributes;
+    for (const [key, context, on, off] of [
+      ["showTransitions", "animationShowTransitions", "showAnimationTransitions", "hideAnimationTransitions"],
+      ["showHover", "animationShowHover", "showAnimationHover", "hideAnimationHover"],
+    ]) {
+      const entries = menus["view/title"].filter(({ command }) => command === `font-awesome.${on}` || command === `font-awesome.${off}`);
+      const visible = () => entries.filter(({ when }) => when.endsWith(`!${context}`) ? !f.contexts.get(context) : f.contexts.get(context));
+      assert.equal(visible().length, 1);
+      assert.equal(visible()[0].command, `font-awesome.${off}`);
+      assert.equal(commands.find(({ command }) => command === visible()[0].command).title.startsWith("✓"), key !== "showTransitions");
+      await f.view.setOption(key, false);
+      assert.equal(visible().length, 1);
+      assert.equal(visible()[0].command, `font-awesome.${on}`);
+      assert.equal(commands.find(({ command }) => command === visible()[0].command).title.startsWith("✓"), key === "showTransitions");
+    }
+    await f.view.init();
+    assert.equal(f.view.state.playAll, true);
+    assert.equal(f.view.state.pauseOnHover, true);
+    await f.view.setOption("showTransitions", false);
+    await f.view.setOption("showHover", false);
+    assert.equal(f.view.state.playAll, true);
+    assert.equal(f.view.state.pauseOnHover, true);
+    assert.equal(f.contexts.get("animationShowTransitions"), false);
+    assert.equal(f.contexts.get("animationShowHover"), false);
+    assert(f.view.getCards().find(({ id }) => id === "spin").previewCss.includes("animation"));
+    await f.view.setOption("playAll", false);
+    await f.view.setOption("pauseOnHover", false);
+    await f.view.init();
+    assert.equal(f.view.state.playAll, false);
+    assert.equal(f.view.state.pauseOnHover, false);
+  });
+
+  test("reduced motion menu checkmarks correspond to disabled transitions in both views", () => {
+    const { commands, menus } = require("../package.json").contributes;
+    for (const [view, context, show, hide] of [
+      ["icons-view", "showAnimations", "showAnimations", "hideAnimations"],
+      ["animations-view", "animationShowTransitions", "showAnimationTransitions", "hideAnimationTransitions"],
+    ]) {
+      for (const [command, enabled] of [[show, false], [hide, true]]) {
+        const id = `font-awesome.${command}`;
+        const title = commands.find((entry) => entry.command === id).title;
+        const menu = menus["view/title"].find((entry) => entry.command === id && entry.when.includes(view));
+        assert(title.includes("Prefere Reduce Motion"));
+        assert.equal(title.startsWith("✓"), !enabled);
+        assert(menu.when.endsWith(`${enabled ? "" : "!"}${context}`));
+      }
     }
   });
 }

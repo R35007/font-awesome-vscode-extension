@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 import { CONTROL_CHOICES, TIME_LIMITS } from "../animations";
+import { comparisonMarkup } from "../comparison";
 import { InvertIcon, ViewTypeIcons, WholeWordIcon, escapeHtml, getLoaderMarkup, svg } from "../IconView_Sidebar/WebView";
 
 const SELECTED_ICON = svg("", "0 0 16 16", "M1 1h5v2H3v3H1zm9 0h5v5h-2V3h-3zM1 10h2v3h3v2H1zm12 0h2v5h-5v-2h3zM8 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6z");
@@ -42,7 +43,7 @@ export const getAnimationsView = (webview: vscode.Webview, extensionUri: vscode.
     <div class="info-container">
       <div id="icon-options">
         <div class="icon-header">
-          <button type="button" id="selected-icon-image" class="selected-icon-image" title="Copy animation CSS" aria-label="Copy selected animation CSS"></button>
+          ${comparisonMarkup('<button type="button" id="selected-icon-image" class="selected-icon-image" title="Copy animation CSS" aria-label="Copy selected animation CSS"></button>')}
           <div class="header-controls">
           <div class="animation-controls" role="group" aria-label="Animation controls">
             <div class="animation-control filter">
@@ -76,7 +77,6 @@ export const getAnimationsView = (webview: vscode.Webview, extensionUri: vscode.
       <div class="row search-container">
         <div class="search">
           <input type="search" id="search-icon-textbox" placeholder="Search" aria-label="Search animations" autocomplete="off" spellcheck="false">
-          <output id="total-icons" for="search-icon-textbox"></output>
         </div>
         <button type="button" id="match-whole-word-btn" class="match-whole-word-btn" title="Match Whole Word" aria-label="Match whole word" aria-pressed="false">${WholeWordIcon}</button>
         <button type="button" id="view-toggle-btn" class="view-toggle-btn" data-current-view="grid" title="Switch view" aria-label="Switch view">${ViewTypeIcons}</button>
@@ -84,6 +84,7 @@ export const getAnimationsView = (webview: vscode.Webview, extensionUri: vscode.
         <button type="button" id="preview-icon-btn" class="match-whole-word-btn preview-icon-btn" title="Preview on the selected icon" aria-label="Preview on the selected icon" aria-pressed="false">${SELECTED_ICON}</button>
         <button type="button" id="icon-options-toggle" class="icon-options-toggle" aria-controls="icon-options" aria-expanded="true" aria-label="Collapse options" title="Collapse options"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M4 10l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </div>
+      <output id="total-icons" class="search-results-count" for="search-icon-textbox"></output>
     </div>
     <ul id="icons-list" class="icons-list icons-list--grid" role="listbox" aria-label="Animations"></ul>
     <div id="empty-state" class="empty-state" role="status" hidden>

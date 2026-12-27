@@ -44,17 +44,20 @@ export async function activate(context: vscode.ExtensionContext) {
     const animationFavorites = new IconCollectionStore(animationDirectory, storage, "favorites", Infinity, context.globalState, "animations");
     const animationRecents = new IconCollectionStore(animationDirectory, storage, "recentIcons", 20, undefined, "animations");
     await Promise.all([animationFavorites.init(), animationRecents.init()]);
+    iconsView.updateAnimationFavorites(animationFavorites.items.map(({ name }) => name));
     context.subscriptions.push(animationFavorites, animationRecents);
     const animationsView = new AnimationsView(context.extensionUri, storage, animations, iconsView, animationFavorites, animationRecents);
     await animationsView.init();
     pendingFlush = async () => { await Promise.all([iconsView.flushCollections(), animationsView.flushCollections()]); };
     // The context menu passes the data of the card that was clicked.
-    type AnimationContext = { animationId?: string } | undefined;
+    type AnimationContext = { animationId?: string; webviewSection?: string } | undefined;
     context.subscriptions.push(
         animationsView,
         vscode.window.registerWebviewViewProvider(AnimationsView.viewType, animationsView, { webviewOptions: { retainContextWhenHidden: true } }),
         vscode.commands.registerCommand(Commands.COPY_ANIMATION, (card: AnimationContext) => animationsView.copy(card?.animationId)),
         vscode.commands.registerCommand(Commands.EDIT_ANIMATION, (card: AnimationContext) => animations.edit(card?.animationId)),
+        vscode.commands.registerCommand(Commands.SELECT_FOR_COMPARE, (card: AnimationContext) =>
+            card?.webviewSection === "animation" ? animationsView.compare(card.animationId) : iconsView.compareContextIcon()),
         vscode.commands.registerCommand(Commands.CLEAR_ANIMATION_FILTERS, () => animationsView.clearFilters()),
         vscode.commands.registerCommand(Commands.SHOW_ANIMATION_NAME, () => animationsView.setOption("showName", true)),
         vscode.commands.registerCommand(Commands.HIDE_ANIMATION_NAME, () => animationsView.setOption("showName", false)),
@@ -62,15 +65,23 @@ export async function activate(context: vscode.ExtensionContext) {
         vscode.commands.registerCommand(Commands.HIDE_ANIMATION_CATEGORY_BADGE, () => animationsView.setOption("showCategoryBadge", false)),
         vscode.commands.registerCommand(Commands.REFRESH_ANIMATIONS_VIEW, () => animationsView.refreshView()),
         vscode.commands.registerCommand(Commands.TOGGLE_ANIMATION_FAVORITES, () => animationsView.toggleCollection("showOnlyFavorites")),
+        vscode.commands.registerCommand(Commands.HIDE_ANIMATION_FAVORITES, () => animationsView.toggleCollection("showOnlyFavorites")),
         vscode.commands.registerCommand(Commands.TOGGLE_ANIMATION_RECENTS, () => animationsView.toggleCollection("showOnlyRecents")),
+        vscode.commands.registerCommand(Commands.HIDE_ANIMATION_RECENTS, () => animationsView.toggleCollection("showOnlyRecents")),
         vscode.commands.registerCommand(Commands.CLEAR_ANIMATION_FAVORITES, () => animationsView.clearCollection(true)),
         vscode.commands.registerCommand(Commands.CLEAR_ANIMATION_RECENTS, () => animationsView.clearCollection(false)),
         vscode.commands.registerCommand(Commands.SORT_ANIMATIONS_BY_FEATURE, () => animationsView.setOption("sortByFeature", true)),
+        vscode.commands.registerCommand(Commands.SORT_ANIMATIONS_BY_FEATURE_CHECKED, () => animationsView.setOption("sortByFeature", true)),
         vscode.commands.registerCommand(Commands.SORT_ANIMATIONS_ALPHABETICALLY, () => animationsView.setOption("sortByFeature", false)),
+        vscode.commands.registerCommand(Commands.SORT_ANIMATIONS_ALPHABETICALLY_CHECKED, () => animationsView.setOption("sortByFeature", false)),
         vscode.commands.registerCommand(Commands.TOGGLE_PLAY_ALL_ANIMATIONS, () => animationsView.togglePlayback("playAll")),
         vscode.commands.registerCommand(Commands.TOGGLE_PAUSE_ANIMATIONS_ON_HOVER, () => animationsView.togglePlayback("pauseOnHover")),
         vscode.commands.registerCommand(Commands.DISABLE_PLAY_ALL_ANIMATIONS, () => animationsView.setOption("playAll", false)),
         vscode.commands.registerCommand(Commands.DISABLE_PAUSE_ANIMATIONS_ON_HOVER, () => animationsView.setOption("pauseOnHover", false)),
+        vscode.commands.registerCommand(Commands.SHOW_ANIMATION_TRANSITIONS, () => animationsView.setOption("showTransitions", true)),
+        vscode.commands.registerCommand(Commands.HIDE_ANIMATION_TRANSITIONS, () => animationsView.setOption("showTransitions", false)),
+        vscode.commands.registerCommand(Commands.SHOW_ANIMATION_HOVER, () => animationsView.setOption("showHover", true)),
+        vscode.commands.registerCommand(Commands.HIDE_ANIMATION_HOVER, () => animationsView.setOption("showHover", false)),
     );
 
     const setContext = (key: string, value: any) => {
@@ -84,17 +95,27 @@ export async function activate(context: vscode.ExtensionContext) {
         const value = Settings.showIconHover !== false;
         vscode.commands.executeCommand('setContext', 'showIconHover', value);
         iconsView.menuAction("ToggleIconHover", value);
-        animationsView.toggleIconHover(value);
     };
     const syncAnimations = () => {
         const value = Settings.showAnimations !== false;
         vscode.commands.executeCommand('setContext', 'showAnimations', value);
         iconsView.menuAction("ToggleAnimations", value);
-        animationsView.toggleAnimations(value);
     };
     syncSnippetSuggestionContext();
     syncIconHover();
     syncAnimations();
+    setContext('iconPauseOnHover', storage.getValue('iconPauseOnHover', false));
+    setContext('favoriteAnimationsOnly', storage.getValue('favoriteAnimationsOnly', false));
+    const setIconPauseOnHover = (value: boolean) => {
+        setContext('iconPauseOnHover', value);
+        iconsView.menuAction("TogglePauseOnHover", value);
+    };
+    context.subscriptions.push(
+        vscode.commands.registerCommand(Commands.ENABLE_ICON_PAUSE_ON_HOVER, () => setIconPauseOnHover(true)),
+        vscode.commands.registerCommand(Commands.DISABLE_ICON_PAUSE_ON_HOVER, () => setIconPauseOnHover(false)),
+        vscode.commands.registerCommand(Commands.SHOW_FAVORITE_ANIMATIONS_ONLY, () => iconsView.setFavoriteAnimationsOnly(true)),
+        vscode.commands.registerCommand(Commands.SHOW_ALL_DROPDOWN_ANIMATIONS, () => iconsView.setFavoriteAnimationsOnly(false)),
+    );
     context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => {
         if (event.affectsConfiguration('font-awesome.settings.showSnippetSuggestion')) syncSnippetSuggestionContext();
         if (event.affectsConfiguration('font-awesome.settings.showIconHover')) syncIconHover();

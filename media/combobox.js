@@ -50,6 +50,9 @@ export const enhanceSelect = (select, { rich = false, mirror = false, searchable
     spellcheck: "false",
   });
   const list = create("div", "combo-list", { id: `${id}-list`, role: "listbox", "aria-label": name });
+  const pinned = create("div", "combo-pinned", { role: "presentation" });
+  const optionsList = create("div", "combo-options", { role: "presentation" });
+  list.append(pinned, optionsList);
   const empty = create("div", "combo-empty", { role: "status" });
   empty.textContent = "No matches";
   empty.hidden = true;
@@ -68,7 +71,7 @@ export const enhanceSelect = (select, { rich = false, mirror = false, searchable
   select.before(root);
   root.append(trigger, popup, select);
 
-  /** The options that match the search, in the order they are shown. */
+  /** Pinned options followed by search matches, in keyboard navigation order. */
   let visible = [];
   let active = -1;
 
@@ -83,6 +86,10 @@ export const enhanceSelect = (select, { rich = false, mirror = false, searchable
       if (icon) trigger.replaceChildren(icon.cloneNode(true));
       trigger.title = `${name}: ${text}`;
       trigger.setAttribute("aria-label", trigger.title);
+    }
+    if (popup.matches(":popover-open")) {
+      build(input.value);
+      setActive(visible.findIndex(({ option }) => option.selected), false);
     }
   };
 
@@ -100,6 +107,10 @@ export const enhanceSelect = (select, { rich = false, mirror = false, searchable
     const search = query.trim().toLowerCase();
     visible = [];
     const nodes = [];
+    const enabled = (option) => !option.disabled && !option.parentElement?.disabled;
+    const defaultOption = [...select.options].find((option) => !option.hidden && enabled(option));
+    const selectedOption = select.selectedOptions[0];
+    const pinnedOptions = [...new Set([defaultOption, selectedOption])].filter((option) => option && enabled(option));
     const addOption = (option, parent) => {
       const element = create("div", "combo-option", { role: "option", id: `${id}-option-${visible.length}`, "aria-selected": String(option.selected) });
       if (rich) element.append(...[...option.childNodes].map((node) => node.cloneNode(true)));
@@ -108,13 +119,24 @@ export const enhanceSelect = (select, { rich = false, mirror = false, searchable
       parent.push(element);
     };
 
+    const pinnedNodes = [];
+    for (const option of pinnedOptions) addOption(option, pinnedNodes);
+    pinned.replaceChildren(...pinnedNodes);
+    pinned.hidden = !pinnedNodes.length;
+    const pinnedCount = visible.length;
+
     for (const child of select.children) {
       if (child instanceof HTMLOptionElement) {
+        if (child.hidden || pinnedOptions.includes(child)) continue;
+        if (child.disabled) {
+          if (!search) nodes.push(Object.assign(create("div", "combo-empty", { role: "status" }), { textContent: child.label }));
+          continue;
+        }
         if (child.label.toLowerCase().includes(search)) addOption(child, nodes);
       } else if (child instanceof HTMLOptGroupElement) {
         // A search that matches the group name keeps all the options of the group.
         const groupMatches = child.label.toLowerCase().includes(search);
-        const options = [...child.children].filter((option) => groupMatches || option.text.toLowerCase().includes(search));
+        const options = [...child.children].filter((option) => !option.hidden && enabled(option) && !pinnedOptions.includes(option) && (groupMatches || option.text.toLowerCase().includes(search)));
         if (!options.length) continue;
         const heading = create("div", "combo-group-label", { id: `${id}-group-${nodes.length}`, role: "presentation" });
         heading.textContent = child.label;
@@ -126,9 +148,10 @@ export const enhanceSelect = (select, { rich = false, mirror = false, searchable
       }
     }
 
-    list.replaceChildren(...nodes);
-    empty.hidden = visible.length > 0;
-    list.hidden = visible.length === 0;
+    optionsList.replaceChildren(...nodes);
+    optionsList.scrollTop = 0;
+    empty.hidden = visible.length > pinnedCount || !search && visible.length > 0;
+    list.hidden = visible.length === 0 && nodes.length === 0;
   };
 
   const place = () => {
@@ -200,7 +223,7 @@ export const enhanceSelect = (select, { rich = false, mirror = false, searchable
 
   input.addEventListener("input", () => {
     build(input.value);
-    setActive(0);
+    setActive(visible.findIndex(({ element }) => optionsList.contains(element)));
   });
   input.addEventListener("keydown", (event) => {
     const moves = { ArrowDown: active + 1, ArrowUp: active - 1, PageDown: active + PAGE_STEP, PageUp: active - PAGE_STEP };

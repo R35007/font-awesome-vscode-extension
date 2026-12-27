@@ -2,12 +2,17 @@ import { viewState, setViewState, post, iconKey } from "./state.js";
 import { startLoader, stopLoader } from "./loader.js";
 import { beginCatalogUpdate, addCatalogChunk, endCatalogUpdate } from "./catalog.js";
 import { filterAndSort } from "./filter.js";
-import { dom, refresh, renderCategoryOptions, showSelected, toggleFavorite, syncFavoriteIcons, showTooltip, bindBadgePick, selectCard, setTabStop, findIcon, updateIconTitles, captureLayoutAnchor, syncLayout, cardList, tooltip } from "./render.js";
-import { applyAnimation, setAnimations } from "./animations.js";
-import { bindTooltip } from "./tooltip.js";
+import { dom, refresh, renderCategoryOptions, showSelected, toggleFavorite, syncFavoriteIcons, showTooltip, showIconTooltip, bindBadgePick, selectCard, setTabStop, findIcon, setIconContext, updateIconTitles, captureLayoutAnchor, syncLayout, cardList, tooltip } from "./render.js";
+import { applyAnimation, selectedAnimation, setAnimations, setAnimationFavorites } from "./animations.js";
+import { bindTooltip, bindPreviewTooltips } from "./tooltip.js";
 import { debounce, bindViewToggle, bindCollapse, bindSearchRow, bindScrollToTop, bindIconSize } from "./toolbar.js";
+import { createComparison } from "./comparison.js";
 
 let contextIcon = null;
+let contextPress = false;
+const comparison = createComparison(post, () => viewState.iconSize);
+document.documentElement.classList.toggle("icon-pause-on-hover", !!viewState.pauseOnHover);
+let syncPreviewTitles = () => {};
 
 const activate = (selectedIcon = viewState.selectedIcon) =>
   post(viewState.snippetMode === "insert" ? "INSERT" : "COPY", { selectedIcon, copyType: viewState.copySnippetAs });
@@ -98,6 +103,7 @@ const bindToolbar = () => {
     dom.list.style.setProperty("--icon-size", `${size}px`);
     syncLayout(anchor);
     setViewState("iconSize", size);
+    comparison.resize();
   });
 
   bindViewToggle(dom.viewBtn, cardList, (view) => setViewState("viewType", view));
@@ -132,7 +138,6 @@ const bindToolbar = () => {
 };
 
 const bindSelectedIcon = () => {
-  dom.image.addEventListener("click", () => post("SAVE", { selectedIcon: viewState.selectedIcon }));
   dom.image.addEventListener("contextmenu", () => {
     contextIcon = viewState.selectedIcon;
   });
@@ -148,10 +153,54 @@ const bindSelectedIcon = () => {
 
 const bindIconsList = () => {
   const cardOf = ({ target }) => target.closest?.(".icon-item");
-  const { hideTip, scheduleTip, setEnabled } = bindTooltip({ list: dom.list, tooltip, showCard: showTooltip, isEnabled: () => viewState.showIconHover });
+  const group = document.getElementById("preview-group");
+  const comparisonIcon = document.getElementById("comparison-icon");
+  const tips = bindTooltip({ list: dom.list, tooltip, showCard: showTooltip, isEnabled: () => viewState.showIconHover, additionalRoots: [group] });
+  const { hideTip, scheduleTip, setEnabled } = tips;
+  syncPreviewTitles = bindPreviewTooltips({
+    tips, tooltip, current: dom.image, comparison: comparisonIcon,
+    isEnabled: () => viewState.showIconHover,
+    showCurrent: (target) => showIconTooltip(target, viewState.selectedIcon, {
+      size: viewState.iconSize,
+      animationLabel: selectedAnimation()?.label ?? "No Animation",
+    }),
+    showComparison: (target) => {
+      const snapshot = comparison.snapshot;
+      if (snapshot?.icon) showIconTooltip(target, snapshot.icon, { size: snapshot.size, animationLabel: snapshot.animationLabel, animation: snapshot.snippetAnimation ?? null });
+    },
+  });
+  syncPreviewTitles();
+  document.getElementById("comparison-close").addEventListener("click", hideTip);
+  dom.image.addEventListener("click", () => {
+    hideTip();
+    activate();
+  });
+  dom.image.addEventListener("contextmenu", hideTip);
+  comparisonIcon.addEventListener("click", () => {
+    const icon = comparison.snapshot?.icon;
+    if (!icon) return;
+    hideTip();
+    const card = [...dom.list.children].find((item) => item.dataset.iconName === icon.name && item.dataset.iconFamily === icon.family);
+    if (card) selectIcon(card);
+    else {
+      saveSelectedIcon(icon);
+      selectCard(null);
+      showSelected(true);
+    }
+    activate(icon);
+  });
+  comparisonIcon.addEventListener("contextmenu", () => {
+    contextIcon = comparison.snapshot?.icon ?? null;
+    hideTip();
+  });
 
   window.addEventListener("message", ({ data }) => {
     const { type, value } = data ?? {};
+    if (type === "TogglePauseOnHover") {
+      viewState.pauseOnHover = value;
+      document.documentElement.classList.toggle("icon-pause-on-hover", value);
+      return;
+    }
     if (type === "ToggleAnimations") {
       const anchor = captureLayoutAnchor();
       document.documentElement.classList.toggle("reduce-motion", value === false);
@@ -162,8 +211,13 @@ const bindIconsList = () => {
     viewState.showIconHover = value;
     updateIconTitles();
     setEnabled(value);
+    syncPreviewTitles();
   });
 
+  dom.list.addEventListener("pointerdown", (event) => {
+    contextPress = event.button === 2;
+    if (contextPress) setTimeout(() => (contextPress = false));
+  }, true);
   dom.list.addEventListener("click", (event) => {
     const card = cardOf(event);
     if (!card) return;
@@ -185,7 +239,7 @@ const bindIconsList = () => {
     const card = cardOf(event);
     if (!card) return;
     setTabStop(card);
-    selectIcon(card);
+    if (!contextPress) selectIcon(card);
     if (card.matches(":focus-visible")) scheduleTip(card, 100);
   });
 
@@ -269,6 +323,29 @@ const bindExtensionMessages = () => {
       case "CopyIconSnippet":
         post("COPY", { selectedIcon: contextIcon, copyType: value });
         break;
+      case "SelectForCompare": {
+        const icon = contextIcon;
+        if (!icon) {
+          post("COMPARISON_ERROR");
+          break;
+        }
+        const request = comparison.begin();
+        const input = {
+          icon: { name: icon.name, family: icon.family },
+          label: `${icon.label} (${icon.family})`,
+          size: viewState.iconSize,
+          inverted: viewState.isInverted,
+          animationId: selectedAnimation()?.id ?? "none",
+          pauseOnHover: viewState.pauseOnHover,
+        };
+        comparison.commit(request, input);
+        break;
+      }
+      case "SetComparison":
+        comparison.show(value);
+        setIconContext(document.getElementById("comparison-icon"), value?.icon);
+        syncPreviewTitles();
+        break;
       case "SaveIcon":
         post("SAVE", { selectedIcon: contextIcon });
         break;
@@ -290,6 +367,9 @@ const bindExtensionMessages = () => {
         syncLayout(anchor);
         break;
       }
+      case "UpdateAnimationFavorites":
+        setAnimationFavorites(value.ids, value.only);
+        break;
       case "ShowLoader":
         startLoader();
         break;

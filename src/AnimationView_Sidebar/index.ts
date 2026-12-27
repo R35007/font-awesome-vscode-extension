@@ -6,8 +6,8 @@ import * as vscode from "vscode";
 import type { IconsView } from "../IconView_Sidebar";
 import LocalStorageService from "../LocalStorageService";
 import IconCollectionStore from "../IconCollectionStore";
-import { Settings } from "../Settings";
 import { Animation, AnimationControls, AnimationStore, applyControls, controlledCss, copyAnimationCss, toControls, toCss, toPreviewCss } from "../animations";
+import { ComparisonSnapshot, makeComparison, readComparisonInput } from "../comparison";
 import { ANIMATIONS_VIEW, Action, WebViewAPIMessage } from "../enum.constants.modal";
 import { readIconSvgSync } from "../iconFiles";
 import { getLabel } from "../iconSnippets";
@@ -26,8 +26,10 @@ const DEFAULT_STATE = {
   showCategoryBadge: true,
   category: "all",
   sortByFeature: true,
-  playAll: false,
-  pauseOnHover: false,
+  playAll: true,
+  pauseOnHover: true,
+  showTransitions: true,
+  showHover: true,
   showOnlyFavorites: false,
   showOnlyRecents: false,
   iconSize: 32,
@@ -55,6 +57,7 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
   public static readonly viewType = ANIMATIONS_VIEW;
 
   private _view?: vscode.WebviewView;
+  private _comparison?: ComparisonSnapshot;
   private _iconRequest = 0;
   private readonly _subscriptions: vscode.Disposable[];
 
@@ -74,8 +77,8 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
   }
 
   public async init() {
-    const legacy = this._storage.getValue<string>("animationsView.preview", "hover");
-    for (const [key, value] of [["playAll", legacy === "all" || legacy === "pauseOnHover"], ["pauseOnHover", legacy === "pauseOnHover"]] as const) {
+    const legacy = this._storage.getValue<string | undefined>("animationsView.preview", undefined);
+    for (const [key, value] of [["playAll", legacy === undefined || legacy === "all" || legacy === "pauseOnHover"], ["pauseOnHover", legacy === undefined || legacy === "pauseOnHover"]] as const) {
       if (this._storage.getValue<boolean | undefined>(`animationsView.${key}`, undefined) === undefined) await this._storage.setValue(`animationsView.${key}`, value);
     }
     this.syncContext();
@@ -96,6 +99,12 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
     this.post("UpdateRecents", this._recent.items.map(({ name }) => name));
   }
 
+  public async compare(id: string | undefined) {
+    if (!id || !this._view || !await this._view.webview.postMessage({ type: "SelectForCompare", value: id })) {
+      vscode.window.showErrorMessage("Could not compare the animation because its card is unavailable.");
+    }
+  }
+
   /** The controls of the view, with what the playback mode adds to the copied CSS. */
   private get cssControls(): AnimationControls {
     const { controls, pauseOnHover } = this.state;
@@ -109,7 +118,7 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
     this.post("ClearFilters", this.getCards());
   }
 
-  public async setOption(key: "showName" | "showCategoryBadge" | "sortByFeature" | "playAll" | "pauseOnHover", value: boolean) {
+  public async setOption(key: "showName" | "showCategoryBadge" | "sortByFeature" | "playAll" | "pauseOnHover" | "showTransitions" | "showHover", value: boolean) {
     await this.setState(key, value);
     this.post("UpdateState", { [key]: value });
   }
@@ -136,6 +145,7 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
     const clear = "Clear All";
     if (await vscode.window.showWarningMessage(`Clear all ${store.items.length} ${label} animations? This cannot be undone.`, { modal: true }, clear) !== clear) return;
     store.set([]);
+    if (favorites) this._icons.updateAnimationFavorites([]);
     const saved = await store.flush();
     this.post(favorites ? "UpdateFavorites" : "UpdateRecents", []);
     if (saved) vscode.window.showInformationMessage(`${favorites ? "Favorite" : "Recently used"} animations cleared.`);
@@ -150,14 +160,6 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
     await Promise.all([this._favorites.flush(), this._recent.flush()]);
   }
 
-  public toggleAnimations(value: boolean) {
-    this.post("ToggleAnimations", value);
-  }
-
-  public toggleIconHover(value: boolean) {
-    this.post("ToggleIconHover", value);
-  }
-
   public dispose() {
     for (const subscription of this._subscriptions) subscription.dispose();
   }
@@ -169,11 +171,11 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
 
   /** Drives the buttons and checkmarks of the view title. */
   private syncContext() {
-    const { searchText, category, controls, showName, showCategoryBadge, sortByFeature, playAll, pauseOnHover, showOnlyFavorites, showOnlyRecents } = this.state;
+    const { searchText, category, controls, showName, showCategoryBadge, sortByFeature, playAll, pauseOnHover, showOnlyFavorites, showOnlyRecents, showTransitions, showHover } = this.state;
     vscode.commands.executeCommand("setContext", "hasActiveAnimationFilters", !!searchText.trim() || category !== "all" || Object.keys(controls).length > 0);
     vscode.commands.executeCommand("setContext", "showAnimationName", showName);
     vscode.commands.executeCommand("setContext", "showAnimationCategoryBadge", showCategoryBadge);
-    for (const [key, value] of Object.entries({ animationSortByFeature: sortByFeature, animationPlayAll: playAll, animationPauseOnHover: pauseOnHover, showOnlyFavoriteAnimations: showOnlyFavorites, showOnlyRecentAnimations: showOnlyRecents })) {
+    for (const [key, value] of Object.entries({ animationSortByFeature: sortByFeature, animationPlayAll: playAll, animationPauseOnHover: pauseOnHover, animationShowTransitions: showTransitions, animationShowHover: showHover, showOnlyFavoriteAnimations: showOnlyFavorites, showOnlyRecentAnimations: showOnlyRecents })) {
       vscode.commands.executeCommand("setContext", key, value);
     }
   }
@@ -222,10 +224,11 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
           this.post("Init", {
             state: this.state,
             animations: this.getCards(),
-            animationsEnabled: Settings.showAnimations !== false,
-            iconHover: Settings.showIconHover !== false,
+            animationsEnabled: this.state.showTransitions,
+            iconHover: this.state.showHover,
             favorites: this._favorites.items.map(({ name }) => name),
             recents: this._recent.items.map(({ name }) => name),
+            comparison: this._comparison,
           });
           await this.syncSelectedIcon();
           break;
@@ -234,10 +237,35 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
           await this.setState(data.payload.key, data.payload.value);
           break;
         }
+        case Action.COMPARISON_ERROR:
+          throw new Error("The context animation is no longer available");
+        case Action.SET_COMPARISON: {
+          if (data.payload.value === null || data.payload.value === undefined) this._comparison = undefined;
+          else {
+            const input = readComparisonInput(data.payload.value);
+            const animation = this._animations.get(input.animationId);
+            if (!animation) throw new Error("The comparison animation is no longer available");
+            const controls = toControls(input.controls);
+            this._comparison = {
+              ...makeComparison(input, { ...animation, css: applyControls(animation.css, previewControls(animation, controls)) }),
+              animationDetails: {
+                id: animation.id,
+                label: animation.label,
+                className: animation.className || `animate-${animation.id}`,
+                faClass: animation.faClass,
+                categories: animation.categories ?? [],
+                css: toCss(controlledCss(animation, { ...controls, pauseOnHover: input.pauseOnHover })),
+              },
+            };
+          }
+          this.post("SetComparison", this._comparison);
+          break;
+        }
         case Action.SET_FAVORITES: {
           const ids: unknown = data.payload.value;
           if (!Array.isArray(ids) || !ids.every((id) => typeof id === "string" && /^[a-z0-9][a-z0-9-]*$/.test(id))) throw new Error("Invalid favorite animation IDs");
           this._favorites.set(ids.map((name: string) => ({ name, family: "animations" })));
+          this._icons.updateAnimationFavorites(this._favorites.items.map(({ name }) => name));
           this.post("UpdateFavorites", this._favorites.items.map(({ name }) => name));
           break;
         }
@@ -252,6 +280,7 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
       }
     } catch (error) {
       logger.error(`Could not handle the "${data?.type}" message of the animations view`, error);
+      if (data?.type === Action.SET_COMPARISON || data?.type === Action.COMPARISON_ERROR) vscode.window.showErrorMessage("Could not select the animation for comparison.");
     }
   };
 

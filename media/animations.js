@@ -11,6 +11,7 @@ const sheet = new CSSStyleSheet();
 document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
 
 let animations = new Map();
+let favoriteIds = new Set(viewState.favoriteAnimations ?? []);
 
 /** The selected animation; undefined when it is not in the list anymore. */
 export const selectedAnimation = () => animations.get(viewState.iconAnimation);
@@ -42,8 +43,33 @@ const createOption = ({ id, label, icon }) => {
   return option;
 };
 
+const renderOptions = () => {
+  const filtered = viewState.favoriteAnimationsOnly;
+  const options = [...animations.values()].filter(({ id }) => !filtered || id === "none" || favoriteIds.has(id));
+  const children = options.map(createOption);
+  const current = animations.get(viewState.iconAnimation);
+  if (current && !options.includes(current)) {
+    const hidden = createOption(current);
+    hidden.hidden = true;
+    children.push(hidden);
+  }
+  if (filtered && !options.some(({ id }) => id !== "none")) {
+    const hint = new Option("Add favorite animations in the Animations view", "");
+    hint.disabled = true;
+    children.push(hint);
+  }
+  select.replaceChildren(select.querySelector(":scope > button"), ...children);
+  applyAnimation();
+};
+
 export const setAnimations = (list) => {
   animations = new Map(list.map((animation) => [animation.id, animation]));
-  select.replaceChildren(select.querySelector(":scope > button"), ...list.map(createOption));
-  applyAnimation();
+  renderOptions();
+};
+
+export const setAnimationFavorites = (ids, only) => {
+  favoriteIds = new Set(ids);
+  viewState.favoriteAnimations = ids;
+  viewState.favoriteAnimationsOnly = only;
+  renderOptions();
 };

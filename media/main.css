@@ -418,7 +418,7 @@ main:has(.icons-list--transitioning) {
   position: sticky;
   top: 0;
   z-index: 1;
-  padding: 0 1rem 0.75rem;
+  padding: 0 1rem;
   padding-top: 0;
   background: var(--vscode-sideBar-background);
   font-size: 0.7rem;
@@ -507,6 +507,145 @@ main:has(.icons-list--transitioning) {
   min-width: 0;
 }
 
+.preview-group {
+  display: contents;
+}
+
+.has-comparison .preview-group {
+  display: grid;
+  position: relative;
+  flex: none;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 11.5rem;
+  min-width: 0;
+}
+
+.has-comparison .preview-group::before {
+  content: "";
+  position: absolute;
+  top: 0.6rem;
+  bottom: 0.6rem;
+  left: 50%;
+  border-left: 1px solid var(--vscode-panel-border, var(--vscode-contrastBorder, var(--vscode-descriptionForeground, currentColor)));
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.has-comparison .selected-icon-image::after,
+.has-comparison .comparison-preview::after {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  padding: 2px 4px;
+  border-radius: 3px;
+  background: var(--vscode-badge-background, var(--vscode-menu-background));
+  color: var(--vscode-badge-foreground, var(--vscode-menu-foreground));
+  font-size: 0.7rem;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.has-comparison .selected-icon-image::after {
+  content: "Current";
+}
+
+.has-comparison .comparison-preview::after {
+  content: "Compare";
+}
+
+.has-comparison .selected-icon-image,
+.comparison-preview {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  min-height: 5.5rem;
+}
+
+.comparison-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--vscode-menu-background);
+  border-radius: 4px;
+  background: var(--vscode-menu-background);
+  color: var(--vscode-menu-foreground);
+  fill: currentColor;
+  outline: 2px dashed var(--vscode-focusBorder, var(--vscode-menu-foreground, currentColor));
+  outline-offset: -2px;
+}
+
+.comparison-preview[hidden] {
+  display: none;
+}
+
+.comparison-preview--inverted {
+  background: var(--vscode-menu-foreground);
+  color: var(--vscode-menu-background);
+}
+
+.comparison-preview:hover {
+  background: var(--vscode-menu-selectionBackground);
+  color: var(--vscode-menu-selectionForeground);
+  border-color: var(--vscode-sash-hoverBorder);
+}
+
+.comparison-icon {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  fill: currentColor;
+  cursor: pointer;
+}
+
+.comparison-icon:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -2px;
+}
+
+.comparison-icon > svg {
+  width: var(--comparison-pinned-size);
+  height: var(--comparison-pinned-size);
+  font-size: var(--comparison-pinned-size);
+}
+
+.comparison-close {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  display: flex;
+  padding: 2px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--vscode-menu-background);
+  color: var(--vscode-menu-foreground);
+  cursor: pointer;
+}
+
+.comparison-close:hover,
+.comparison-close:focus-visible {
+  background: var(--vscode-menu-selectionBackground);
+  color: var(--vscode-menu-selectionForeground);
+  outline: 1px solid var(--vscode-focusBorder);
+}
+
+.comparison-close svg {
+  width: 16px;
+  height: 16px;
+}
+
+.comparison-preview--pause-on-hover:hover .comparison-icon:not(.animation-card--picked) :is(svg, svg *) {
+  animation-play-state: paused !important;
+}
+
 .selected-icon-image {
   display: flex;
   align-items: center;
@@ -520,7 +659,7 @@ main:has(.icons-list--transitioning) {
   background: var(--vscode-menu-background);
   color: var(--vscode-menu-foreground);
   fill: currentColor;
-  transition: all 0.2s linear;
+  transition: color 0.2s linear, background-color 0.2s linear, border-color 0.2s linear;
 
   svg {
     width: 80%;
@@ -586,6 +725,30 @@ main:has(.icons-list--transitioning) {
   .selected-icon-image {
     display: none;
   }
+
+  .icon-header.has-comparison {
+    flex-wrap: wrap;
+  }
+
+  .has-comparison .preview-group {
+    width: 100%;
+  }
+
+  .has-comparison .selected-icon-image {
+    display: flex;
+  }
+
+  .has-comparison .header-controls {
+    flex-basis: 100%;
+  }
+}
+
+html .has-comparison .selected-icon-image > svg,
+html[data-icon-animation] .has-comparison .selected-icon-image > svg {
+  width: var(--comparison-current-size);
+  height: var(--comparison-current-size);
+  padding: 0;
+  font-size: var(--comparison-current-size);
 }
 
 .compact-options {
@@ -890,6 +1053,20 @@ selectedcontent {
 .combo-list {
   flex: 1;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.combo-pinned {
+  flex: none;
+  border-bottom: 1px solid var(--vscode-dropdown-border, var(--vscode-focusBorder));
+  background: var(--vscode-dropdown-background);
+}
+
+.combo-options {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--vscode-scrollbarSlider-background, #79797966) transparent;
@@ -1011,6 +1188,7 @@ input[type="range"] {
 .search-container {
   align-items: stretch;
   flex-wrap: nowrap;
+  margin-bottom: 0;
 
   > button {
     flex: none;
@@ -1161,7 +1339,8 @@ input[type="range"] {
   display: flex;
   align-items: center;
   flex: 1 1 7rem;
-  min-width: 0;
+  min-width: 7rem;
+  max-width: 100%;
   margin-bottom: 0;
 }
 
@@ -1181,16 +1360,27 @@ input[type="range"] {
   }
 }
 
-#total-icons {
-  flex: none;
-  padding: 0 8px;
-  pointer-events: none;
+.search-results-count {
+  display: block;
+  padding: 6px 0 8px;
+  font-size: max(10px, 0.9em);
+  line-height: 1.2;
+  text-box: trim-both cap alphabetic;
+  color: var(--vscode-descriptionForeground);
 }
 
 .search #search-icon-textbox {
   flex: 1;
-  width: 0;
-  min-width: 0;
+  width: 100%;
+  min-width: 7rem;
+  max-width: 100%;
+}
+
+@media (max-width: 180px) {
+  .search,
+  .search #search-icon-textbox {
+    min-width: calc(100vw - 4.5rem);
+  }
 }
 
 .view-toggle-btn,
@@ -1596,8 +1786,20 @@ html.reduce-motion {
 }
 
 /* Hold whichever preview is under the pointer, independently of which cards play. */
-html.pause-on-hover :is(.animation-card:hover:not(.animation-card--picked) .icon, .animations-view .selected-icon-image:hover:not(.animation-card--picked)) :is(svg, svg *) {
+html.pause-on-hover :is(.animation-card.selected:hover:not(.animation-card--picked) .icon, .animations-view .selected-icon-image:hover:not(.animation-card--picked)) :is(svg, svg *),
+html.pause-on-hover.animate-all .animation-card:hover:not(.animation-card--picked) .icon :is(svg, svg *),
+html.icon-pause-on-hover :is(.icon-item:hover .icon, .selected-icon-image:hover) :is(svg, svg *) {
   animation-play-state: paused !important;
+}
+
+html.no-view-transitions .icon-item {
+  animation: none !important;
+  translate: none;
+  box-shadow: none;
+}
+
+html.no-view-transitions .icon-item :is(.icon, .icon-name) {
+  scale: none;
 }
 
 .animations-view .animation-controls {

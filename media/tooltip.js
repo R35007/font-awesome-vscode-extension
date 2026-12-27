@@ -103,7 +103,7 @@ export const createTooltip = (element) => {
  * Shows the tooltip of the hovered card and hides it again. `showCard` fills the tooltip for a card; `isEnabled` follows
  * the setting that turns the tooltips off.
  */
-export const bindTooltip = ({ list, tooltip, showCard, isEnabled }) => {
+export const bindTooltip = ({ list, tooltip, showCard, isEnabled, additionalRoots = [] }) => {
   const { element } = tooltip;
   let tooltipTimer;
   let hideTimer;
@@ -119,10 +119,10 @@ export const bindTooltip = ({ list, tooltip, showCard, isEnabled }) => {
     clearTimeout(hideTimer);
     hideTimer = setTimeout(tooltip.hide, 300);
   };
-  const scheduleTip = (card, delay) => {
+  const scheduleTip = (card, delay, show = showCard) => {
     hideTip();
     if (!isEnabled()) return;
-    tooltipTimer = setTimeout(showCard, delay, card);
+    tooltipTimer = setTimeout(show, delay, card);
   };
 
   element.addEventListener("mouseenter", () => clearTimeout(hideTimer));
@@ -130,7 +130,8 @@ export const bindTooltip = ({ list, tooltip, showCard, isEnabled }) => {
     if (!element.contains(document.activeElement)) hideTipSoon();
   });
   element.addEventListener("focusout", (event) => {
-    if (!element.contains(event.relatedTarget) && !list.contains(event.relatedTarget) && !element.matches(":hover")) hideTipSoon();
+    if (!element.contains(event.relatedTarget) && !list.contains(event.relatedTarget) &&
+      !additionalRoots.some((root) => root.contains(event.relatedTarget)) && !element.matches(":hover")) hideTipSoon();
   });
   list.addEventListener("focusout", (event) => {
     if (!element.contains(event.relatedTarget)) hideTip();
@@ -155,11 +156,34 @@ export const bindTooltip = ({ list, tooltip, showCard, isEnabled }) => {
 
   return {
     hideTip,
+    hideTipSoon,
     scheduleTip,
     /** Called when the tooltips are turned on or off. */
     setEnabled: (enabled) => {
       hoveredCard = null;
       if (!enabled) hideTip();
     }
+  };
+};
+
+/** Reuses the card tooltip and its hover/focus timing for the two large previews. */
+export const bindPreviewTooltips = ({ tips, tooltip, current, comparison, showCurrent, showComparison, isEnabled }) => {
+  for (const [target, show] of [[current, showCurrent], [comparison, showComparison]]) {
+    target.addEventListener("mouseenter", () => {
+      if (tooltip.isFor(target)) return;
+      tips.scheduleTip(target, 500, show);
+    });
+    target.addEventListener("mouseleave", tips.hideTipSoon);
+    target.addEventListener("focusin", () => {
+      if (target.matches(":focus-visible")) tips.scheduleTip(target, 100, show);
+    });
+    target.addEventListener("focusout", (event) => {
+      if (!tooltip.element.contains(event.relatedTarget)) tips.hideTipSoon();
+    });
+  }
+  const currentTitle = current.title;
+  return () => {
+    current.title = isEnabled() ? "" : currentTitle;
+    comparison.title = isEnabled() ? "" : comparison.getAttribute("aria-label") ?? "";
   };
 };

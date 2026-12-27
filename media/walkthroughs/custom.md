@@ -4,6 +4,6 @@ Add a folder with `.svg`, `.png` or `.jpeg` icons. The folder is an icon family 
 
 [Add a custom icons folder](command:font-awesome.addCustomIconsFolder)
 
-Hide the families you do not need with **Enable or Disable Icon Families**.
+Hide the families you do not need with **Icon Families**.
 
 [Manage icon families](command:font-awesome.manageIconFamilies)

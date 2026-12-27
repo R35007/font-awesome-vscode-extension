@@ -347,11 +347,28 @@ export const mergeAnimations = (defaults: Animation[], own?: { animations: Anima
   ];
 };
 
-/** The JSON text of an animations file with one more entry at its end. */
-export const addEntry = (text: string, id: string, entry: unknown) => {
+/** Adds missing entries and metadata without replacing customizations. */
+export const addMissingDefaults = (text: string, defaults: unknown) => {
+  const own: unknown = JSON.parse(text);
+  if (!isObject(own) || !isObject(defaults)) throw new Error("expected an object with one entry per animation");
+  for (const [id, entry] of Object.entries(own)) {
+    const fallback = defaults[id];
+    if (!isObject(entry) || entry.hidden === true || !isObject(fallback)) continue;
+    const missing = ["categories", "keywords"].filter((key) =>
+      !Object.prototype.hasOwnProperty.call(entry, key) && Array.isArray(fallback[key]));
+    if (!missing.length) continue;
+    const offset = findKeyOffset(text, id);
+    if (offset < 0) throw new Error(`Could not locate animation "${id}"`);
+    const start = text.indexOf("{", offset) + 1;
+    const indent = text.slice(text.lastIndexOf("\n", offset) + 1, offset).match(/^\s*/)?.[0] ?? "";
+    const properties = missing.map((key) => `${indent}  ${JSON.stringify(key)}: ${JSON.stringify(fallback[key])}`).join(",\n");
+    text = `${text.slice(0, start)}\n${properties}${Object.keys(entry).length ? "," : ""}${text.slice(start)}`;
+  }
+  const entries = Object.entries(defaults).filter(([id]) => !Object.prototype.hasOwnProperty.call(own, id));
+  if (!entries.length) return text;
   const head = text.slice(0, text.lastIndexOf("}")).trimEnd();
-  const value = JSON.stringify(entry, null, 2).replace(/\n/g, "\n  ");
-  return `${head}${head.endsWith("{") ? "" : ","}\n  ${JSON.stringify(id)}: ${value}\n}\n`;
+  const added = entries.map(([id, entry]) => `  ${JSON.stringify(id)}: ${JSON.stringify(entry, null, 2).replace(/\n/g, "\n  ")}`).join(",\n");
+  return `${head}${head.endsWith("{") ? "" : ","}\n${added}\n}\n`;
 };
 
 export class AnimationStore implements vscode.Disposable {
@@ -410,7 +427,12 @@ export class AnimationStore implements vscode.Disposable {
         await fs.promises.copyFile(this._defaultsFile, this._userFile);
       }
       const document = await vscode.workspace.openTextDocument(vscode.Uri.file(this._userFile));
-      if (id && findKeyOffset(document.getText(), id) < 0) await this.addDefault(document, id);
+      try {
+        await this.addDefaults(document);
+      } catch (error) {
+        logger.error("Could not add missing default animations", error);
+        vscode.window.showErrorMessage(`Could not add missing default animations: ${error instanceof Error ? error.message : String(error)}. Check the file and try again.`);
+      }
       const offset = id ? findKeyOffset(document.getText(), id) : -1;
       const position = offset < 0 ? undefined : document.positionAt(offset);
       await vscode.window.showTextDocument(document, { preview: false, selection: position && new vscode.Range(position, position) });
@@ -443,14 +465,16 @@ export class AnimationStore implements vscode.Disposable {
     this._onDidChange.dispose();
   }
 
-  /** Copies a default animation the file of the user does not have into the open document, so it can be changed. It is not saved. */
-  private async addDefault(document: vscode.TextDocument, id: string) {
-    const entry = JSON.parse(await fs.promises.readFile(this._defaultsFile, "utf8"))[id];
-    if (!entry) return;
+  /** Adds defaults missing from the open document as an unsaved edit. */
+  private async addDefaults(document: vscode.TextDocument) {
+    const defaults: unknown = JSON.parse(await fs.promises.readFile(this._defaultsFile, "utf8"));
     const text = document.getText();
+    const source = document.isDirty ? text : await fs.promises.readFile(this._userFile, "utf8");
+    const updated = addMissingDefaults(source, defaults);
+    if (updated === text) return;
     const edit = new vscode.WorkspaceEdit();
-    edit.replace(document.uri, new vscode.Range(document.positionAt(0), document.positionAt(text.length)), addEntry(text, id, entry));
-    await vscode.workspace.applyEdit(edit);
+    edit.replace(document.uri, new vscode.Range(document.positionAt(0), document.positionAt(text.length)), updated);
+    if (!await vscode.workspace.applyEdit(edit)) throw new Error("The document could not be updated");
   }
 
   /** Keeps the current animations when a file cannot be read. */

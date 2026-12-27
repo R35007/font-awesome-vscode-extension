@@ -72,7 +72,14 @@ export const bindViewToggle = (button, cardList, onChange) => {
   });
 };
 
+const collapseStates = new WeakMap();
+
 export const showCollapsed = (toggle, options, collapsed) => {
+  const state = collapseStates.get(toggle);
+  if (state) {
+    state.collapsed = collapsed;
+    if (state.narrow.matches) collapsed = state.manual ?? true;
+  }
   options.hidden = collapsed;
   toggle.setAttribute("aria-expanded", String(!collapsed));
   const label = collapsed ? "Expand options" : "Collapse options";
@@ -80,26 +87,41 @@ export const showCollapsed = (toggle, options, collapsed) => {
   toggle.title = label;
 };
 
-export const bindCollapse = (toggle, options, onChange) =>
+export const bindCollapse = (toggle, options, onChange) => {
+  const state = { narrow: matchMedia("(max-width: 400px)"), collapsed: options.hidden, manual: undefined };
+  collapseStates.set(toggle, state);
+  state.narrow.addEventListener("change", () => {
+    state.manual = undefined;
+    showCollapsed(toggle, options, state.collapsed);
+  });
+  showCollapsed(toggle, options, state.collapsed);
   toggle.addEventListener("click", () => {
     const collapsed = toggle.getAttribute("aria-expanded") === "true";
+    if (state.narrow.matches) state.manual = collapsed;
     showCollapsed(toggle, options, collapsed);
     onChange?.(collapsed);
   });
+};
+
+export const showResultCount = (output, filtered, total) => {
+  output.textContent = filtered === total ? `Total: ${total}` : `Search results: ${filtered} / ${total}`;
+};
 
 /**
- * Hides the buttons of the search row that do not fit; the collapse toggle is the last one to go. An element that is
+ * Hides the buttons of the search row that do not fit; the collapse toggle always stays visible. An element that is
  * not a button takes part when it has `data-search-action`.
  */
 export const bindSearchRow = (searchInput, toggle, beforeUpdate) => {
   const searchContainer = searchInput.closest(".search-container");
-  const search = searchInput.closest(".search");
-  const searchActions = [toggle, ...[...searchContainer.querySelectorAll(":scope > button, :scope > [data-search-action]")].filter((button) => button !== toggle)];
+  const searchActions = [toggle, ...[...searchContainer.querySelectorAll(":scope > button, :scope > .combo, :scope > [data-search-action]")].filter((button) => button !== toggle)];
   const update = () => {
     beforeUpdate?.();
     searchActions.forEach((button) => button.classList.remove("search-action--overflow"));
-    let remainingWidth = searchContainer.clientWidth - parseFloat(getComputedStyle(search).flexBasis);
-    for (const button of searchActions) {
+    const minWidth = parseFloat(getComputedStyle(searchInput).minWidth);
+    const availableWidth = searchContainer.clientWidth - toggle.getBoundingClientRect().width;
+    const searchWidth = Math.min(availableWidth, Math.max(minWidth, searchContainer.clientWidth * 0.6));
+    let remainingWidth = availableWidth - searchWidth;
+    for (const button of searchActions.filter((button) => button !== toggle)) {
       if (getComputedStyle(button).display === "none") continue;
       const width = button.getBoundingClientRect().width;
       if (width <= remainingWidth) {
@@ -113,6 +135,7 @@ export const bindSearchRow = (searchInput, toggle, beforeUpdate) => {
   new ResizeObserver(update).observe(searchContainer.closest(".info-container"));
   const visibilityObserver = new MutationObserver(update);
   for (const button of searchActions) visibilityObserver.observe(button, { attributes: true, attributeFilter: ["hidden"] });
+  update();
 };
 
 export const bindScrollToTop = (button, searchInput, cardList) => {

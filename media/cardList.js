@@ -95,8 +95,8 @@ export const createCardList = ({ list, keyOf, createCard, updateCard, tooltip })
     if (selectedCard === card) return;
     selectedCard?.classList.remove("selected");
     selectedCard?.setAttribute("aria-selected", "false");
-    card.classList.add("selected");
-    card.setAttribute("aria-selected", "true");
+    card?.classList.add("selected");
+    card?.setAttribute("aria-selected", "true");
     selectedCard = card;
     rememberLayoutAnchor();
   };
@@ -433,6 +433,8 @@ export const createCardList = ({ list, keyOf, createCard, updateCard, tooltip })
 
   let transitionIds = 0;
   let latestTransition = 0;
+  let activeTransition = null;
+  let latestRender = 0;
   let rendered = false;
 
   /** Gives the cards on screen a unique view-transition-name so they move to their new place instead of just fading. */
@@ -455,12 +457,14 @@ export const createCardList = ({ list, keyOf, createCard, updateCard, tooltip })
   /** Runs a DOM update inside a view transition so the cards on screen glide to their new place. */
   const withTransition = (update) => {
     const id = ++latestTransition;
+    activeTransition?.skipTransition();
     clearCardNames();
     nameVisibleCards();
     // Suspends the per-card scroll animations, which are costly to keep in sync with every card while the layout changes.
     list.classList.add("icons-list--transitioning");
     // A newer transition owns the names once it has started.
     const transition = document.startViewTransition(update);
+    activeTransition = transition;
     transition.ready.catch((error) => {
       if (error.name !== "AbortError") console.error("Card transition could not start", error);
     });
@@ -469,6 +473,7 @@ export const createCardList = ({ list, keyOf, createCard, updateCard, tooltip })
     })
       .finally(() => {
         if (id !== latestTransition) return;
+        activeTransition = null;
         clearCardNames();
         list.classList.remove("icons-list--transitioning");
       });
@@ -479,6 +484,7 @@ export const createCardList = ({ list, keyOf, createCard, updateCard, tooltip })
    * transition. With `preserveFocus` a focused card keeps the focus, or passes it to `fallbackFocus` when it is gone.
    */
   const render = (items, { before, after, preserveFocus = false, fallbackFocus, animate = true } = {}) => {
+    const renderId = ++latestRender;
     tooltip.hide();
     const focused = preserveFocus && list.contains(document.activeElement) ? document.activeElement : null;
     // The first render has nothing to animate from.
@@ -486,6 +492,7 @@ export const createCardList = ({ list, keyOf, createCard, updateCard, tooltip })
     rendered = true;
 
     const apply = () => {
+      if (renderId !== latestRender) return;
       const restoreFocus = focused && document.activeElement === focused;
       before?.();
 
@@ -519,7 +526,14 @@ export const createCardList = ({ list, keyOf, createCard, updateCard, tooltip })
     };
 
     if (transitioning) withTransition(apply);
-    else apply();
+    else {
+      latestTransition++;
+      activeTransition?.skipTransition();
+      activeTransition = null;
+      clearCardNames();
+      list.classList.remove("icons-list--transitioning");
+      apply();
+    }
   };
 
   return {
