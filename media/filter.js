@@ -1,5 +1,6 @@
 import { icons, viewState, iconKey } from "./state.js";
-import { sanitize, normalize, sortBySearch } from "./search.js";
+import { sanitize, normalize, sortBySearch, compareLabels } from "./search.js";
+export { compareLabels } from "./search.js";
 
 // Search fields are normalized once per icon instead of on every keystroke.
 const toEntry = (icon) => ({
@@ -38,7 +39,6 @@ const MAX_CACHED_RESULTS = 12;
 const resultCache = new Map();
 
 // Case-insensitive, number-aware order, matching how the dropdown labels read.
-export const compareLabels = (a, b) => a.localeCompare(b, undefined, { sensitivity: "base", numeric: true }) || (a < b ? -1 : a > b ? 1 : 0);
 
 // Both are filled in place by `rebuildIndex`, so the modules that imported them always see the current icons.
 export const categoriesByFamily = new Map();

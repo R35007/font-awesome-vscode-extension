@@ -1,22 +1,10 @@
 import * as vscode from "vscode";
-import { CONTROL_CHOICES, PREVIEW_MODES, PreviewMode, TIME_LIMITS } from "../animations";
+import { CONTROL_CHOICES, TIME_LIMITS } from "../animations";
 import { InvertIcon, ViewTypeIcons, WholeWordIcon, escapeHtml, getLoaderMarkup, svg } from "../IconView_Sidebar/WebView";
 
 const SELECTED_ICON = svg("", "0 0 16 16", "M1 1h5v2H3v3H1zm9 0h5v5h-2V3h-3zM1 10h2v3h3v2H1zm12 0h2v5h-5v-2h3zM8 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6z");
 
 const CHOICE_LABELS = new Map([["cubic-bezier(0.34, 1.56, 0.64, 1)", "overshoot"]]);
-
-/** The pointer of the two "on hover" modes; the sign next to it says what hovering does. */
-const POINTER = "M1.5 1l8 5.6-3.6.5 2.1 3.6-1.6.9-2.1-3.7-2.8 2.4z";
-const PREVIEW_ICONS: Record<PreviewMode, [label: string, path: string]> = {
-    all: ["Play all", "M4 2.5l9 5.5-9 5.5z"],
-    hover: ["Play on hover", `${POINTER}M9.5 8.5l6 3.5-6 3.5z`],
-    pauseOnHover: ["Pause on hover", `${POINTER}M9.5 9h2.2v6.5H9.5zM13.3 9h2.2v6.5h-2.2z`],
-    paused: ["Pause all", "M3.5 2.5h3.2v11H3.5zM9.3 2.5h3.2v11H9.3z"],
-};
-const previewOptions = PREVIEW_MODES
-    .map((mode) => `<option value="${mode}">${svg("", "0 0 16 16", PREVIEW_ICONS[mode][1])}<span>${PREVIEW_ICONS[mode][0]}</span></option>`)
-    .join("");
 
 const timeControl = (key: keyof typeof TIME_LIMITS, label: string) => {
     const { min, max } = TIME_LIMITS[key];
@@ -53,16 +41,33 @@ export const getAnimationsView = (webview: vscode.Webview, extensionUri: vscode.
   <main>
     <div class="info-container">
       <div id="icon-options">
-        <div class="animation-controls" role="group" aria-label="Animation controls">
-          <div class="animation-control filter">
-            <label for="animation-category">Category<span id="category-count" aria-hidden="true"></span></label>
-            <select id="animation-category"><button type="button"><selectedcontent></selectedcontent></button></select>
+        <div class="icon-header">
+          <button type="button" id="selected-icon-image" class="selected-icon-image" title="Copy animation CSS" aria-label="Copy selected animation CSS"></button>
+          <div class="header-controls">
+          <div class="animation-controls" role="group" aria-label="Animation controls">
+            <div class="animation-control filter">
+              <label for="animation-category">Category<span id="category-count" aria-hidden="true"></span></label>
+              <select id="animation-category"><button type="button"><selectedcontent></selectedcontent></button></select>
+            </div>
+            ${timeControl("duration", "Duration (s)")}
+            ${timeControl("delay", "Delay (s)")}
+            ${choiceControl("easing", "Easing")}
+            ${choiceControl("iterations", "Iterations")}
+            <div class="animation-direction-row">
+              ${choiceControl("direction", "Direction")}
+              <div class="row compact-options">
+                <div class="size-control">
+                  <label class="key" for="icon-size-slider">Size: <span id="icon-size">32px</span></label>
+                  <input type="range" min="0" max="150" step="1" value="32" id="icon-size-slider">
+                  <span class="size-buttons segmented" role="group" aria-label="Icon size">
+                    <button type="button" id="icon-size-decrease" title="Decrease icon size (current: 32px)" aria-label="Decrease icon size (current: 32px)">A<sup aria-hidden="true">−</sup></button>
+                    <button type="button" id="icon-size-increase" title="Increase icon size (current: 32px)" aria-label="Increase icon size (current: 32px)">A<sup aria-hidden="true">+</sup></button>
+                  </span>
+                </div>
+              </div>
+              </div>
           </div>
-          ${timeControl("duration", "Duration (s)")}
-          ${timeControl("delay", "Delay (s)")}
-          ${choiceControl("easing", "Easing")}
-          ${choiceControl("iterations", "Iterations")}
-          ${choiceControl("direction", "Direction")}
+          </div>
         </div>
         <div id="selected-icon-category-badges" class="row" hidden>
           <button type="button" id="category-badges-toggle" class="badge-toggle" hidden aria-expanded="false">•••</button>
@@ -75,7 +80,6 @@ export const getAnimationsView = (webview: vscode.Webview, extensionUri: vscode.
         </div>
         <button type="button" id="match-whole-word-btn" class="match-whole-word-btn" title="Match Whole Word" aria-label="Match whole word" aria-pressed="false">${WholeWordIcon}</button>
         <button type="button" id="view-toggle-btn" class="view-toggle-btn" data-current-view="grid" title="Switch view" aria-label="Switch view">${ViewTypeIcons}</button>
-        <select id="preview-mode" class="preview-mode" aria-label="Playback"><optgroup label="Playback">${previewOptions}</optgroup></select>
         <button type="button" id="invert-bg-btn" class="invert-bg-btn" title="Invert Color" aria-label="Invert color" aria-pressed="false">${InvertIcon}</button>
         <button type="button" id="preview-icon-btn" class="match-whole-word-btn preview-icon-btn" title="Preview on the selected icon" aria-label="Preview on the selected icon" aria-pressed="false">${SELECTED_ICON}</button>
         <button type="button" id="icon-options-toggle" class="icon-options-toggle" aria-controls="icon-options" aria-expanded="true" aria-label="Collapse options" title="Collapse options"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M4 10l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>

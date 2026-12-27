@@ -8,6 +8,7 @@ const SAVE_DELAY_MS = 300;
 
 /** The global state key of the favorites. It is the only key in Settings Sync, so favorites follow the user to other machines. */
 export const SYNCED_FAVORITES_KEY = "font-awesome.favoriteIcons";
+export const SYNCED_ANIMATION_FAVORITES_KEY = "font-awesome.favoriteAnimations";
 const FAVORITES_MIGRATED_KEY = "font-awesome.favoriteIconsMigrated";
 
 /**
@@ -26,7 +27,8 @@ export default class IconCollectionStore {
     private readonly _legacy: LocalStorageService,
     private readonly _collection: "favorites" | "recentIcons",
     private readonly _limit = Infinity,
-    private readonly _synced?: vscode.Memento
+    private readonly _synced?: vscode.Memento,
+    private readonly _scope: "icons" | "animations" = "icons"
   ) { }
 
   private get file() {
@@ -34,7 +36,16 @@ export default class IconCollectionStore {
   }
 
   private get legacyKey() {
+    if (this._scope === "animations") return `animationsView.${this._collection}`;
     return this._collection === "favorites" ? "favoriteIcons" : "recentIcons";
+  }
+
+  private get syncedKey() {
+    return this._scope === "animations" ? SYNCED_ANIMATION_FAVORITES_KEY : SYNCED_FAVORITES_KEY;
+  }
+
+  private get migratedKey() {
+    return this._scope === "animations" ? "font-awesome.favoriteAnimationsMigrated" : FAVORITES_MIGRATED_KEY;
   }
 
   public get items(): IconReference[] {
@@ -48,16 +59,16 @@ export default class IconCollectionStore {
 
   /** Reads the synced list, then adds once the favorites that only exist in the file or workspace state of this machine. */
   private async initSynced(memento: vscode.Memento) {
-    const stored = memento.get<unknown>(SYNCED_FAVORITES_KEY);
+    const stored = memento.get<unknown>(this.syncedKey);
     const synced = Array.isArray(stored) ? stored.flatMap((icon) => toIconReference(icon) ?? []) : [];
-    if (memento.get<boolean>(FAVORITES_MIGRATED_KEY)) {
+    if (memento.get<boolean>(this.migratedKey)) {
       this._items = IconCollectionStore.unique(synced).slice(0, this._limit);
       return;
     }
     await this.initFromFile();
     this._items = IconCollectionStore.unique([...synced, ...this._items]).slice(0, this._limit);
     if (await this.write()) {
-      await memento.update(FAVORITES_MIGRATED_KEY, true);
+      await memento.update(this.migratedKey, true);
       this._legacy.setValue(this.legacyKey, undefined);
     }
   }
@@ -75,7 +86,7 @@ export default class IconCollectionStore {
         const backup = await this.backupUnreadableFile();
         logger.error(`Could not read ${this.file.fsPath}`, error);
         vscode.window.showWarningMessage(
-          `Could not read the ${this._collection === "favorites" ? "favorite" : "recent"} icons, so the list was reset: ${error instanceof Error ? error.message : String(error)}${backup ? ` A copy of the file was saved as ${backup}.` : ""}`
+          `Could not read the ${this._collection === "favorites" ? "favorite" : "recent"} ${this._scope}, so the list was reset: ${error instanceof Error ? error.message : String(error)}${backup ? ` A copy of the file was saved as ${backup}.` : ""}`
         );
         return;
       }
@@ -113,11 +124,13 @@ export default class IconCollectionStore {
   /** Writes any change that is still waiting for the delay to pass. */
   public async flush() {
     clearTimeout(this._timer);
+    let saved = true;
     if (this._pending) {
       this._pending = false;
-      await this.write();
+      saved = await this.write();
     }
     await this._writing;
+    return saved;
   }
 
   private write() {
@@ -128,7 +141,7 @@ export default class IconCollectionStore {
     this._writing = this._writing.then(async () => {
       try {
         if (this._synced) {
-          await this._synced.update(SYNCED_FAVORITES_KEY, items);
+          await this._synced.update(this.syncedKey, items);
         } else {
           await vscode.workspace.fs.createDirectory(this._directory);
           await vscode.workspace.fs.writeFile(this.file, content);
@@ -136,7 +149,7 @@ export default class IconCollectionStore {
         saved = true;
       } catch (error) {
         logger.error(`Could not save the ${this._collection}`, error);
-        vscode.window.showErrorMessage(`Could not save the ${this._collection === "favorites" ? "favorite" : "recent"} icons: ${error instanceof Error ? error.message : String(error)}`);
+        vscode.window.showErrorMessage(`Could not save the ${this._collection === "favorites" ? "favorite" : "recent"} ${this._scope}: ${error instanceof Error ? error.message : String(error)}`);
       }
     });
     return this._writing.then(() => saved);

@@ -11,6 +11,35 @@ export const debounce = (fn, ms = 200) => {
     clearTimeout(timer);
     timer = setTimeout(fn, ms, ...args);
   };
+
+};
+
+export const bindIconSize = (dom, onChange) => {
+  const show = (size) => {
+    dom.slider.value = size;
+    const { min, max, value } = dom.slider;
+    dom.slider.style.setProperty("--fill", (value - min) / (max - min));
+    dom.iconSize.textContent = `${value}px`;
+    for (const [button, action] of [[dom.sizeDecrease, "Decrease"], [dom.sizeIncrease, "Increase"]]) {
+      button.title = `${action} icon size (current: ${value}px)`;
+      button.setAttribute("aria-label", button.title);
+    }
+  };
+  dom.slider.addEventListener("input", () => {
+    const size = Number(dom.slider.value);
+    show(size);
+    onChange(size);
+  });
+  for (const [button, direction] of [[dom.sizeDecrease, "stepDown"], [dom.sizeIncrease, "stepUp"]]) {
+    button.addEventListener("pointerenter", () => show(dom.slider.value));
+    button.addEventListener("focus", () => show(dom.slider.value));
+    button.addEventListener("click", () => {
+      dom.slider[direction](4);
+      dom.slider.dispatchEvent(new Event("input"));
+    });
+  }
+  show(dom.slider.value);
+  return show;
 };
 
 // The button shows the view it switches to, and its label says so.

@@ -9,6 +9,8 @@ const GLOBAL_KEYS = new Set([
   "animationsView.viewType", "animationsView.matchWholeWord", "animationsView.isInverted",
   "animationsView.useSelectedIcon", "animationsView.collapsed", "animationsView.controls",
   "animationsView.showName", "animationsView.showCategoryBadge", "animationsView.preview",
+  "animationsView.sortByFeature", "animationsView.playAll", "animationsView.pauseOnHover",
+  "animationsView.iconSize",
 ]);
 
 export default class LocalStorageService {

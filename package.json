@@ -435,6 +435,60 @@
         "title": "✓⠀Category Badge"
       },
       {
+        "command": "font-awesome.refreshAnimationsView",
+        "title": "Refresh Animations",
+        "icon": "$(refresh)",
+        "category": "Font Awesome"
+      },
+      {
+        "command": "font-awesome.toggleAnimationFavorites",
+        "title": "Favorite Animations",
+        "icon": "$(star-empty)",
+        "toggled": "showOnlyFavoriteAnimations"
+      },
+      {
+        "command": "font-awesome.toggleAnimationRecents",
+        "title": "Recently Used Animations",
+        "icon": "$(history)",
+        "toggled": "showOnlyRecentAnimations"
+      },
+      {
+        "command": "font-awesome.clearAnimationFavorites",
+        "title": "Remove All Favorite Animations",
+        "category": "Font Awesome"
+      },
+      {
+        "command": "font-awesome.clearAnimationRecents",
+        "title": "Clear Recently Used Animations",
+        "category": "Font Awesome"
+      },
+      {
+        "command": "font-awesome.sortAnimationsByFeature",
+        "title": "Feature",
+        "toggled": "animationSortByFeature"
+      },
+      {
+        "command": "font-awesome.sortAnimationsAlphabetically",
+        "title": "Alphabetical",
+        "toggled": "!animationSortByFeature"
+      },
+      {
+        "command": "font-awesome.togglePlayAllAnimations",
+        "title": "⠀⠀Play All"
+      },
+      {
+        "command": "font-awesome.disablePlayAllAnimations",
+        "title": "✓⠀Play All"
+      },
+      {
+        "command": "font-awesome.togglePauseAnimationsOnHover",
+        "title": "⠀⠀Pause on Hover"
+      },
+      {
+        "command": "font-awesome.disablePauseAnimationsOnHover",
+        "title": "✓⠀Pause on Hover"
+      },
+      {
         "command": "font-awesome.openSettings",
         "title": "Settings",
         "category": "Font Awesome"
@@ -540,6 +594,14 @@
     ],
     "menus": {
       "commandPalette": [
+        { "command": "font-awesome.toggleAnimationFavorites", "when": "false" },
+        { "command": "font-awesome.toggleAnimationRecents", "when": "false" },
+        { "command": "font-awesome.sortAnimationsByFeature", "when": "false" },
+        { "command": "font-awesome.sortAnimationsAlphabetically", "when": "false" },
+        { "command": "font-awesome.togglePlayAllAnimations", "when": "false" },
+        { "command": "font-awesome.togglePauseAnimationsOnHover", "when": "false" },
+        { "command": "font-awesome.disablePlayAllAnimations", "when": "false" },
+        { "command": "font-awesome.disablePauseAnimationsOnHover", "when": "false" },
         {
           "command": "font-awesome.copyIconSnippet.name",
           "when": "false"
@@ -687,6 +749,11 @@
       ],
       "webview/context": [
         {
+          "command": "font-awesome.saveIcon",
+          "when": "webviewId == 'font-awesome.icons-view' && webviewSection == 'icon'",
+          "group": "1_save@1"
+        },
+        {
           "command": "font-awesome.copyIconSnippet.name",
           "when": "webviewId == 'font-awesome.icons-view' && webviewSection == 'icon' && hasIconSnippet_name",
           "group": "copy@1"
@@ -761,22 +828,22 @@
         {
           "command": "font-awesome.showOnlyFavoriteIcons",
           "when": "view == font-awesome.icons-view && !showOnlyFavoriteIcons",
-          "group": "navigation@0"
+          "group": "navigation@1"
         },
         {
           "command": "font-awesome.showAllIcons",
           "when": "view == font-awesome.icons-view && showOnlyFavoriteIcons",
-          "group": "navigation@0"
+          "group": "navigation@1"
         },
         {
           "command": "font-awesome.showRecentIcons",
           "when": "view == font-awesome.icons-view && !showOnlyRecentIcons",
-          "group": "navigation@1"
+          "group": "navigation@0"
         },
         {
           "command": "font-awesome.hideRecentIcons",
           "when": "view == font-awesome.icons-view && showOnlyRecentIcons",
-          "group": "navigation@1"
+          "group": "navigation@0"
         },
         {
           "command": "font-awesome.editIconMeta",
@@ -801,7 +868,52 @@
         {
           "command": "font-awesome.editAnimations",
           "when": "view == font-awesome.animations-view",
+          "group": "c@2"
+        },
+        {
+          "command": "font-awesome.toggleAnimationFavorites",
+          "when": "view == font-awesome.animations-view",
           "group": "navigation@1"
+        },
+        {
+          "command": "font-awesome.toggleAnimationRecents",
+          "when": "view == font-awesome.animations-view",
+          "group": "navigation@0"
+        },
+        {
+          "command": "font-awesome.refreshAnimationsView",
+          "when": "view == font-awesome.animations-view",
+          "group": "navigation@2"
+        },
+        {
+          "command": "font-awesome.togglePlayAllAnimations",
+          "when": "view == font-awesome.animations-view && !animationPlayAll",
+          "group": "a@3"
+        },
+        {
+          "command": "font-awesome.disablePlayAllAnimations",
+          "when": "view == font-awesome.animations-view && animationPlayAll",
+          "group": "a@3"
+        },
+        {
+          "command": "font-awesome.togglePauseAnimationsOnHover",
+          "when": "view == font-awesome.animations-view && !animationPauseOnHover",
+          "group": "a@4"
+        },
+        {
+          "command": "font-awesome.disablePauseAnimationsOnHover",
+          "when": "view == font-awesome.animations-view && animationPauseOnHover",
+          "group": "a@4"
+        },
+        {
+          "command": "font-awesome.clearAnimationRecents",
+          "when": "view == font-awesome.animations-view",
+          "group": "d@1"
+        },
+        {
+          "command": "font-awesome.clearAnimationFavorites",
+          "when": "view == font-awesome.animations-view",
+          "group": "d@2"
         },
         {
           "command": "font-awesome.showAnimationName",
@@ -824,13 +936,8 @@
           "group": "a@2"
         },
         {
-          "command": "font-awesome.saveIcon",
-          "group": "navigation@2",
-          "when": "view == font-awesome.icons-view"
-        },
-        {
           "command": "font-awesome.refreshView",
-          "group": "navigation@3",
+          "group": "navigation@2",
           "when": "view == font-awesome.icons-view"
         },
         {
@@ -915,10 +1022,21 @@
         },
         {
           "submenu": "font-awesome.sort",
+          "when": "view == font-awesome.icons-view || view == font-awesome.animations-view",
           "group": "b@1"
         }
       ],
       "font-awesome.sort": [
+        {
+          "command": "font-awesome.sortAnimationsByFeature",
+          "when": "view == font-awesome.animations-view",
+          "group": "b@1"
+        },
+        {
+          "command": "font-awesome.sortAnimationsAlphabetically",
+          "when": "view == font-awesome.animations-view",
+          "group": "b@2"
+        },
         {
           "command": "font-awesome.showSortByFeature",
           "when": "view == font-awesome.icons-view && !sortByFeature",
@@ -958,7 +1076,8 @@
     "compile": "npm run typecheck && npm run build:webview && node scripts/build.mjs --dev",
     "watch": "npm run build:webview && node scripts/build.mjs --watch",
     "mcp:inspect": "npm run compile && npx --yes @modelcontextprotocol/inspector@latest --catalog .mcp/inspector-catalog.json",
-    "lint": "eslint src"
+    "lint": "eslint src",
+    "test:animations": "node --test scripts/animations.test.cjs"
   },
   "devDependencies": {
     "@resvg/resvg-wasm": "^2.6.2",

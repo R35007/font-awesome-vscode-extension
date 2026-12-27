@@ -1166,8 +1166,8 @@ input[type="range"] {
 }
 
 #search-icon-textbox {
-  appearance: none;
-  padding: 0 3.5rem 0 9px;
+  appearance: auto;
+  padding: 0 9px;
   background: var(--vscode-input-background);
   color: var(--vscode-input-foreground);
 
@@ -1176,14 +1176,21 @@ input[type="range"] {
   }
 
   &::-webkit-search-cancel-button {
-    display: none;
+    -webkit-appearance: auto;
+    cursor: pointer;
   }
 }
 
 #total-icons {
-  position: absolute;
-  right: 10px;
+  flex: none;
+  padding: 0 8px;
   pointer-events: none;
+}
+
+.search #search-icon-textbox {
+  flex: 1;
+  width: 0;
+  min-width: 0;
 }
 
 .view-toggle-btn,
@@ -1564,12 +1571,16 @@ html.reduce-motion {
 /* ---------- Animations view: it uses the styles of the icon view, plus its controls ---------- */
 
 .animations-view {
-  .search {
-    flex-basis: 4rem;
+  .selected-icon-image svg {
+    width: min(70%, calc(100% / var(--icon-animation-space, 1.45)));
+    height: auto;
+    aspect-ratio: 1;
+    padding: 0;
+    font-size: 4.4rem;
   }
 
-  #search-icon-textbox {
-    padding-right: 2rem;
+  .search {
+    flex-basis: 4rem;
   }
 
   .preview-icon-btn svg {
@@ -1584,14 +1595,14 @@ html.reduce-motion {
   }
 }
 
-/* "Pause on hover": all cards play, and the one under the pointer holds its animation still. */
-html.pause-on-hover .animation-card:hover:not(.animation-card--picked) .icon :is(svg, svg *) {
+/* Hold whichever preview is under the pointer, independently of which cards play. */
+html.pause-on-hover :is(.animation-card:hover:not(.animation-card--picked) .icon, .animations-view .selected-icon-image:hover:not(.animation-card--picked)) :is(svg, svg *) {
   animation-play-state: paused !important;
 }
 
-/* A paused preview shows the icons as they are: many animations are invisible at their first frame. */
-html.pause-all .animation-card .icon :is(svg, svg *) {
-  animation: none !important;
+.animations-view .animation-controls {
+  margin-bottom: 0;
+  padding-top: 0;
 }
 
 /* The controls of a row share its whole width. */
@@ -1608,11 +1619,11 @@ html.pause-all .animation-card .icon :is(svg, svg *) {
   }
 
   .combo-trigger,
-  input {
+  input:not([type="range"]) {
     margin-top: 5px;
   }
 
-  input {
+  input:not([type="range"]) {
     width: 100%;
     height: 26px;
     padding: 0 8px;
@@ -1629,6 +1640,34 @@ html.pause-all .animation-card .icon :is(svg, svg *) {
       outline: none;
       border-color: var(--vscode-focusBorder);
     }
+  }
+}
+
+.animation-direction-row {
+  display: contents;
+}
+
+.animation-controls > .animation-direction-row > .compact-options {
+  flex: 1 0 100%;
+}
+
+@media (min-width: 401px) and (max-width: 600px) {
+  .animation-direction-row {
+    display: flex;
+    align-items: end;
+    flex: 1 1 160px;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .animation-controls > .animation-direction-row > .compact-options {
+    flex: none;
+  }
+}
+
+@media (max-width: 400px) {
+  .animation-controls > .animation-direction-row > .compact-options {
+    display: none;
   }
 }
 

@@ -22,6 +22,7 @@ export interface Animation {
   previewSpace: number;
   /** Lower case. Missing when the entry has none, so an entry of the user can keep the ones of the default it replaces. */
   categories?: string[];
+  keywords?: string[];
   css: CssRules;
 }
 
@@ -144,12 +145,6 @@ export interface AnimationControls {
 }
 
 export const TIME_LIMITS = { duration: { min: 0.1, max: 60 }, delay: { min: 0, max: 60 } };
-/**
- * How the Animations view plays its cards: all of them, only the hovered and selected ones, all of them but the one under
- * the pointer (which also goes into the copied CSS), or none.
- */
-export const PREVIEW_MODES = ["all", "hover", "pauseOnHover", "paused"] as const;
-export type PreviewMode = (typeof PREVIEW_MODES)[number];
 export const CONTROL_CHOICES = {
   easing: ["linear", "ease", "ease-in", "ease-out", "ease-in-out", "cubic-bezier(0.34, 1.56, 0.64, 1)", "steps(8)"],
   iterations: ["1", "2", "3", "5", "10", "infinite"],
@@ -256,14 +251,16 @@ export const findKeyOffset = (text: string, key: string) => {
 export const copyAnimationCss = async (animation: Animation | undefined, controls: AnimationControls = {}) => {
   if (!animation) {
     vscode.window.showWarningMessage("This animation is no longer available.");
-    return;
+    return false;
   }
   try {
     await vscode.env.clipboard.writeText(toCss(controlledCss(animation, controls)));
     vscode.window.showInformationMessage(`${animation.label} animation CSS copied to clipboard 📋`);
+    return true;
   } catch (error) {
     logger.error("Could not copy the animation CSS", error);
     vscode.window.showErrorMessage(`Could not copy the animation CSS: ${error instanceof Error ? error.message : String(error)}`);
+    return false;
   }
 };
 
@@ -317,6 +314,10 @@ export const parseAnimations = (text: string): { animations: Animation[]; proble
     if (Array.isArray(categories)) {
       animation.categories = [...new Set(categories.filter((value): value is string => typeof value === "string").map((value) => value.trim().toLowerCase()).filter(Boolean))];
     } else if (categories !== undefined) problems.push(`"${id}" has no usable "categories": it must be a list of names`);
+    if (Array.isArray(entry.keywords)) {
+      animation.keywords = [...new Set(entry.keywords.filter((value): value is string => typeof value === "string").map((value) => value.trim().toLowerCase()).filter(Boolean))];
+      if (entry.keywords.some((value) => typeof value !== "string" || !value.trim())) problems.push(`"${id}" has unusable "keywords": each keyword must be a nonempty string`);
+    } else if (entry.keywords !== undefined) problems.push(`"${id}" has no usable "keywords": it must be a list of words`);
     if (entry.icon && !animation.icon) problems.push(`"${id}" has no usable "icon": it must be an inline <svg>...</svg>`);
     if (!toPreviewCss(animation)) {
       const targets = [...toClassList(className), ...(className ? [] : [`animate-${id}`])].map((name) => `.${name}`).join(" or ");
@@ -330,14 +331,18 @@ export const parseAnimations = (text: string): { animations: Animation[]; proble
 /**
  * The animations of the user on top of the defaults: theirs come first, in their order, and replace or hide the default
  * of the same id. Every other default follows, so new ones show up without touching the file of the user. One that
- * replaces a default without saying its categories keeps the ones of the default.
+ * replaces a default without saying its categories or keywords keeps those of the default.
  */
 export const mergeAnimations = (defaults: Animation[], own?: { animations: Animation[]; hidden: string[] }) => {
   if (!own) return defaults;
   const replaced = new Set([...own.animations.map(({ id }) => id), ...own.hidden]);
-  const categories = new Map(defaults.map((animation) => [animation.id, animation.categories]));
+  const byId = new Map(defaults.map((animation) => [animation.id, animation]));
   return [
-    ...own.animations.map((animation) => animation.categories ? animation : { ...animation, categories: categories.get(animation.id) }),
+    ...own.animations.map((animation) => ({
+      ...animation,
+      categories: animation.categories ?? byId.get(animation.id)?.categories,
+      keywords: animation.keywords ?? byId.get(animation.id)?.keywords,
+    })),
     ...defaults.filter(({ id }) => !replaced.has(id)),
   ];
 };

@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Font Awesome icon animations",
-  "description": "The animations of the dropdown, keyed by id. The order of the keys is the order of the dropdown.",
+  "description": "The animations of the Animations view and Icons picker, keyed by id. Key order is the default feature order.",
   "type": "object",
   "properties": {
     "$schema": { "type": "string" }
@@ -70,6 +70,12 @@
         "items": { "type": "string", "minLength": 1 },
         "uniqueItems": true,
         "description": "Categories the Animations view can filter by. An entry that replaces a built-in animation keeps its categories when this is missing."
+      },
+      "keywords": {
+        "type": "array",
+        "items": { "type": "string", "minLength": 1 },
+        "uniqueItems": true,
+        "description": "Search synonyms for the Animations view. A replacement inherits built-in keywords when omitted; an empty array removes them."
       },
       "css": {
         "description": "The CSS of the animation: selectors and at-rules mapped to declarations. Used for the preview and \"Copy CSS\".",

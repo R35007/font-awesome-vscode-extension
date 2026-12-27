@@ -460,9 +460,13 @@ export const createCardList = ({ list, keyOf, createCard, updateCard, tooltip })
     // Suspends the per-card scroll animations, which are costly to keep in sync with every card while the layout changes.
     list.classList.add("icons-list--transitioning");
     // A newer transition owns the names once it has started.
-    document
-      .startViewTransition(update)
-      .finished.catch(() => {})
+    const transition = document.startViewTransition(update);
+    transition.ready.catch((error) => {
+      if (error.name !== "AbortError") console.error("Card transition could not start", error);
+    });
+    transition.finished.catch((error) => {
+      if (error.name !== "AbortError") console.error("Card transition failed", error);
+    })
       .finally(() => {
         if (id !== latestTransition) return;
         clearCardNames();

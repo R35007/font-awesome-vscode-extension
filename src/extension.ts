@@ -4,7 +4,7 @@ import * as path from 'path';
 import { IconsView } from './IconView_Sidebar';
 import { AnimationsView } from './AnimationView_Sidebar';
 import { ANIMATIONS_FILE, AnimationStore } from './animations';
-import IconCollectionStore, { SYNCED_FAVORITES_KEY } from './IconCollectionStore';
+import IconCollectionStore, { SYNCED_FAVORITES_KEY, SYNCED_ANIMATION_FAVORITES_KEY } from './IconCollectionStore';
 import LocalStorageService from './LocalStorageService';
 import { Settings } from './Settings';
 import { Commands, IconSnippet } from './enum.constants.modal';
@@ -28,7 +28,7 @@ export async function activate(context: vscode.ExtensionContext) {
 
     const storage = new LocalStorageService(context.workspaceState, context.globalState);
     // Only the favorites are synced between machines; view preferences and recent icons stay on this machine.
-    context.globalState.setKeysForSync([SYNCED_FAVORITES_KEY]);
+    context.globalState.setKeysForSync([SYNCED_FAVORITES_KEY, SYNCED_ANIMATION_FAVORITES_KEY]);
     const favorites = new IconCollectionStore(context.globalStorageUri, storage, "favorites", Infinity, context.globalState);
     const recent = new IconCollectionStore(context.globalStorageUri, storage, "recentIcons", 20);
     // The collections start empty when they cannot be read, so the commands and the view are still registered.
@@ -40,8 +40,14 @@ export async function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(vscode.commands.registerCommand(Commands.EDIT_ANIMATIONS, () => animations.edit()));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.RESET_ANIMATIONS, () => animations.reset()));
     const iconsView = new IconsView(context.extensionUri, storage, favorites, recent, animations);
-    pendingFlush = () => iconsView.flushCollections();
-    const animationsView = new AnimationsView(context.extensionUri, storage, animations, iconsView);
+    const animationDirectory = vscode.Uri.joinPath(context.globalStorageUri, "animations");
+    const animationFavorites = new IconCollectionStore(animationDirectory, storage, "favorites", Infinity, context.globalState, "animations");
+    const animationRecents = new IconCollectionStore(animationDirectory, storage, "recentIcons", 20, undefined, "animations");
+    await Promise.all([animationFavorites.init(), animationRecents.init()]);
+    context.subscriptions.push(animationFavorites, animationRecents);
+    const animationsView = new AnimationsView(context.extensionUri, storage, animations, iconsView, animationFavorites, animationRecents);
+    await animationsView.init();
+    pendingFlush = async () => { await Promise.all([iconsView.flushCollections(), animationsView.flushCollections()]); };
     // The context menu passes the data of the card that was clicked.
     type AnimationContext = { animationId?: string } | undefined;
     context.subscriptions.push(
@@ -54,6 +60,17 @@ export async function activate(context: vscode.ExtensionContext) {
         vscode.commands.registerCommand(Commands.HIDE_ANIMATION_NAME, () => animationsView.setOption("showName", false)),
         vscode.commands.registerCommand(Commands.SHOW_ANIMATION_CATEGORY_BADGE, () => animationsView.setOption("showCategoryBadge", true)),
         vscode.commands.registerCommand(Commands.HIDE_ANIMATION_CATEGORY_BADGE, () => animationsView.setOption("showCategoryBadge", false)),
+        vscode.commands.registerCommand(Commands.REFRESH_ANIMATIONS_VIEW, () => animationsView.refreshView()),
+        vscode.commands.registerCommand(Commands.TOGGLE_ANIMATION_FAVORITES, () => animationsView.toggleCollection("showOnlyFavorites")),
+        vscode.commands.registerCommand(Commands.TOGGLE_ANIMATION_RECENTS, () => animationsView.toggleCollection("showOnlyRecents")),
+        vscode.commands.registerCommand(Commands.CLEAR_ANIMATION_FAVORITES, () => animationsView.clearCollection(true)),
+        vscode.commands.registerCommand(Commands.CLEAR_ANIMATION_RECENTS, () => animationsView.clearCollection(false)),
+        vscode.commands.registerCommand(Commands.SORT_ANIMATIONS_BY_FEATURE, () => animationsView.setOption("sortByFeature", true)),
+        vscode.commands.registerCommand(Commands.SORT_ANIMATIONS_ALPHABETICALLY, () => animationsView.setOption("sortByFeature", false)),
+        vscode.commands.registerCommand(Commands.TOGGLE_PLAY_ALL_ANIMATIONS, () => animationsView.togglePlayback("playAll")),
+        vscode.commands.registerCommand(Commands.TOGGLE_PAUSE_ANIMATIONS_ON_HOVER, () => animationsView.togglePlayback("pauseOnHover")),
+        vscode.commands.registerCommand(Commands.DISABLE_PLAY_ALL_ANIMATIONS, () => animationsView.setOption("playAll", false)),
+        vscode.commands.registerCommand(Commands.DISABLE_PAUSE_ANIMATIONS_ON_HOVER, () => animationsView.setOption("pauseOnHover", false)),
     );
 
     const setContext = (key: string, value: any) => {
@@ -141,7 +158,9 @@ export async function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(vscode.commands.registerCommand(Commands.HIDE_SORT_BY_ALPHABETICAL, () => setSortByFeature(false)));
 
 
-    context.subscriptions.push(vscode.commands.registerCommand(Commands.SAVE_ICON, () => iconsView.saveIcon()));
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.SAVE_ICON, (context?: { webviewSection?: string }) =>
+        context?.webviewSection === "icon" ? iconsView.saveContextIcon() : iconsView.saveIcon()
+    ));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.REFRESH_VIEW, () => {
         animations.reload();
         return iconsView.refreshView();

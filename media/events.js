@@ -2,12 +2,11 @@ import { viewState, setViewState, post, iconKey } from "./state.js";
 import { startLoader, stopLoader } from "./loader.js";
 import { beginCatalogUpdate, addCatalogChunk, endCatalogUpdate } from "./catalog.js";
 import { filterAndSort } from "./filter.js";
-import { dom, refresh, renderCategoryOptions, showSelected, updateSliderFill, toggleFavorite, syncFavoriteIcons, showTooltip, bindBadgePick, selectCard, setTabStop, findIcon, updateIconTitles, captureLayoutAnchor, syncLayout, cardList, tooltip } from "./render.js";
+import { dom, refresh, renderCategoryOptions, showSelected, toggleFavorite, syncFavoriteIcons, showTooltip, bindBadgePick, selectCard, setTabStop, findIcon, updateIconTitles, captureLayoutAnchor, syncLayout, cardList, tooltip } from "./render.js";
 import { applyAnimation, setAnimations } from "./animations.js";
 import { bindTooltip } from "./tooltip.js";
-import { debounce, bindViewToggle, bindCollapse, bindSearchRow, bindScrollToTop } from "./toolbar.js";
+import { debounce, bindViewToggle, bindCollapse, bindSearchRow, bindScrollToTop, bindIconSize } from "./toolbar.js";
 
-const SIZE_STEP = 4;
 let contextIcon = null;
 
 const activate = (selectedIcon = viewState.selectedIcon) =>
@@ -94,36 +93,12 @@ const bindToolbar = () => {
     dom.mode.classList.toggle("is-wrapped", !narrowView.matches && !dom.options.hidden && snippet.top >= mode.bottom - 1);
   });
 
-  dom.slider.addEventListener("input", () => {
+  bindIconSize(dom, (size) => {
     const anchor = captureLayoutAnchor();
-    const size = Number(dom.slider.value);
-    dom.iconSize.textContent = `${size}px`;
     dom.list.style.setProperty("--icon-size", `${size}px`);
     syncLayout(anchor);
-    updateSliderFill();
-    updateSizeTooltips();
     setViewState("iconSize", size);
   });
-
-  // The A- / A+ buttons replace the slider in the mobile view.
-  const updateSizeTooltips = () => {
-    const size = Number(dom.slider.value);
-    dom.sizeDecrease.title = `Decrease icon size (current: ${size}px)`;
-    dom.sizeDecrease.setAttribute("aria-label", dom.sizeDecrease.title);
-    dom.sizeIncrease.title = `Increase icon size (current: ${size}px)`;
-    dom.sizeIncrease.setAttribute("aria-label", dom.sizeIncrease.title);
-  };
-  const stepSize = (direction) => {
-    dom.slider[direction === 1 ? "stepUp" : "stepDown"](SIZE_STEP);
-    dom.slider.dispatchEvent(new Event("input"));
-  };
-  updateSizeTooltips();
-  dom.sizeDecrease.addEventListener("pointerenter", updateSizeTooltips);
-  dom.sizeIncrease.addEventListener("pointerenter", updateSizeTooltips);
-  dom.sizeDecrease.addEventListener("focus", updateSizeTooltips);
-  dom.sizeIncrease.addEventListener("focus", updateSizeTooltips);
-  dom.sizeDecrease.addEventListener("click", () => stepSize(-1));
-  dom.sizeIncrease.addEventListener("click", () => stepSize(1));
 
   bindViewToggle(dom.viewBtn, cardList, (view) => setViewState("viewType", view));
 
@@ -293,6 +268,9 @@ const bindExtensionMessages = () => {
         break;
       case "CopyIconSnippet":
         post("COPY", { selectedIcon: contextIcon, copyType: value });
+        break;
+      case "SaveIcon":
+        post("SAVE", { selectedIcon: contextIcon });
         break;
       case "EditIcon":
         post("EDIT", { selectedIcon: contextIcon && { name: contextIcon.name, family: contextIcon.family } });

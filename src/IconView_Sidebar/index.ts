@@ -755,5 +755,12 @@ export class IconsView implements vscode.WebviewViewProvider {
     if (!this._view || !await this._view.webview.postMessage({ type: "EditIcon" })) {
       vscode.window.showErrorMessage("Could not edit the icon because the icon view is unavailable.");
     }
+
+  }
+
+  public async saveContextIcon() {
+    if (!this._view || !await this._view.webview.postMessage({ type: "SaveIcon" })) {
+      vscode.window.showErrorMessage("Could not save the icon because the icon view is unavailable.");
+    }
   }
 }
