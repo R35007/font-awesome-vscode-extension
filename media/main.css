@@ -269,24 +269,35 @@ a:focus-visible,
 
   &.icons-list--grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(max(100px, calc(var(--icon-box-size) + 100px)), 100%), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(max(80px, calc(var(--icon-box-size))), 100%), 1fr));
 
-    /* Wider views (above the mobile breakpoint) get roomier columns. */
-    @media (min-width: 601px) {
-      grid-template-columns: repeat(auto-fit, minmax(min(max(120px, calc(var(--icon-box-size) + 120px)), 100%), 1fr));
-    }
     .icon-item {
-      justify-content: space-evenly;
-      flex-direction: column;
+      display: grid;
+      grid-row: span 2;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: subgrid;
+      justify-items: center;
+      min-width: 0;
       text-align: center;
+    }
+
+    .icon {
+      min-width: 0;
+      max-width: 100%;
+
+      > svg {
+        max-width: 100%;
+      }
     }
 
     .icon-name {
       width: 100%;
       min-width: 0;
       max-width: 100%;
+      overflow: hidden;
       text-align: center;
-      overflow-wrap: anywhere;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
   }
 
