@@ -234,7 +234,7 @@ if (require.main === module) {
     assert.deepEqual(applied, ["grid"]);
   });
 
-  test("resizing a deep virtual window preserves the selected anchor and keyboard navigation", () => {
+  for (const mode of ["grid", "list"]) test(`resizing a deep virtual ${mode} window preserves the selected anchor and keyboard navigation`, () => {
     const output = { exports: {} };
     let size = 25;
     const columns = () => size < 80 ? 4 : 2;
@@ -249,9 +249,10 @@ if (require.main === module) {
       activeElement: null, addEventListener() {}, querySelector: () => null,
       documentElement: { scrollTo({ top }) { window.scrollY = top; } },
     };
-    const classes = () => ({ add() {}, remove() {}, toggle() {} });
+    const classes = () => ({ add() {}, remove() {}, toggle() {}, contains: () => false });
     const list = {
-      clientWidth: 360, className: "icons-list icons-list--grid", children: [], classList: classes(),
+      clientWidth: 360, className: `icons-list icons-list--${mode}`, children: [],
+      classList: { ...classes(), contains: (name) => name === `icons-list--${mode}` },
       style: { paddingTop: "0", paddingBottom: "0", setProperty(_, value) { size = parseFloat(value); } },
       get firstElementChild() { return this.children[0]; },
       get lastElementChild() { return this.children.at(-1); },
@@ -275,7 +276,7 @@ if (require.main === module) {
     vm.runInNewContext(code, {
       module: output, exports: output.exports, document, window,
       require: () => ({ reducedMotion: () => true }),
-      getComputedStyle: () => ({ display: "grid", gridTemplateColumns: Array(columns()).fill("80px").join(" "), rowGap: "8px", getPropertyValue: () => `${size}px` }),
+      getComputedStyle: () => ({ display: "grid", gridTemplateColumns: Array(columns() * (mode === "list" ? 2 : 1)).fill("80px").join(" "), rowGap: "8px", getPropertyValue: () => `${size}px` }),
       IntersectionObserver: class { observe() {} disconnect() {} }, ResizeObserver: class { observe() {} },
       requestAnimationFrame: (callback) => { frames.set(++frameId, callback); return frameId; },
       setTimeout: () => 1, clearTimeout() {},

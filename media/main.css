@@ -259,16 +259,30 @@ a:focus-visible,
   }
 
   &.icons-list--list {
+    --list-icon-track: calc(var(--icon-box-size) + 1rem + 2px);
+    --list-icon-width: min(var(--list-icon-track), max(0px, calc(50% - 0.5rem)));
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(max(200px, calc(var(--icon-box-size) + 140px)), 100%), 1fr));
+    grid-template-columns: repeat(auto-fit,
+      minmax(0, var(--list-icon-width))
+      minmax(min(140px, max(0px, calc(100% - var(--list-icon-width) - 0.5rem))), 1fr));
 
     .icon-item {
+      display: grid;
+      grid-column: span 2;
+      grid-template-columns: subgrid;
       min-width: 0;
-      flex-wrap: wrap;
+    }
+
+    .icon {
+      min-width: 0;
+      max-width: 100%;
+
+      > svg {
+        max-width: 100%;
+      }
     }
 
     .icon-name {
-      flex: 1 1 7rem;
       min-width: 0;
       max-width: 100%;
       overflow-wrap: anywhere;
@@ -315,6 +329,8 @@ a:focus-visible,
     grid-template-columns: repeat(auto-fit, minmax(min(calc(var(--icon-box-size) + var(--icon-padding) * 2), 100%), 1fr));
 
     .icon-item {
+      display: flex;
+      grid-column: auto;
       padding: var(--icon-padding);
       justify-content: center;
       align-items: center;

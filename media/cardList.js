@@ -178,7 +178,8 @@ export const createCardList = ({ list, keyOf, createCard, updateCard, tooltip })
     if (display !== "grid") return `${display}|${iconBoxSize}`;
     // Everything that changes the number of columns or the height of a row. The width alone does not: it is handled by remeasure().
     const classes = list.className.replace(/\sicons-list--(transitioning|inverted|resizing)/g, "");
-    const columns = getComputedStyle(list).gridTemplateColumns.split(" ").length;
+    const tracksPerCard = list.classList.contains("icons-list--list") && !list.classList.contains("icons-list--icon-only") ? 2 : 1;
+    const columns = getComputedStyle(list).gridTemplateColumns.split(" ").length / tracksPerCard;
     return `grid|${columns}|${classes}|${iconBoxSize}`;
   };
 
