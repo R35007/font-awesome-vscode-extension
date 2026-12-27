@@ -109,9 +109,12 @@ const bindToolbar = () => {
 
   bindIconSize(dom, (size) => {
     cardList.resizeIcons(size);
-    setViewState("iconSize", size);
-    comparison.sync();
+    viewState.iconSize = size;
+    comparison.sync(false);
     comparison.resize();
+  }, (size) => {
+    post("SET_VIEW_STATE", { key: "iconSize", value: size });
+    comparison.sync();
   });
 
   bindViewToggle(dom.viewBtn, cardList, (view) => setViewState("viewType", view));

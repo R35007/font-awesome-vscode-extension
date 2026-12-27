@@ -159,6 +159,10 @@ a:focus-visible,
     transition: none;
   }
 
+  &.icons-list--resizing .icon-item {
+    animation: none;
+  }
+
 
   .icon {
     display: flex;

@@ -17,7 +17,7 @@ export const createComparison = (post, currentSize, currentPreview) => {
   let syncEnabled = false;
   let lastSync;
 
-  const sync = () => {
+  const sync = (notify = true) => {
     if (!syncEnabled || !snapshot || closing) return;
     const value = currentPreview();
     show({
@@ -31,6 +31,7 @@ export const createComparison = (post, currentSize, currentPreview) => {
         ...(snapshot.icon ? { snippetAnimation: value.snippetAnimation } : {}),
       }),
     });
+    if (!notify) return;
     const input = { size: value.size, inverted: value.inverted, animationId: value.animationId, controls: value.controls };
     const serialized = JSON.stringify(input);
     if (serialized === lastSync) return;

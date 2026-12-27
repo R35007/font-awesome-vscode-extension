@@ -13,9 +13,18 @@ export const debounce = (fn, ms = 200) => {
 
 };
 
-export const bindIconSize = (dom, onChange) => {
+export const bindIconSize = (dom, onChange, onCommit) => {
   let frame = 0;
   let appliedSize = Number(dom.slider.value);
+  let committedSize = appliedSize;
+  let commitTimer;
+  const commit = () => {
+    clearTimeout(commitTimer);
+    const size = Number(dom.slider.value);
+    if (size === committedSize) return;
+    committedSize = size;
+    onCommit?.(size);
+  };
   const apply = () => {
     frame = 0;
     const size = Number(dom.slider.value);
@@ -24,7 +33,7 @@ export const bindIconSize = (dom, onChange) => {
     onChange(size);
   };
   const show = (size) => {
-    dom.slider.value = size;
+    if (Number(dom.slider.value) !== Number(size)) dom.slider.value = size;
     const { min, max, value } = dom.slider;
     dom.slider.style.setProperty("--fill", (value - min) / (max - min));
     dom.iconSize.textContent = `${value}px`;
@@ -37,10 +46,15 @@ export const bindIconSize = (dom, onChange) => {
     const size = Number(dom.slider.value);
     show(size);
     if (!frame) frame = requestAnimationFrame(apply);
+    if (onCommit) {
+      clearTimeout(commitTimer);
+      commitTimer = setTimeout(commit, 150);
+    }
   });
   dom.slider.addEventListener("change", () => {
     if (frame) cancelAnimationFrame(frame);
     apply();
+    commit();
   });
   for (const [button, direction] of [[dom.sizeDecrease, "stepDown"], [dom.sizeIncrease, "stepUp"]]) {
     button.addEventListener("pointerenter", () => show(dom.slider.value));
@@ -48,14 +62,17 @@ export const bindIconSize = (dom, onChange) => {
     button.addEventListener("click", () => {
       dom.slider[direction](4);
       dom.slider.dispatchEvent(new Event("input"));
+      dom.slider.dispatchEvent(new Event("change"));
     });
   }
   show(dom.slider.value);
   return (size) => {
     if (frame) cancelAnimationFrame(frame);
+    clearTimeout(commitTimer);
     frame = 0;
     show(size);
     appliedSize = Number(dom.slider.value);
+    committedSize = appliedSize;
   };
 };
 

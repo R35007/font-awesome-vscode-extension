@@ -89,6 +89,7 @@ if (require.main === module) {
   test("size input batches card updates per frame and commits the final value", () => {
     const output = { exports: {} };
     const frames = new Map();
+    const timers = new Map();
     let id = 0;
     const element = () => ({
       listeners: {}, style: { setProperty() {} }, setAttribute() {},
@@ -100,14 +101,19 @@ if (require.main === module) {
       module: output, exports: output.exports, require: () => ({}),
       requestAnimationFrame: (callback) => { frames.set(++id, callback); return id; },
       cancelAnimationFrame: (key) => frames.delete(key),
+      setTimeout: (callback) => { timers.set(++id, callback); return id; },
+      clearTimeout: (key) => timers.delete(key),
     });
     const sizes = [];
-    const show = output.exports.bindIconSize(dom, (size) => sizes.push(size));
+    const commits = [];
+    const show = output.exports.bindIconSize(dom, (size) => sizes.push(size), (size) => commits.push(size));
     const input = (size) => { dom.slider.value = String(size); dom.slider.listeners.input(); };
     for (let size = 26; size <= 90; size++) input(size);
     assert.equal(dom.iconSize.textContent, "90px");
     assert.equal(frames.size, 1);
     assert.deepEqual(sizes, []);
+    assert.deepEqual(commits, []);
+    assert.equal(timers.size, 1);
     const callback = [...frames.values()][0];
     frames.clear();
     callback();
@@ -116,12 +122,22 @@ if (require.main === module) {
     dom.slider.listeners.change();
     assert.equal(frames.size, 0);
     assert.deepEqual(sizes, [90, 100]);
+    assert.deepEqual(commits, [100]);
+    assert.equal(timers.size, 0);
     dom.slider.listeners.change();
     assert.deepEqual(sizes, [90, 100]);
     show(80);
     input(25);
     dom.slider.listeners.change();
     assert.deepEqual(sizes, [90, 100, 25]);
+    assert.deepEqual(commits, [100, 25]);
+    input(60);
+    const idleCommit = [...timers.values()][0];
+    idleCommit();
+    assert.deepEqual(commits, [100, 25, 60]);
+    dom.slider.listeners.change();
+    assert.deepEqual(sizes, [90, 100, 25, 60]);
+    assert.deepEqual(commits, [100, 25, 60]);
   });
 
   test("view toggle labels call the grid view Grid rather than Compact", () => {
@@ -134,6 +150,72 @@ if (require.main === module) {
     output.exports.showView(button, list, "list");
     assert.equal(button.title, "Switch to grid view");
     assert.equal(attributes["aria-label"], button.title);
+  });
+
+  test("resizing a deep virtual window preserves the selected anchor and keyboard navigation", () => {
+    const output = { exports: {} };
+    let size = 25;
+    const columns = () => size < 80 ? 4 : 2;
+    const height = () => size + 30;
+    const frames = new Map();
+    let frameId = 0;
+    const window = {
+      innerHeight: 700, scrollY: 0, addEventListener() {},
+      scrollBy({ top }) { this.scrollY += top; },
+    };
+    const document = {
+      activeElement: null, addEventListener() {}, querySelector: () => null,
+      documentElement: { scrollTo({ top }) { window.scrollY = top; } },
+    };
+    const classes = () => ({ add() {}, remove() {}, toggle() {} });
+    const list = {
+      clientWidth: 360, className: "icons-list icons-list--grid", children: [], classList: classes(),
+      style: { paddingTop: "0", paddingBottom: "0", setProperty(_, value) { size = parseFloat(value); } },
+      get firstElementChild() { return this.children[0]; },
+      get lastElementChild() { return this.children.at(-1); },
+      getBoundingClientRect: () => ({ top: -window.scrollY }),
+      append(...cards) { for (const card of cards) { card.parentNode = this; this.children.push(card); } },
+      prepend(...cards) { for (const card of cards) card.parentNode = this; this.children.unshift(...cards); },
+      replaceChildren(...cards) { for (const card of this.children) card.parentNode = null; this.children = []; this.append(...cards); },
+    };
+    const createCard = (id) => ({
+      id, attributes: {}, classList: classes(),
+      setAttribute(key, value) { this.attributes[key] = String(value); },
+      getAttribute(key) { return this.attributes[key]; },
+      get isConnected() { return this.parentNode === list; },
+      get offsetHeight() { return height(); },
+      get offsetTop() { return parseFloat(list.style.paddingTop) + Math.floor(list.children.indexOf(this) / columns()) * (height() + 8); },
+      getBoundingClientRect() { const top = this.offsetTop - window.scrollY; return { top, bottom: top + height(), height: height() }; },
+      remove() { list.children.splice(list.children.indexOf(this), 1); this.parentNode = null; },
+      focus() { document.activeElement = this; },
+    });
+    const code = require("esbuild").transformSync(fs.readFileSync(path.join(root, "media", "cardList.js"), "utf8"), { format: "cjs" }).code;
+    vm.runInNewContext(code, {
+      module: output, exports: output.exports, document, window,
+      require: () => ({ reducedMotion: () => true }),
+      getComputedStyle: () => ({ display: "grid", gridTemplateColumns: Array(columns()).fill("80px").join(" "), rowGap: "8px", getPropertyValue: () => `${size}px` }),
+      IntersectionObserver: class { observe() {} disconnect() {} }, ResizeObserver: class { observe() {} },
+      requestAnimationFrame: (callback) => { frames.set(++frameId, callback); return frameId; },
+      setTimeout: () => 1, clearTimeout() {},
+    });
+    const cards = output.exports.createCardList({ list, keyOf: (id) => id, createCard, updateCard: () => false, tooltip: { hide() {} } });
+    cards.render(Array.from({ length: 100000 }, (_, id) => id), { animate: false });
+    cards.navigate({ key: "End", preventDefault() {} }, list.firstElementChild);
+    assert.equal(document.activeElement.id, 99999);
+    const selected = document.activeElement;
+    cards.select(selected);
+    const anchor = cards.captureLayoutAnchor();
+    for (const next of [60, 100, 150, 80, 25, 0, 50]) {
+      cards.resizeIcons(next);
+      assert.equal(cards.isVirtual(), true);
+      assert(list.children.length < 300);
+      assert(list.children.includes(selected));
+      assert.equal(document.activeElement, selected);
+      assert(Math.abs(selected.getBoundingClientRect().top - anchor.top) < 1);
+      for (let index = 1; index < list.children.length; index++) assert.equal(list.children[index].id, list.children[index - 1].id + 1);
+    }
+    cards.navigate({ key: "Home", preventDefault() {} }, selected);
+    assert.equal(document.activeElement.id, 0);
   });
 
   test("search reserves most of the row before showing optional buttons", () => {
@@ -643,6 +725,9 @@ if (require.main === module) {
     assert.equal(messages.length, 1);
     currentPreview.size = 20;
     currentPreview.inverted = true;
+    comparison.sync(false);
+    assert.equal(comparison.snapshot.size, 20);
+    assert.equal(messages.length, 1);
     comparison.sync();
     assert.equal(comparison.snapshot.size, 20);
     assert.equal(comparison.snapshot.inverted, true);

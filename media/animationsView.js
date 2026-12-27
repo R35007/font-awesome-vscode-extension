@@ -436,8 +436,12 @@ const changeLayout = (change) => {
 const setIconSize = (size) => dom.list.style.setProperty("--icon-size", `${size}px`);
 const showIconSize = bindIconSize(dom, (size) => {
   cardList.resizeIcons(size);
-  setState("iconSize", size);
+  state.iconSize = size;
+  comparison.sync(false);
   comparison.resize();
+}, (size) => {
+  post("SET_VIEW_STATE", { key: "iconSize", value: size });
+  comparison.sync();
 });
 
 window.matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", () => cardList.syncLayout());

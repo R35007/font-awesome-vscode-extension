@@ -148,15 +148,22 @@ export const createCardList = ({ list, keyOf, createCard, updateCard, tooltip })
   let layoutHeight = 0;
   let layoutViewportTop = 0;
   let lastLayoutAnchor = null;
+  let anchorScrollY = 0;
+  let resizeTimer;
   let cols = 1;
   let rangeStart = 0; // virtual: the cards [rangeStart, rangeEnd) are in the DOM
   let rangeEnd = 0;
-  let strides = []; // measured height + gap of every row that has been on screen
+  const strides = new Map(); // measured height + gap of every row that has been on screen
   let measuredSum = 0;
   let measuredRows = 0;
   let avgStride = FALLBACK_STRIDE;
 
-  const rowStride = (row) => strides[row] ?? avgStride;
+  const rowStride = (row) => strides.get(row) ?? avgStride;
+  const rowOffset = (row) => {
+    let offset = row * avgStride;
+    for (const [index, stride] of strides) if (index < row) offset += stride - avgStride;
+    return offset;
+  };
   const rowGap = () => parseFloat(getComputedStyle(list).rowGap) || 0;
   const listTop = () => list.getBoundingClientRect().top + window.scrollY;
 
@@ -170,7 +177,7 @@ export const createCardList = ({ list, keyOf, createCard, updateCard, tooltip })
     const iconBoxSize = getComputedStyle(list).getPropertyValue("--icon-box-size");
     if (display !== "grid") return `${display}|${iconBoxSize}`;
     // Everything that changes the number of columns or the height of a row. The width alone does not: it is handled by remeasure().
-    const classes = list.className.replace(/\sicons-list--(transitioning|inverted)/g, "");
+    const classes = list.className.replace(/\sicons-list--(transitioning|inverted|resizing)/g, "");
     const columns = getComputedStyle(list).gridTemplateColumns.split(" ").length;
     return `grid|${columns}|${classes}|${iconBoxSize}`;
   };
@@ -180,14 +187,14 @@ export const createCardList = ({ list, keyOf, createCard, updateCard, tooltip })
       const height = list.children[(row - firstRow) * cols]?.offsetHeight;
       if (!height) continue;
       const stride = height + gap;
-      measuredSum += stride - (strides[row] ?? 0);
-      if (strides[row] === undefined) measuredRows++;
-      strides[row] = stride;
+      measuredSum += stride - (strides.get(row) ?? 0);
+      if (!strides.has(row)) measuredRows++;
+      strides.set(row, stride);
     }
     if (measuredRows) avgStride = measuredSum / measuredRows;
   };
 
-  const renderWindow = (force = false) => {
+  const renderWindow = (force = false, resizing = false) => {
     const total = queue.length;
     if (!total) return;
     const gap = rowGap();
@@ -197,8 +204,13 @@ export const createCardList = ({ list, keyOf, createCard, updateCard, tooltip })
     const bandBottom = bandTop + viewport * (1 + 2 * OVERSCAN_VIEWPORTS);
 
     let firstRow = 0;
-    let offset = 0;
-    while (firstRow < rows - 1 && offset + rowStride(firstRow) <= bandTop) offset += rowStride(firstRow++);
+    let high = rows - 1;
+    while (firstRow < high) {
+      const middle = Math.ceil((firstRow + high) / 2);
+      if (rowOffset(middle) <= bandTop) firstRow = middle;
+      else high = middle - 1;
+    }
+    let offset = rowOffset(firstRow);
     let lastRow = firstRow;
     let bottom = offset;
     while (lastRow < rows && (bottom < bandBottom || lastRow === firstRow)) bottom += rowStride(lastRow++);
@@ -210,13 +222,13 @@ export const createCardList = ({ list, keyOf, createCard, updateCard, tooltip })
     const keepFrom = Math.max(start, rangeStart);
     const keepTo = Math.min(end, rangeEnd);
     let anchor = null;
-    if (keepFrom < keepTo) {
+    if (!resizing && keepFrom < keepTo) {
       const kept = [...list.children].slice(keepFrom - rangeStart, keepTo - rangeStart);
       anchor = kept.find((card) => card.getBoundingClientRect().bottom > 0) ?? kept.at(-1);
     }
     const anchorTop = anchor?.getBoundingClientRect().top;
 
-    if (!anchor) {
+    if (resizing ? keepFrom >= keepTo : !anchor) {
       list.replaceChildren(...cardsFor(start, end));
     } else {
       for (let index = rangeStart; index < keepFrom; index++) list.firstElementChild.remove();
@@ -228,11 +240,8 @@ export const createCardList = ({ list, keyOf, createCard, updateCard, tooltip })
     rangeEnd = end;
     measureRows(firstRow, lastRow, gap);
     // New measurements change estimates above the window too; update spacers before anchoring.
-    offset = 0;
-    let after = 0;
-    for (let row = 0; row < firstRow; row++) offset += rowStride(row);
-    for (let row = lastRow; row < rows; row++) after += rowStride(row);
-    setSpacers(offset, after);
+    offset = rowOffset(firstRow);
+    setSpacers(offset, rowOffset(rows) - rowOffset(lastRow));
 
     if (anchor) {
       const shift = anchor.getBoundingClientRect().top - anchorTop;
@@ -241,12 +250,12 @@ export const createCardList = ({ list, keyOf, createCard, updateCard, tooltip })
     if (tooltip.card && !tooltip.card.isConnected) tooltip.hide();
     pruneCards();
     ensureTabStop();
-    rememberLayoutAnchor();
+    if (!resizing) rememberLayoutAnchor();
   };
 
   /** Renders the window from scratch. The first cards are laid out to learn the column count and the row height. */
   const resetVirtual = (anchor, scrollTop) => {
-    strides = [];
+    strides.clear();
     measuredSum = 0;
     measuredRows = 0;
     avgStride = FALLBACK_STRIDE;
@@ -311,7 +320,10 @@ export const createCardList = ({ list, keyOf, createCard, updateCard, tooltip })
   };
 
   const rememberLayoutAnchor = () => {
-    if (!viewportChanged()) lastLayoutAnchor = readLayoutAnchor();
+    if (!viewportChanged()) {
+      lastLayoutAnchor = readLayoutAnchor();
+      anchorScrollY = window.scrollY;
+    }
   };
 
   const captureLayoutAnchor = () => {
@@ -363,7 +375,11 @@ export const createCardList = ({ list, keyOf, createCard, updateCard, tooltip })
   };
 
   const resizeIcons = (size) => {
-    const anchor = captureLayoutAnchor();
+    activeTransition?.skipTransition();
+    const anchor = lastLayoutAnchor && anchorScrollY === window.scrollY && !viewportChanged() ? lastLayoutAnchor : captureLayoutAnchor();
+    clearTimeout(resizeTimer);
+    list.classList.add("icons-list--resizing");
+    resizeTimer = setTimeout(() => list.classList.remove("icons-list--resizing"), 150);
     list.style.setProperty("--icon-size", `${size}px`);
     const key = layoutKeyOf();
     layoutKey = key;
@@ -375,7 +391,7 @@ export const createCardList = ({ list, keyOf, createCard, updateCard, tooltip })
       const start = Math.floor(rangeStart / cols) * cols;
       if (start < rangeStart) list.prepend(...cardsFor(start, rangeStart));
       rangeStart = start;
-      strides = [];
+      strides.clear();
       measuredSum = 0;
       measuredRows = 0;
       avgStride = list.firstElementChild.offsetHeight + rowGap();
@@ -384,7 +400,7 @@ export const createCardList = ({ list, keyOf, createCard, updateCard, tooltip })
       const rows = Math.ceil(queue.length / cols);
       setSpacers(Math.floor(rangeStart / cols) * avgStride, (rows - Math.ceil(rangeEnd / cols)) * avgStride);
       document.documentElement.scrollTo({ top, behavior: "instant" });
-      renderWindow(true);
+      renderWindow(true, true);
       restoreLayoutAnchor(anchor);
     } else {
       restoreLayoutAnchor(anchor);
@@ -396,9 +412,7 @@ export const createCardList = ({ list, keyOf, createCard, updateCard, tooltip })
   const focusIndex = (index) => {
     const target = Math.max(0, Math.min(queue.length - 1, index));
     if (target < rangeStart || target >= rangeEnd) {
-      let offset = 0;
-      for (let row = 0; row < Math.floor(target / cols); row++) offset += rowStride(row);
-      document.documentElement.scrollTo({ top: listTop() + offset, behavior: "instant" });
+      document.documentElement.scrollTo({ top: listTop() + rowOffset(Math.floor(target / cols)), behavior: "instant" });
       renderWindow();
     }
     list.children[target - rangeStart]?.focus();
@@ -453,7 +467,9 @@ export const createCardList = ({ list, keyOf, createCard, updateCard, tooltip })
     });
   };
 
-  window.addEventListener("scroll", scheduleUpdate, { passive: true });
+  window.addEventListener("scroll", () => {
+    if (window.scrollY !== anchorScrollY) scheduleUpdate();
+  }, { passive: true });
   window.addEventListener("resize", scheduleUpdate);
   new ResizeObserver(scheduleUpdate).observe(list);
 
