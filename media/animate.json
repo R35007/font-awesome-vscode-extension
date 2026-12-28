@@ -1151,6 +1151,221 @@
       }
     }
   },
+  "circular-progress-indeterminate": {
+    "label": "Circular Progress Indeterminate",
+    "keywords": ["circular","progress","loading","spinner","indeterminate"],
+    "categories": ["loader"],
+    "className": "animate-circular-progress-indeterminate",
+    "icon": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3'><circle cx='12' cy='12' r='9'/></svg>",
+    "previewSpace": 1,
+    "css": {
+      "@property --circular-progress-angle": { "syntax": "'<angle>'", "inherits": "false", "initial-value": "0deg" },
+      "@property --circular-progress-arc": { "syntax": "'<percentage>'", "inherits": "false", "initial-value": "15%" },
+      "@keyframes circular-progress-indeterminate": {
+        "0%": { "--circular-progress-angle": "0deg", "--circular-progress-arc": "15%" },
+        "50%": { "--circular-progress-angle": "180deg", "--circular-progress-arc": "65%" },
+        "100%": { "--circular-progress-angle": "360deg", "--circular-progress-arc": "15%" }
+      },
+      ".animate-circular-progress-indeterminate": {
+        "mask-image": "conic-gradient(from var(--circular-progress-angle), #000 0 var(--circular-progress-arc), transparent var(--circular-progress-arc) 100%)",
+        "animation": "circular-progress-indeterminate 1.8s linear infinite"
+      }
+    }
+  },
+  "circular-progress-determinate": {
+    "label": "Circular Progress Determinate",
+    "keywords": ["circular","progress","loading","determinate","completion","reveal"],
+    "categories": ["loader"],
+    "className": "animate-circular-progress-determinate",
+    "icon": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3'><circle cx='12' cy='12' r='9'/></svg>",
+    "previewSpace": 1,
+    "css": {
+      "@property --circular-determinate-progress": { "syntax": "'<percentage>'", "inherits": "false", "initial-value": "0%" },
+      "@keyframes circular-progress-determinate": {
+        "0%": { "--circular-determinate-progress": "0%" },
+        "85%, 100%": { "--circular-determinate-progress": "100%" }
+      },
+      ".animate-circular-progress-determinate": {
+        "mask-image": "conic-gradient(#000 0 var(--circular-determinate-progress), transparent var(--circular-determinate-progress) 100%)",
+        "animation": "circular-progress-determinate 3s linear infinite"
+      }
+    }
+  },
+  "circular-progress-track": {
+    "label": "Circular Progress Track",
+    "keywords": ["circular","progress","loading","determinate","track","completion"],
+    "categories": ["loader"],
+    "className": "animate-circular-progress-track",
+    "icon": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3'><circle cx='12' cy='12' r='9'/></svg>",
+    "previewSpace": 1,
+    "css": {
+      "@property --circular-track-progress": { "syntax": "'<percentage>'", "inherits": "false", "initial-value": "0%" },
+      "@keyframes circular-progress-track": {
+        "0%": { "--circular-track-progress": "0%" },
+        "85%, 100%": { "--circular-track-progress": "100%" }
+      },
+      ".animate-circular-progress-track": {
+        "mask-image": "conic-gradient(#000 0 var(--circular-track-progress), rgb(0 0 0 / 0.2) var(--circular-track-progress) 100%)",
+        "animation": "circular-progress-track 3s linear infinite"
+      }
+    }
+  },
+  "circular-progress-indeterminate-track": {
+    "label": "Circular Progress Indeterminate Track",
+    "keywords": ["circular","progress","loading","spinner","indeterminate","track"],
+    "categories": ["loader"],
+    "className": "animate-circular-progress-indeterminate-track",
+    "icon": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3'><circle cx='12' cy='12' r='9'/></svg>",
+    "previewSpace": 1,
+    "css": {
+      "@property --circular-track-angle": { "syntax": "'<angle>'", "inherits": "false", "initial-value": "0deg" },
+      "@property --circular-track-arc": { "syntax": "'<percentage>'", "inherits": "false", "initial-value": "15%" },
+      "@keyframes circular-progress-indeterminate-track": {
+        "0%": { "--circular-track-angle": "0deg", "--circular-track-arc": "15%" },
+        "50%": { "--circular-track-angle": "180deg", "--circular-track-arc": "65%" },
+        "100%": { "--circular-track-angle": "360deg", "--circular-track-arc": "15%" }
+      },
+      ".animate-circular-progress-indeterminate-track": {
+        "mask-image": "conic-gradient(from var(--circular-track-angle), #000 0 var(--circular-track-arc), rgb(0 0 0 / 0.2) var(--circular-track-arc) 100%)",
+        "animation": "circular-progress-indeterminate-track 1.8s linear infinite"
+      }
+    }
+  },
+  "linear-progress-indeterminate": {
+    "label": "Linear Progress Indeterminate",
+    "keywords": ["linear","progress","loading","bar","indeterminate"],
+    "categories": ["loader"],
+    "className": "animate-linear-progress-indeterminate",
+    "icon": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3'><path d='M2 12h20'/></svg>",
+    "previewSpace": 1,
+    "css": {
+      "@keyframes linear-progress-indeterminate": {
+        "from": { "mask-position": "100% 0" },
+        "to": { "mask-position": "0% 0" }
+      },
+      ".animate-linear-progress-indeterminate": {
+        "mask-image": "linear-gradient(90deg, rgb(0 0 0 / 0.2) 0 35%, #000 35% 65%, rgb(0 0 0 / 0.2) 65% 100%)",
+        "mask-size": "300% 100%",
+        "animation": "linear-progress-indeterminate 1.8s ease-in-out infinite"
+      }
+    }
+  },
+  "linear-progress-query": {
+    "label": "Linear Progress Query",
+    "keywords": ["linear","progress","loading","bar","query","reverse","indeterminate"],
+    "categories": ["loader"],
+    "className": "animate-linear-progress-query",
+    "icon": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3'><path d='M2 12h20'/></svg>",
+    "previewSpace": 1,
+    "css": {
+      "@keyframes linear-progress-query": {
+        "from": { "mask-position": "0% 0" },
+        "to": { "mask-position": "100% 0" }
+      },
+      ".animate-linear-progress-query": {
+        "mask-image": "linear-gradient(90deg, rgb(0 0 0 / 0.2) 0 35%, #000 35% 65%, rgb(0 0 0 / 0.2) 65% 100%)",
+        "mask-size": "300% 100%",
+        "animation": "linear-progress-query 1.8s ease-in-out infinite"
+      }
+    }
+  },
+  "linear-progress-determinate": {
+    "label": "Linear Progress Determinate",
+    "keywords": ["linear","progress","loading","bar","determinate","completion","reveal"],
+    "categories": ["loader"],
+    "className": "animate-linear-progress-determinate",
+    "icon": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3'><path d='M2 12h20'/></svg>",
+    "previewSpace": 1,
+    "css": {
+      "@property --linear-determinate-progress": { "syntax": "'<percentage>'", "inherits": "false", "initial-value": "0%" },
+      "@keyframes linear-progress-determinate": {
+        "0%": { "--linear-determinate-progress": "0%" },
+        "85%, 100%": { "--linear-determinate-progress": "100%" }
+      },
+      ".animate-linear-progress-determinate": {
+        "mask-image": "linear-gradient(90deg, #000 0 var(--linear-determinate-progress), rgb(0 0 0 / 0.2) var(--linear-determinate-progress) 100%)",
+        "animation": "linear-progress-determinate 3s linear infinite"
+      }
+    }
+  },
+  "linear-progress-buffer": {
+    "label": "Linear Progress Buffer",
+    "keywords": ["linear","progress","loading","bar","buffer","determinate","completion"],
+    "categories": ["loader"],
+    "className": "animate-linear-progress-buffer",
+    "icon": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='3'><path d='M2 12h20'/></svg>",
+    "previewSpace": 1,
+    "css": {
+      "@property --linear-buffer-progress": { "syntax": "'<percentage>'", "inherits": "false", "initial-value": "0%" },
+      "@property --linear-buffer-ahead": { "syntax": "'<percentage>'", "inherits": "false", "initial-value": "15%" },
+      "@keyframes linear-progress-buffer": {
+        "0%": { "--linear-buffer-progress": "0%", "--linear-buffer-ahead": "15%" },
+        "70%": { "--linear-buffer-progress": "70%", "--linear-buffer-ahead": "90%" },
+        "85%, 100%": { "--linear-buffer-progress": "100%", "--linear-buffer-ahead": "100%" }
+      },
+      ".animate-linear-progress-buffer": {
+        "mask-image": "linear-gradient(90deg, #000 0 var(--linear-buffer-progress), rgb(0 0 0 / 0.5) var(--linear-buffer-progress) var(--linear-buffer-ahead), rgb(0 0 0 / 0.2) var(--linear-buffer-ahead) 100%)",
+        "animation": "linear-progress-buffer 3s linear infinite"
+      }
+    }
+  },
+  "message-sending-dots": {
+    "label": "Message Sending Dots",
+    "keywords": ["message","sending","dots","typing","loader","chat"],
+    "categories": ["loader"],
+    "className": "animate-message-sending-dots",
+    "icon": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='currentColor'><circle cx='6' cy='12' r='2'/><circle cx='12' cy='12' r='2'/><circle cx='18' cy='12' r='2'/></svg>",
+    "previewSpace": 1,
+    "css": {
+      "@property --dot-opacity-1": { "syntax": "'<number>'", "inherits": "false", "initial-value": "0.6" },
+      "@property --dot-opacity-2": { "syntax": "'<number>'", "inherits": "false", "initial-value": "0.6" },
+      "@property --dot-opacity-3": { "syntax": "'<number>'", "inherits": "false", "initial-value": "0.6" },
+      "@keyframes message-sending-dots": {
+        "0%": { "--dot-opacity-1": "0.6", "--dot-opacity-2": "0.6", "--dot-opacity-3": "0.6" },
+        "15%": { "--dot-opacity-1": "1", "--dot-opacity-2": "0.6", "--dot-opacity-3": "0.6" },
+        "35%": { "--dot-opacity-1": "0.6", "--dot-opacity-2": "1", "--dot-opacity-3": "0.6" },
+        "55%": { "--dot-opacity-1": "0.6", "--dot-opacity-2": "0.6", "--dot-opacity-3": "1" },
+        "75%": { "--dot-opacity-1": "0.6", "--dot-opacity-2": "0.6", "--dot-opacity-3": "0.6" },
+        "100%": { "--dot-opacity-1": "0.6", "--dot-opacity-2": "0.6", "--dot-opacity-3": "0.6" }
+      },
+      ".animate-message-sending-dots": {
+        "mask-image": "linear-gradient(90deg, rgba(0,0,0,var(--dot-opacity-1)) 0%, rgba(0,0,0,var(--dot-opacity-1)) 33.33%, rgba(0,0,0,var(--dot-opacity-2)) 33.33%, rgba(0,0,0,var(--dot-opacity-2)) 66.66%, rgba(0,0,0,var(--dot-opacity-3)) 66.66%, rgba(0,0,0,var(--dot-opacity-3)) 100%)",
+        "animation": "message-sending-dots 1.4s linear infinite"
+      }
+    }
+  },
+  "message-bounce-dots": {
+    "label": "Message Bounce Dots",
+    "keywords": ["message","bounce","dots","typing","loader","chat","jumping"],
+    "categories": ["loader"],
+    "className": "animate-message-bounce-dots",
+    "icon": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='currentColor'><circle cx='6' cy='12' r='2'/><circle cx='12' cy='12' r='2'/><circle cx='18' cy='12' r='2'/></svg>",
+    "previewSpace": 1,
+    "css": {
+      "@property --dot-1-visible": { "syntax": "'<number>'", "inherits": "false", "initial-value": "1" },
+      "@property --dot-2-visible": { "syntax": "'<number>'", "inherits": "false", "initial-value": "0" },
+      "@property --dot-3-visible": { "syntax": "'<number>'", "inherits": "false", "initial-value": "0" },
+      "@property --bounce-height": { "syntax": "'<length>'", "inherits": "false", "initial-value": "0px" },
+      "@keyframes message-bounce-dots": {
+        "0%, 100%": { "--dot-1-visible": "1", "--dot-2-visible": "0", "--dot-3-visible": "0", "--bounce-height": "0px" },
+        "10%": { "--dot-1-visible": "1", "--dot-2-visible": "0", "--dot-3-visible": "0", "--bounce-height": "-2px" },
+        "20%": { "--dot-1-visible": "1", "--dot-2-visible": "0", "--dot-3-visible": "0", "--bounce-height": "0px" },
+        "33.33%": { "--dot-1-visible": "0", "--dot-2-visible": "1", "--dot-3-visible": "0", "--bounce-height": "0px" },
+        "43.33%": { "--dot-1-visible": "0", "--dot-2-visible": "1", "--dot-3-visible": "0", "--bounce-height": "-2px" },
+        "53.33%": { "--dot-1-visible": "0", "--dot-2-visible": "1", "--dot-3-visible": "0", "--bounce-height": "0px" },
+        "66.66%": { "--dot-1-visible": "0", "--dot-2-visible": "0", "--dot-3-visible": "1", "--bounce-height": "0px" },
+        "76.66%": { "--dot-1-visible": "0", "--dot-2-visible": "0", "--dot-3-visible": "1", "--bounce-height": "-2px" },
+        "86.66%": { "--dot-1-visible": "0", "--dot-2-visible": "0", "--dot-3-visible": "1", "--bounce-height": "0px" }
+      },
+      ".animate-message-bounce-dots": {
+        "mask-image": "linear-gradient(90deg, rgba(0,0,0,var(--dot-1-visible)) 0%, rgba(0,0,0,var(--dot-1-visible)) 33.33%, rgba(0,0,0,var(--dot-2-visible)) 33.33%, rgba(0,0,0,var(--dot-2-visible)) 66.66%, rgba(0,0,0,var(--dot-3-visible)) 66.66%, rgba(0,0,0,var(--dot-3-visible)) 100%)",
+        "mask-position": "0px var(--bounce-height)",
+        "mask-repeat": "no-repeat",
+        "mask-size": "100% 100%",
+        "animation": "message-bounce-dots 1.4s linear infinite"
+      }
+    }
+  },
   "page-turn": {
     "label": "Page Turn",
     "keywords": ["page","turn","book","flip"],

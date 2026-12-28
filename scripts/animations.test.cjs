@@ -1256,6 +1256,42 @@ if (require.main === module) {
     assert(items.find(({ id }) => id === "slide-in-left").keywords.includes("west"));
   });
 
+  test("progress effects preview and apply to SVG snippets from different icon families", () => {
+    const { items, animations, load } = fixture();
+    const { getSnippet } = load("src\\iconSnippets.ts");
+    const ids = [
+      "circular-progress-indeterminate", "circular-progress-determinate", "circular-progress-track", "circular-progress-indeterminate-track",
+      "linear-progress-indeterminate", "linear-progress-query", "linear-progress-determinate", "linear-progress-buffer",
+    ];
+    for (const id of ids) {
+      const animation = items.find((item) => item.id === id);
+      assert(animation, `${id}: missing from catalog`);
+      for (const family of ["lucide", "Font Awesome 7 - solid"]) {
+        assert(getSnippet({ name: "sample", family, svg }, "svg", animation).includes(`class="${animation.className}"`), `${id}: ${family}`);
+      }
+      const preview = animations.toPreviewCss(animation, { target: ".test-icon", keyframePrefix: "test-" });
+      assert(preview.includes(".test-icon"), id);
+      assert(preview.includes(`@keyframes test-${id}`), id);
+      assert(preview.includes("mask-image:"), id);
+      assert(animations.toCss(animations.controlledCss(animation, { duration: 2 })).includes("animation-duration: 2s;"), id);
+    }
+  });
+
+  test("circular indeterminate progress keeps its leading edge fixed while shrinking", () => {
+    const { items } = fixture();
+    for (const id of ["circular-progress-indeterminate", "circular-progress-indeterminate-track"]) {
+      const animation = items.find((item) => item.id === id);
+      const frames = animation.css[`@keyframes ${id}`];
+      const keyframePrefix = id.includes("track") ? "--circular-track" : "--circular-progress";
+      const angleKey = `${keyframePrefix}-angle`;
+      const arcKey = `${keyframePrefix}-arc`;
+      const edge = (frame) => parseFloat(frame[angleKey]) + 3.6 * parseFloat(frame[arcKey]);
+      assert.equal(edge(frames["50%"]), edge(frames["100%"]), `${id}: leading edge should stay fixed`);
+      assert(parseFloat(frames["50%"][arcKey]) > parseFloat(frames["100%"][arcKey]), `${id}: arc should shrink`);
+      assert.match(animation.css[`.animate-${id}`].animation, /\blinear\b/, `${id}: should use linear timing`);
+    }
+  });
+
   test("animation collections persist separately, deduplicate, and retain at most 20 recents", async () => {
     const f = fixture();
     const iconStore = new (f.load("src\\IconCollectionStore.ts").default)(f.uri("icon-storage"), "favorites", Infinity, f.global);
