@@ -184,7 +184,7 @@ if (require.main === module) {
       markCatalogReady() { state.catalogReady = true; context.catalogReady = true; },
     };
     const context = {
-      catalogReady: false, icons: state.icons, dom: { search: {}, totalIcons: {} },
+      catalogReady: false, icons: state.icons, viewState: state.viewState, dom: { search: {}, totalIcons: {} },
       filterAndSort: () => results,
       cardList: { render(items, options) { renderCount++; options.before(); options.after(); } },
       showResultCount() {}, showSelected() {}, showEmptyState(value) { empty = value; },
@@ -569,10 +569,110 @@ if (require.main === module) {
     const code = require("esbuild").transformSync(fs.readFileSync(path.join(root, "media", "toolbar.js"), "utf8"), { format: "cjs" }).code;
     vm.runInNewContext(code, { module: output, exports: output.exports, require: () => ({}) });
     const count = {};
-    for (const [filtered, total, expected] of [[41, 200, "Search results: 41 / 200"], [200, 200, "Total: 200"], [0, 200, "Search results: 0 / 200"], [0, 0, "Total: 0"]]) {
-      output.exports.showResultCount(count, filtered, total);
+    for (const [filtered, total, collection, expected] of [
+      [41, 200, undefined, "Search results: 41 / 200"], [200, 200, undefined, "Total: 200"],
+      [0, 200, undefined, "Search results: 0 / 200"], [0, 0, undefined, "Total: 0"],
+      [10, 200, 10, "Total: 10 / 200"], [4, 200, 10, "Search results: 4 / 10 / 200"],
+      [0, 200, 0, "Total: 0 / 200"], [0, 200, 10, "Search results: 0 / 10 / 200"],
+      [3, 200, 3, "Total: 3 / 200"], [1, 200, 3, "Search results: 1 / 3 / 200"],
+    ]) {
+      output.exports.showResultCount(count, filtered, total, collection);
       assert.equal(count.textContent, expected);
     }
+  });
+
+  test("collection counts exclude unavailable items before applying search and category filters in both views", () => {
+    const toolbar = { exports: {} };
+    const transform = (file) => require("esbuild").transformSync(fs.readFileSync(path.join(root, "media", file), "utf8"), { format: "cjs" }).code;
+    vm.runInNewContext(transform("toolbar.js"), { module: toolbar, exports: toolbar.exports, require: () => ({}) });
+    const icons = [
+      { name: "apple", label: "Apple", family: "fruit", categories: ["food"] },
+      { name: "boat", label: "Boat", family: "travel", categories: ["vehicle"] },
+      { name: "car", label: "Car", family: "travel", categories: ["vehicle"] },
+    ];
+    const viewState = {
+      favoriteIcons: [{ name: "apple", family: "fruit" }, { name: "boat", family: "travel" }, { name: "missing", family: "disabled" }],
+      recentIcons: [{ name: "boat", family: "travel" }, { name: "missing", family: "disabled" }],
+      showOnlyFavoriteIcons: true, showOnlyRecentIcons: false, iconFamily: "all", iconCategory: "all",
+      searchText: "", sortByFeature: true,
+    };
+    const key = ({ family, name }) => `${family}\0${name}`;
+    const search = { sanitize: (s) => String(s ?? "").toLowerCase(), normalize: (s) => String(s ?? "").toLowerCase(), compareLabels: (a, b) => a.localeCompare(b), sortBySearch: (items) => items };
+    const filter = { exports: {} };
+    vm.runInNewContext(transform("filter.js"), {
+      module: filter, exports: filter.exports,
+      require: (name) => name === "./state.js" ? { icons, viewState, iconKey: key } : search,
+    });
+    const output = {};
+    const renderSource = fs.readFileSync(path.join(root, "media", "render.js"), "utf8");
+    const iconRefresh = renderSource.slice(renderSource.indexOf("export const refresh ="), renderSource.indexOf("// Dropdown labels")).replace("export const refresh", "const refresh");
+    const iconContext = {
+      icons, viewState, catalogReady: true, dom: { search: {}, totalIcons: output },
+      ...filter.exports, showResultCount: toolbar.exports.showResultCount,
+      cardList: { render(items, options) { options.before(); } },
+    };
+    vm.runInNewContext(`${iconRefresh}\nthis.refresh = refresh;`, iconContext);
+    const check = (expected) => {
+      iconContext.refresh(false);
+      assert.equal(output.textContent, expected);
+    };
+    check("Total: 2 / 3");
+    viewState.iconCategory = "food";
+    check("Search results: 1 / 2 / 3");
+    viewState.iconCategory = "all";
+    viewState.searchText = "missing";
+    check("Search results: 0 / 2 / 3");
+    viewState.showOnlyRecentIcons = true;
+    viewState.searchText = "";
+    check("Total: 1 / 3");
+    viewState.iconFamily = "fruit";
+    check("Search results: 0 / 1 / 3");
+    viewState.showOnlyRecentIcons = false;
+    viewState.showOnlyFavoriteIcons = false;
+    viewState.iconFamily = "all";
+    check("Total: 3");
+    viewState.iconCategory = "food";
+    check("Search results: 1 / 3");
+
+    const source = fs.readFileSync(path.join(root, "media", "animationsView.js"), "utf8");
+    const collection = source.slice(source.indexOf("const collection ="), source.indexOf("// ---------- Categories ----------"));
+    const animations = [
+      { id: "spin", label: "Spin", categories: ["motion"], keywords: [] },
+      { id: "fade", label: "Fade", categories: ["opacity"], keywords: [] },
+      { id: "bounce", label: "Bounce", categories: ["motion"], keywords: [] },
+    ];
+    const context = {
+      animations, favoriteIds: new Set(["spin", "fade", "missing"]), recents: ["fade", "missing"],
+      state: { showOnlyFavorites: true, showOnlyRecents: false, category: "all", searchText: "", sortByFeature: true },
+      findAnimation: (id) => animations.find((item) => item.id === id),
+      dom: { search: {}, total: output }, showResultCount: toolbar.exports.showResultCount,
+      cardList: { render(items, options) { options.before(); } },
+      setState: (key, value) => { context.state[key] = value; },
+      ...search,
+    };
+    const animationRefresh = source.slice(source.indexOf("const refresh ="), source.indexOf("/** Builds the cards again"));
+    vm.runInNewContext(`${collection}\n${animationRefresh}\nthis.refresh = refresh;`, context);
+    const checkAnimations = (expected) => {
+      context.refresh(false);
+      assert.equal(output.textContent, expected);
+    };
+    checkAnimations("Total: 2 / 3");
+    context.state.category = "motion";
+    checkAnimations("Search results: 1 / 2 / 3");
+    context.state.category = "all";
+    context.state.searchText = "missing";
+    checkAnimations("Search results: 0 / 2 / 3");
+    context.state.showOnlyRecents = true;
+    context.state.searchText = "";
+    checkAnimations("Total: 1 / 3");
+    context.state.category = "motion";
+    checkAnimations("Search results: 0 / 1 / 3");
+    context.state.showOnlyRecents = false;
+    context.state.showOnlyFavorites = false;
+    context.state.category = "all";
+    checkAnimations("Total: 3");
+    context.state.category = "opacity";
+    checkAnimations("Search results: 1 / 3");
   });
 
   test("both view templates place the result count after the search row", () => {

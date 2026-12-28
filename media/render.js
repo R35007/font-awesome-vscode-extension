@@ -1,5 +1,5 @@
 import { viewState, iconKey, icons, catalogReady, setViewState, getSnippet, hasSnippet, loadSvg, peekSvg } from "./state.js";
-import { allCategories, categoriesByFamily, compareLabels, filterAndSort, findIconByKey } from "./filter.js";
+import { allCategories, categoriesByFamily, compareLabels, filterAndSort, findIconByKey, collectionCount } from "./filter.js";
 import { selectedAnimation } from "./animations.js";
 import { setSvg } from "./sanitize.js";
 import { createCardList, canAnimate } from "./cardList.js";
@@ -157,6 +157,7 @@ export const toggleFavorite = (card) => {
   }
   setViewState("favoriteIcons", viewState.favoriteIcons);
   renderFavorite(card, icon.label, favorite);
+  if (viewState.showOnlyFavoriteIcons && !viewState.showOnlyRecentIcons) refresh(false, true);
 };
 
 // ---------- Tooltip ----------
@@ -287,7 +288,8 @@ export const refresh = (selectFirst, preserveFocus = false) => {
     preserveFocus,
     fallbackFocus: dom.search,
     before: () => {
-      showResultCount(dom.totalIcons, result.length, icons.length);
+      const inCollection = viewState.showOnlyRecentIcons || viewState.showOnlyFavoriteIcons;
+      showResultCount(dom.totalIcons, result.length, icons.length, inCollection ? collectionCount() : undefined);
       if (!selectFirst || !result[0]) return;
       // Instant, so the jump to the top does not fight the view transition.
       document.documentElement.scrollTo({ top: 0, behavior: "instant" });

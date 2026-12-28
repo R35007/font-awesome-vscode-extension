@@ -114,8 +114,9 @@ const cardList = createCardList({
   },
 });
 
-const filtered = () => {
-  const source = state.showOnlyRecents ? recents.flatMap((id) => findAnimation(id) ?? []) : state.showOnlyFavorites ? animations.filter(({ id }) => favoriteIds.has(id)) : animations;
+const collection = () => state.showOnlyRecents ? recents.flatMap((id) => findAnimation(id) ?? []) : state.showOnlyFavorites ? animations.filter(({ id }) => favoriteIds.has(id)) : animations;
+
+const filtered = (source) => {
   const inCategory = state.category === "all" ? source : source.filter(({ categories }) => categories.includes(state.category));
   const query = sanitize(state.searchText.trim());
   const sort = (list) => state.showOnlyRecents || state.sortByFeature ? list : list.toSorted((a, b) => compareLabels(a.label, b.label));
@@ -168,12 +169,14 @@ const showEmptyState = (empty) => {
 
 /** Filters and renders the cards. `selectFirst` also selects the first match and scrolls to top. */
 const refresh = (selectFirst, options) => {
-  const result = filtered();
+  const source = collection();
+  const result = filtered(source);
   cardList.render(result, {
     ...options,
     fallbackFocus: dom.search,
     before: () => {
-      showResultCount(dom.total, result.length, animations.length);
+      const inCollection = state.showOnlyRecents || state.showOnlyFavorites;
+      showResultCount(dom.total, result.length, animations.length, inCollection ? source.length : undefined);
       if (result.length && !result.some(({ id }) => id === state.selectedId)) setState("selectedId", result[0].id);
       if (!selectFirst || !result[0]) return;
       document.documentElement.scrollTo({ top: 0, behavior: "instant" });

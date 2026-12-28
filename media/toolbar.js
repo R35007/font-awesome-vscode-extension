@@ -148,8 +148,9 @@ export const bindCollapse = (toggle, options, onChange) => {
   });
 };
 
-export const showResultCount = (output, filtered, total) => {
-  output.textContent = filtered === total ? `Total: ${total}` : `Search results: ${filtered} / ${total}`;
+export const showResultCount = (output, filtered, total, collectionTotal) => {
+  const count = collectionTotal === undefined ? `${total}` : `${collectionTotal} / ${total}`;
+  output.textContent = filtered === (collectionTotal ?? total) ? `Total: ${count}` : `Search results: ${filtered} / ${count}`;
 };
 
 /**

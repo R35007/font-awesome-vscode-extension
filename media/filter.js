@@ -34,6 +34,7 @@ export const findIconByKey = (key) => entryByKey.get(key)?.icon;
 // The favorites are references; the ones whose icon is not loaded (e.g. a disabled family) are skipped.
 const favoriteEntries = () => viewState.favoriteIcons.flatMap((reference) => entryByKey.get(iconKey(reference)) ?? []);
 const recentEntries = () => viewState.recentIcons.flatMap((reference) => entryByKey.get(iconKey(reference)) ?? []);
+export const collectionCount = () => viewState.showOnlyRecentIcons ? recentEntries().length : viewState.showOnlyFavoriteIcons ? favoriteEntries().length : entries.length;
 
 const MAX_CACHED_RESULTS = 12;
 const resultCache = new Map();
