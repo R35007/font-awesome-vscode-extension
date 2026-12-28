@@ -9,6 +9,7 @@ const COPY_ICON = '<svg class="animation-copy-icon" aria-hidden="true" viewBox="
 // A constructed style sheet needs no exception in the content security policy, unlike a <style> element.
 const sheet = new CSSStyleSheet();
 document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+let appliedCss = "";
 
 let animations = new Map();
 let favoriteIds = new Set(viewState.favoriteAnimations ?? []);
@@ -23,7 +24,11 @@ export const applyAnimation = () => {
   select.title = `Animation: ${id === "none" ? "None" : animations.get(id).label}`;
   select.value = id;
   document.documentElement.dataset.iconAnimation = id;
-  sheet.replaceSync(animations.get(id)?.previewCss ?? "");
+  const css = animations.get(id)?.previewCss ?? "";
+  if (css !== appliedCss) {
+    sheet.replaceSync(css);
+    appliedCss = css;
+  }
 };
 
 const createOption = ({ id, label, icon }) => {

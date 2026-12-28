@@ -669,11 +669,12 @@ if (require.main === module) {
     const code = require("esbuild").transformSync(fs.readFileSync(path.join(root, "media", "animations.js"), "utf8"), { format: "cjs" }).code;
     vm.runInNewContext(code, {
       module: output, exports: output.exports, document, HTMLOptionElement: Option, Option,
-      CSSStyleSheet: class { replaceSync(value) { this.value = value; } },
+      CSSStyleSheet: class { replaceSync(value) { this.value = value; this.writes = (this.writes ?? 0) + 1; } },
       require: (name) => name.includes("state") ? { viewState } : { cleanSvg: () => null },
     });
     const { setAnimations, setAnimationFavorites, selectedAnimation } = output.exports;
     setAnimations([{ id: "none", label: "No Animation" }, { id: "spin", label: "Spin", previewCss: "spin-css" }, { id: "beat", label: "Beat" }]);
+    const writes = document.adoptedStyleSheets[0].writes;
     setAnimationFavorites(["beat"], true);
     assert.deepEqual(select.children.filter((option) => option instanceof Option && !option.hidden).map((option) => option.value), ["none", "beat"]);
     assert.equal(select.children.find((option) => option.value === "spin").hidden, true);
@@ -685,6 +686,38 @@ if (require.main === module) {
     assert.equal(select.value, "spin");
     setAnimationFavorites([], false);
     assert.equal(select.children.find((option) => option.value === "spin").hidden, undefined);
+    assert.equal(document.adoptedStyleSheets[0].writes, writes, "favorite changes must not replace the animation stylesheet");
+    setAnimations([{ id: "spin", label: "Spin", previewCss: "updated-spin-css" }]);
+    assert.equal(document.adoptedStyleSheets[0].value, "updated-spin-css");
+    assert.equal(document.adoptedStyleSheets[0].writes, writes + 1);
+  });
+
+  test("animation favorites update cards in place and only rerender a changed favorites filter", () => {
+    const source = fs.readFileSync(path.join(root, "media", "animationsView.js"), "utf8");
+    const helper = source.match(/const syncFavorites = \(items\) => \{[\s\S]*?\n\};/)[0];
+    const cards = [{ dataset: { animation: "spin" } }, { dataset: { animation: "beat" } }];
+    const renders = [];
+    const updates = [];
+    const context = {
+      favoriteIds: new Set(), state: { showOnlyFavorites: false },
+      dom: { list: { children: cards } },
+      setFavorites(items) { context.favoriteIds = new Set(items); },
+      findAnimation: (id) => ({ id, label: id }),
+      showFavorite: (card, label, favorite) => updates.push({ card, favorite }),
+      refresh: (_, options) => renders.push(options),
+    };
+    vm.runInNewContext(`${helper}\nthis.syncFavorites = syncFavorites;`, context);
+    context.syncFavorites(["spin"]);
+    assert.equal(renders.length, 0);
+    assert.equal(updates[0].favorite, true);
+    assert.equal(updates[1].favorite, false);
+    context.state.showOnlyFavorites = true;
+    context.syncFavorites(["spin"]);
+    assert.equal(renders.length, 0, "the persisted echo must not rerender cards");
+    context.syncFavorites([]);
+    assert.equal(renders.length, 1);
+    assert.equal(renders[0].animate, false);
+    assert.equal(renders[0].preserveFocus, true);
   });
 
   test("newer card renders supersede delayed category transitions", () => {

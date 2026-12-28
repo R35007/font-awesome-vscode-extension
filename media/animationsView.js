@@ -258,17 +258,20 @@ const activate = (card) => {
   post("COPY_ANIMATION", { id: card.dataset.animation });
 };
 
+const syncFavorites = (items) => {
+  const changed = items.length !== favoriteIds.size || items.some((id) => !favoriteIds.has(id));
+  setFavorites(items);
+  for (const card of dom.list.children) {
+    const animation = findAnimation(card.dataset.animation);
+    if (animation) showFavorite(card, animation.label, favoriteIds.has(animation.id));
+  }
+  if (changed && state.showOnlyFavorites) refresh(false, { preserveFocus: true, animate: false });
+};
+
 const toggleFavorite = (card) => {
   const id = card.dataset.animation;
-  if (favoriteIds.has(id)) {
-    favoriteIds.delete(id);
-    favorites = favorites.filter((favorite) => favorite !== id);
-  } else {
-    favoriteIds.add(id);
-    favorites = [...favorites, id];
-  }
+  syncFavorites(favoriteIds.has(id) ? favorites.filter((favorite) => favorite !== id) : [...favorites, id]);
   post("SET_FAVORITES", { value: favorites });
-  refresh(false, { preserveFocus: true });
 };
 
 dom.list.addEventListener("click", (event) => {
@@ -549,8 +552,7 @@ window.addEventListener("message", ({ data }) => {
       break;
     }
     case "UpdateFavorites":
-      setFavorites(value);
-      refresh(false, { preserveFocus: true });
+      syncFavorites(value);
       break;
     case "UpdateRecents":
       recents = value;
