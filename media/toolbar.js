@@ -98,31 +98,21 @@ export const bindViewSelect = (select, cardList, onChange) => {
   }
   enhanceSelect(select, { rich: true, mirror: true, searchable: false, pin: false, syncOnChange: false });
   showViewPicker(select, select.dataset.visible !== "false");
-  let transitionId = 0;
   select.addEventListener("change", () => {
     const view = select.value;
-    const id = ++transitionId;
     onChange(view);
-    let applied = false;
     const applyView = () => {
-      applied = true;
       const anchor = cardList.captureLayoutAnchor();
       showView(select, cardList.list, view);
       cardList.syncLayout(anchor);
     };
-    if (canAnimate()) {
-      const picker = select.parentElement;
-      picker.classList.add("view-select--transitioning");
-      const transition = cardList.withTransition(applyView);
-      const finish = () => {
-        if (id !== transitionId) return;
-        picker.classList.remove("view-select--transitioning");
-        if (!applied) applyView();
-      };
-      transition.finished.then(finish, finish);
-    } else {
-      select.parentElement.classList.remove("view-select--transitioning");
-      applyView();
+    const animate = canAnimate();
+    cardList.animateLayout(applyView, animate);
+    if (animate) {
+      select.parentElement.querySelector(".combo-trigger svg")?.animate(
+        [{ opacity: 0, transform: "scale(0.5) rotate(90deg)" }, { opacity: 1, transform: "none" }],
+        { duration: 220, easing: "ease-out" }
+      );
     }
   });
 };

@@ -10,6 +10,8 @@ body {
 }
 
 html {
+  background-color: var(--vscode-sideBar-background, var(--vscode-editor-background));
+
   @media (prefers-reduced-motion: no-preference) {
     scroll-behavior: smooth;
   }
@@ -488,33 +490,6 @@ main:has(.icons-list--transitioning) {
     view-transition-name: info-container;
   }
 
-  .view-select--transitioning .combo-trigger svg {
-    view-transition-name: view-select-icon;
-  }
-}
-
-::view-transition-old(view-select-icon),
-::view-transition-new(view-select-icon) {
-  animation-duration: 0.22s;
-  animation-fill-mode: both;
-}
-
-::view-transition-old(view-select-icon) {
-  animation-name: view-select-icon-out;
-  animation-timing-function: ease-in;
-}
-
-::view-transition-new(view-select-icon) {
-  animation-name: view-select-icon-in;
-  animation-timing-function: ease-out;
-}
-
-@keyframes view-select-icon-out {
-  to { opacity: 0; transform: scale(0.5) rotate(-90deg); }
-}
-
-@keyframes view-select-icon-in {
-  from { opacity: 0; transform: scale(0.5) rotate(90deg); }
 }
 
 .info-container {
@@ -1764,6 +1739,10 @@ input[type="range"] {
 }
 
 /* Filtering: cards on screen glide to their new place, the rest of the page stays still. */
+::view-transition {
+  background-color: var(--vscode-sideBar-background, var(--vscode-editor-background));
+}
+
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;

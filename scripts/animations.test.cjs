@@ -358,7 +358,7 @@ if (require.main === module) {
     const select = { value: "compact", dataset: {}, options: [], parentElement: { classList: { remove() {} } }, addEventListener(_, handler) { this.change = handler; } };
     const anchor = {};
     let restored;
-    const cards = { list, captureLayoutAnchor: () => anchor, syncLayout: (value) => { restored = value; } };
+    const cards = { list, captureLayoutAnchor: () => anchor, syncLayout: (value) => { restored = value; }, animateLayout: (update, animate) => { assert.equal(animate, false); update(); } };
     const requested = [];
     output.exports.bindViewSelect(select, cards, (view) => requested.push(view));
     for (const view of ["roomy", "cheatsheet", "staggered", "compact"]) {
@@ -372,16 +372,15 @@ if (require.main === module) {
     assert.equal(select.parentElement.hidden, true);
   });
 
-  test("rapid layout selections discard stale transition callbacks", async () => {
-    const pending = [];
+  test("rapid layout selections animate cards without capturing the webview", () => {
+    let captures = 0;
+    let pending;
     const document = {
       addEventListener() {},
       startViewTransition(update) {
-        let finish;
-        const finished = new Promise((resolve) => { finish = resolve; });
-        const transition = { update, skipTransition() {}, ready: Promise.resolve(), finished, finish };
-        pending.push(transition);
-        return transition;
+        captures++;
+        pending = { update, skipped: false, skipTransition() { this.skipped = true; }, ready: Promise.resolve(), finished: new Promise(() => {}) };
+        return pending;
       },
     };
     const load = (name, dependencies) => {
@@ -400,22 +399,26 @@ if (require.main === module) {
       "./combobox.js": { enhanceSelect() {} },
       "./sanitize.js": { cleanSvg: () => null },
     });
-    const card = (top) => ({ dataset: {}, style: {}, getBoundingClientRect: () => ({ top, bottom: top + 40 }) });
-    const oldCard = card(10);
-    const newCard = card(20);
+    let top = 10;
+    const animations = [];
+    const card = {
+      style: {}, dataset: {},
+      getBoundingClientRect: () => ({ left: 0, top, bottom: top + 40 }),
+      animate(frames, options) {
+        const animation = { frames, options, cancelled: false, cancel() { this.cancelled = true; } };
+        animations.push(animation);
+        return animation;
+      },
+    };
     const classes = new Set();
-    const list = { children: [oldCard], classList: {
+    const list = { children: [card], classList: {
       add: (name) => classes.add(name), remove: (...names) => names.forEach((name) => classes.delete(name)), contains: (name) => classes.has(name),
     } };
-    const activity = [];
-    const cards = cardModule.createCardList({ list, onLayoutActivity: (active) => activity.push(active) });
+    const cards = cardModule.createCardList({ list });
     const applied = [];
     cards.captureLayoutAnchor = () => null;
-    cards.syncLayout = () => { applied.push(select.value); list.children = [newCard]; };
-    const pickerClasses = new Set();
-    const select = { value: "staggered", dataset: {}, options: [], parentElement: { classList: {
-      add: (name) => pickerClasses.add(name), remove: (name) => pickerClasses.delete(name),
-    } }, addEventListener(_, handler) { this.change = handler; } };
+    cards.syncLayout = () => { applied.push(select.value); top += 20; };
+    const select = { value: "staggered", dataset: {}, options: [], parentElement: { querySelector: () => null }, addEventListener(_, handler) { this.change = handler; } };
     const requested = [];
     toolbar.bindViewSelect(select, cards, (view) => requested.push(view));
     select.value = "cheatsheet";
@@ -423,27 +426,23 @@ if (require.main === module) {
     select.value = "compact";
     select.change();
     assert.deepEqual(requested, ["cheatsheet", "compact"]);
-    assert.equal(select.value, "compact");
-    assert(pickerClasses.has("view-select--transitioning"));
-    pending[1].update();
-    assert.match(newCard.style.viewTransitionName, /^icon-/);
-    pending[0].update();
-    assert.deepEqual(applied, ["compact"]);
-    assert.deepEqual(activity, [true, true]);
-    pending[0].finish();
-    await new Promise((resolve) => setImmediate(resolve));
-    assert.deepEqual(activity, [true, true]);
-    assert(pickerClasses.has("view-select--transitioning"));
-    pending[1].finish();
-    await new Promise((resolve) => setImmediate(resolve));
-    assert.deepEqual(activity, [true, true, false]);
-    assert(!pickerClasses.has("view-select--transitioning"));
-    select.value = "roomy";
-    select.change();
-    pending[2].finish();
-    await new Promise((resolve) => setImmediate(resolve));
-    assert.deepEqual(applied, ["compact", "roomy"]);
-    assert(!pickerClasses.has("view-select--transitioning"));
+    assert.deepEqual(applied, ["cheatsheet", "compact"]);
+    assert.equal(captures, 0);
+    assert.equal(animations.length, 2);
+    assert.equal(animations[0].cancelled, true);
+    assert.equal(animations[1].cancelled, false);
+    assert.equal(animations[1].frames[0].translate, "0px -20px");
+    assert.equal(animations[1].options.duration, 220);
+    cards.animateLayout(() => { top += 20; }, false);
+    assert.equal(animations[1].cancelled, true);
+    assert.equal(animations.length, 2);
+    let updates = 0;
+    cards.withTransition(() => { updates++; });
+    cards.animateLayout(() => { top += 20; }, false);
+    assert.equal(pending.skipped, true);
+    assert.equal(updates, 1, "an interrupted filter update must not be lost");
+    pending.update();
+    assert.equal(updates, 1, "the delayed callback must not apply twice");
   });
 
   for (const mode of ["compact", "roomy", "cheatsheet"]) test(`resizing a deep virtual ${mode} window preserves the selected anchor and keyboard navigation`, () => {

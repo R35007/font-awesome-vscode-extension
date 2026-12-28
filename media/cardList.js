@@ -486,8 +486,51 @@ export const createCardList = ({ list, keyOf, createCard, updateCard, tooltip, o
   let transitionIds = 0;
   let latestTransition = 0;
   let activeTransition = null;
+  let pendingTransitionUpdate = null;
+  let layoutAnimations = [];
   let latestRender = 0;
   let rendered = false;
+
+  const cancelLayoutAnimations = () => {
+    for (const animation of layoutAnimations) animation.cancel();
+    layoutAnimations = [];
+  };
+
+  /** Moves retained cards directly, without capturing the entire webview during a layout switch. */
+  const animateLayout = (update, animate = true) => {
+    pendingTransitionUpdate?.();
+    const positions = new Map();
+    if (animate) {
+      for (const card of list.children) {
+        const rect = card.getBoundingClientRect();
+        if (rect.bottom <= 0 || rect.top >= window.innerHeight) continue;
+        positions.set(card, rect);
+        if (positions.size === MAX_ANIMATED_CARDS) break;
+      }
+    }
+
+    cancelLayoutAnimations();
+    latestTransition++;
+    activeTransition?.skipTransition();
+    activeTransition = null;
+    clearCardNames();
+    list.classList.remove("icons-list--transitioning");
+    notifyLayoutActivity();
+    update();
+
+    for (const card of list.children) {
+      const old = positions.get(card);
+      if (!old) continue;
+      const rect = card.getBoundingClientRect();
+      const x = old.left - rect.left;
+      const y = old.top - rect.top;
+      if (Math.abs(x) < 0.5 && Math.abs(y) < 0.5) continue;
+      layoutAnimations.push(card.animate(
+        [{ translate: `${x}px ${y}px` }, { translate: "0px 0px" }],
+        { duration: 220, easing: "ease-out" }
+      ));
+    }
+  };
 
   /** Gives the cards on screen a unique view-transition-name so they move to their new place instead of just fading. */
   const nameVisibleCards = () => {
@@ -508,6 +551,7 @@ export const createCardList = ({ list, keyOf, createCard, updateCard, tooltip, o
 
   /** Runs a DOM update inside a view transition so the cards on screen glide to their new place. */
   const withTransition = (update) => {
+    cancelLayoutAnimations();
     const id = ++latestTransition;
     activeTransition?.skipTransition();
     clearCardNames();
@@ -516,12 +560,18 @@ export const createCardList = ({ list, keyOf, createCard, updateCard, tooltip, o
     list.classList.add("icons-list--transitioning");
     notifyLayoutActivity();
     // A newer transition owns the names once it has started.
-    const transition = document.startViewTransition(() => {
+    let updated = false;
+    const apply = () => {
+      if (updated) return;
       if (id !== latestTransition) return;
+      updated = true;
+      pendingTransitionUpdate = null;
       update();
       clearCardNames();
       nameVisibleCards();
-    });
+    };
+    pendingTransitionUpdate = apply;
+    const transition = document.startViewTransition(apply);
     activeTransition = transition;
     transition.ready.catch((error) => {
       if (error.name !== "AbortError") console.error("Card transition could not start", error);
@@ -532,6 +582,7 @@ export const createCardList = ({ list, keyOf, createCard, updateCard, tooltip, o
       .finally(() => {
         if (id !== latestTransition) return;
         activeTransition = null;
+        pendingTransitionUpdate = null;
         clearCardNames();
         list.classList.remove("icons-list--transitioning");
         notifyLayoutActivity();
@@ -587,7 +638,9 @@ export const createCardList = ({ list, keyOf, createCard, updateCard, tooltip, o
 
     if (transitioning) withTransition(apply);
     else {
+      cancelLayoutAnimations();
       latestTransition++;
+      pendingTransitionUpdate = null;
       activeTransition?.skipTransition();
       activeTransition = null;
       clearCardNames();
@@ -606,6 +659,7 @@ export const createCardList = ({ list, keyOf, createCard, updateCard, tooltip, o
     select,
     setTabStop,
     navigate,
+    animateLayout,
     withTransition,
     isVirtual: () => virtual,
     /** Forgets the cards that were built, so they are created again. */
