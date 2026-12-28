@@ -228,6 +228,7 @@ const bindIconsList = () => {
   });
 
   dom.list.addEventListener("pointerdown", (event) => {
+    if (event.button === 0 && event.target.closest(".fav-btn")) event.preventDefault();
     contextPress = event.button === 2;
     if (contextPress) setTimeout(() => (contextPress = false));
   }, true);

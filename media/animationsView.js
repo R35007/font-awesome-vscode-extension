@@ -285,6 +285,7 @@ const playPicked = (card) => {
   card.addEventListener("pointerleave", () => card.classList.remove("animation-card--picked"), { once: true });
 };
 dom.list.addEventListener("pointerdown", (event) => {
+  if (event.button === 0 && event.target.closest(".fav-btn")) event.preventDefault();
   contextPress = event.button === 2;
   if (contextPress) setTimeout(() => (contextPress = false));
   const card = cardOf(event);

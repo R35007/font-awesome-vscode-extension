@@ -87,6 +87,53 @@ function fixture() {
 module.exports = { fixture, root, svg };
 
 if (require.main === module) {
+  test("favorite presses on unselected cards do not focus, select, or activate them in either view", () => {
+    for (const file of ["events.js", "animationsView.js"]) {
+      const source = fs.readFileSync(path.join(root, "media", file), "utf8");
+      const handlers = new Map();
+      const calls = [];
+      const card = { dataset: {} };
+      const favorite = {};
+      const context = {
+        dom: { list: { addEventListener: (type, handler) => handlers.set(type, handler) } },
+        cardOf: () => card,
+        contextPress: false,
+        setTimeout() {},
+        playPicked: () => calls.push("play"),
+        toggleFavorite: (target) => { assert.equal(target, card); calls.push("favorite"); },
+        hideTip: () => calls.push("hide"),
+        tips: { hideTip: () => calls.push("hide") },
+        selectIcon: () => calls.push("select"),
+        select: () => calls.push("select"),
+        activate: () => calls.push("activate"),
+      };
+      for (const type of ["pointerdown", "click"]) {
+        const registration = source.match(new RegExp(`dom\\.list\\.addEventListener\\("${type}", \\(event\\) => \\{[\\s\\S]*?\\n\\s*\\},?(?: true)?\\);`));
+        assert(registration, `${file}: missing ${type} handler`);
+        vm.runInNewContext(registration[0], context);
+      }
+      let prevented = false;
+      const event = {
+        button: 0,
+        target: { closest: () => favorite },
+        preventDefault: () => { prevented = true; },
+      };
+      handlers.get("pointerdown")(event);
+      assert.equal(prevented, true, file);
+      handlers.get("click")(event);
+      assert.deepEqual(calls, ["favorite"], file);
+
+      calls.length = 0;
+      prevented = false;
+      event.target.closest = () => null;
+      handlers.get("pointerdown")(event);
+      assert.equal(prevented, false, file);
+      handlers.get("click")(event);
+      assert(calls.includes("select"), file);
+      assert(calls.includes("activate"), file);
+    }
+  });
+
   test("initial catalog loading does not render an empty state or reset saved filters", () => {
     const calls = [];
     const elements = {

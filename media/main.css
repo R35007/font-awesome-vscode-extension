@@ -116,6 +116,7 @@ a:focus-visible,
 .icons-list {
   /* Reserve enough room for every animation without changing card dimensions when the animation changes. */
   --icon-box-size: calc(var(--icon-size) * 1.4);
+  isolation: isolate;
   list-style: none;
   display: flex;
   flex-wrap: wrap;
@@ -132,15 +133,17 @@ a:focus-visible,
     gap: 0.5rem;
     max-width: none;
     padding: 0.5rem;
+    overflow: hidden;
     border: 1px solid #ffffff1a;
     border-radius: 3px;
     background: var(--vscode-menu-background);
     color: var(--vscode-menu-foreground);
     text-align: center;
     cursor: pointer;
-    transition: background-color 0.15s linear, color 0.15s linear, border-color 0.15s linear, translate 0.1s ease-out, box-shadow 0.1s ease-out;
 
     @media (prefers-reduced-motion: no-preference) {
+      transition: background-color 0.15s linear, color 0.15s linear, border-color 0.15s linear, translate 0.1s ease-out, box-shadow 0.1s ease-out;
+
       @supports (animation-timeline: view()) {
         animation: appear linear both;
         animation-timeline: view();
@@ -212,13 +215,13 @@ a:focus-visible,
     position: absolute;
     top: 2px;
     right: 2px;
-    width: 1.2rem;
-    height: 1.2rem;
-    padding: 3px;
-    border-radius: 3px;
+    width: 1rem;
+    height: 1rem;
     color: inherit;
     opacity: 0;
     scale: 0.8;
+    border: 1px solid transparent;
+    border-shape: shape(from 50% 0%, line to 65% 32%, line to 100% 38%, line to 75% 63%, line to 80% 100%, line to 50% 82%, line to 20% 100%, line to 25% 63%, line to 0% 38%, line to 35% 32%, close);
     transition: opacity 0.15s linear, scale 0.15s ease-out, background-color 0.15s linear;
 
     svg {
@@ -233,6 +236,7 @@ a:focus-visible,
 
     &:hover {
       background: #ffffff26;
+      box-shadow: 0 1px 2px #00000066;
     }
   }
 
@@ -249,6 +253,12 @@ a:focus-visible,
   .icon-item:is(.favorite, :hover, :focus-within) .fav-btn {
     opacity: 1;
     scale: 1;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .icon-item .fav-btn:hover {
+      scale: 1.2;
+    }
   }
 
   &.icons-list--staggered .icon-item,
@@ -433,19 +443,40 @@ a:focus-visible,
 @keyframes appear {
   from {
     opacity: 0;
-    scale: 0.5;
-    transform: translateY(40px);
+    transform: scale(0.5) translateY(40px);
   }
 
   to {
     opacity: 1;
-    scale: none;
     /* "none" (not translateY(0)) so the card does not become a containing block after the animation. */
     transform: none;
   }
 }
 
 /* ---------- Sticky info panel ---------- */
+
+#icon-options {
+  display: flow-root;
+  height: auto;
+  overflow: clip;
+
+  &[hidden] {
+    height: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    interpolate-size: allow-keywords;
+    transition: height 0.2s ease-out, display 0.2s allow-discrete;
+
+    @starting-style {
+      height: 0;
+    }
+  }
+}
+
+html:is(.reduce-motion, .no-view-transitions) #icon-options {
+  transition: none;
+}
 
 /*
  * Named elements are drawn above everything else (even the fixed loader) while a view transition runs,
@@ -500,6 +531,8 @@ main:has(.icons-list--transitioning) {
   }
 
   @media (prefers-reduced-motion: no-preference) {
+    transition: padding-top 0.2s ease-out;
+
     @supports (animation-timeline: scroll(root block)) {
       /* Shadow under the panel that fades in over the first pixels of scrolling, i.e. only once content passes beneath it. */
       &::before {
@@ -724,8 +757,9 @@ main:has(.icons-list--transitioning) {
   align-items: center;
   justify-content: center;
   flex: none;
-  align-self: stretch;
+  align-self: center;
   width: 5.5rem;
+  height: 5.5rem;
   min-height: 5.5rem;
   border: 1px solid var(--vscode-menu-background);
   border-radius: 4px;
@@ -1761,12 +1795,15 @@ html.reduce-motion {
 
   .icons-list .icon-item {
     animation: none;
+    scale: none;
+    transition: none;
     translate: none;
     box-shadow: none;
 
     .icon,
     .icon-name {
       scale: none;
+      transition: none;
     }
 
     .icon.icon--loading {
@@ -1783,6 +1820,15 @@ html.reduce-motion {
   .info-container::before {
     display: none;
   }
+}
+
+html:is(.reduce-motion, .no-view-transitions) .info-container {
+  transition: none;
+}
+
+html:is(.reduce-motion, .no-view-transitions) .icons-list .icon-item .fav-btn {
+  scale: 1;
+  transition: none;
 }
 
 /* ---------- Animations view: it uses the styles of the icon view, plus its controls ---------- */
@@ -1824,14 +1870,17 @@ html.icon-pause-on-hover :is(.icon-item:hover .icon, .selected-icon-image:hover)
   animation-play-state: paused !important;
 }
 
-html.no-view-transitions .icon-item {
+html.no-view-transitions .icons-list .icon-item {
   animation: none !important;
+  scale: none;
+  transition: none;
   translate: none;
   box-shadow: none;
 }
 
 html.no-view-transitions .icon-item :is(.icon, .icon-name) {
   scale: none;
+  transition: none;
 }
 
 .animations-view .animation-controls {
