@@ -18,6 +18,7 @@ import { logger } from "../logger";
 import { AnimationStore, copyAnimationCss } from "../animations";
 import { ComparisonSnapshot, makeComparison, readComparisonInput, syncComparison } from "../comparison";
 import { DEFAULT_VIEW, normalizeViewType } from "../viewType";
+import { updateCollectionTitle } from "../viewStatus";
 import getWebView, { getAnimationData, getLoadingView, getStatusView } from "./WebView";
 
 const RENDER_DELAY_MS = 150;
@@ -230,7 +231,10 @@ export class IconsView implements vscode.WebviewViewProvider {
     if (key === "favoriteIcons") this._favorites.set(value);
     else this._storage.setValue(key, key === "selectedIcon" ? toIconReference(value) : value);
     if (key === "iconFamily" || key === "iconCategory" || key === "searchText") this.syncFiltersContext();
-    if (key === "showOnlyFavoriteIcons" || key === "showOnlyRecentIcons") vscode.commands.executeCommand("setContext", key, value);
+    if (key === "showOnlyFavoriteIcons" || key === "showOnlyRecentIcons") {
+      vscode.commands.executeCommand("setContext", key, value);
+      this.syncTitle(key === "showOnlyFavoriteIcons" ? value : undefined, key === "showOnlyRecentIcons" ? value : undefined);
+    }
     if (key === "selectedIcon" || key === "iconSize") this._onDidChangeViewState.fire(key);
   }
 
@@ -266,6 +270,7 @@ export class IconsView implements vscode.WebviewViewProvider {
     _token: vscode.CancellationToken
   ) {
     this._view = webviewView;
+    this.syncTitle();
 
     this._view.webview.options = {
       enableScripts: true,
@@ -846,11 +851,17 @@ export class IconsView implements vscode.WebviewViewProvider {
 
   /** Switches between all icons and the favorites inside the page, which already holds every icon, so nothing is rebuilt or reloaded. */
   public showFavoritesFilter(value: boolean) {
+    this.syncTitle(value, value ? false : undefined);
     this.menuAction("ToggleFavorites", value);
   }
 
   public showRecentFilter(value: boolean) {
+    this.syncTitle(value ? false : undefined, value);
     this.menuAction("ToggleRecentIcons", value);
+  }
+
+  private syncTitle(favorites = this._storage.getValue("showOnlyFavoriteIcons", false), recent = this._storage.getValue("showOnlyRecentIcons", false)) {
+    updateCollectionTitle(this._view, "Icon", favorites, recent);
   }
 
   public async copyContextSnippet(type: string) {

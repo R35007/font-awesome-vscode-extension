@@ -13,6 +13,7 @@ import { getSnippet, hasSnippet, toLabel } from './iconSnippets';
 import { readIconSvgs, ICONS_FOLDER, META_FILE, parseMetaFile, setErrorReporter } from './iconFiles';
 import { registerIconsMcpServer } from './mcp/IconsMcpServer';
 import { logger } from './logger';
+import { notifyToggle } from './viewStatus';
 
 // Lets deactivate() save collection changes that are still waiting for their delay.
 let pendingFlush: (() => Promise<void>) | undefined;
@@ -85,9 +86,9 @@ export async function activate(context: vscode.ExtensionContext) {
         vscode.commands.registerCommand(Commands.HIDE_ANIMATION_HOVER, () => animationsView.setOption("showHover", false)),
     );
 
-    const setContext = (key: string, value: any) => {
-        storage.setValue(key, value);
-        vscode.commands.executeCommand('setContext', key, value);
+    const setContext = async (key: string, value: any) => {
+        await storage.setValue(key, value);
+        await vscode.commands.executeCommand('setContext', key, value);
     };
 
     // The setting is the source of truth, so the checkmark also follows edits made in the Settings editor.
@@ -117,23 +118,32 @@ export async function activate(context: vscode.ExtensionContext) {
     syncIconHover();
     syncReducedMotion();
     syncComparison();
-    setContext('iconPauseOnHover', storage.getValue('iconPauseOnHover', false));
-    setContext('favoriteAnimationsOnly', storage.getValue('favoriteAnimationsOnly', false));
-    const setIconPauseOnHover = (value: boolean) => {
-        setContext('iconPauseOnHover', value);
+    await setContext('iconPauseOnHover', storage.getValue('iconPauseOnHover', false));
+    await setContext('favoriteAnimationsOnly', storage.getValue('favoriteAnimationsOnly', false));
+    const setIconPauseOnHover = async (value: boolean) => {
+        await setContext('iconPauseOnHover', value);
         iconsView.menuAction("TogglePauseOnHover", value);
+        notifyToggle("Pause icons on hover", value);
+    };
+    const setSettingToggle = async (key: string, value: boolean, label: string) => {
+        await Settings.setSettings(key, value);
+        notifyToggle(label, value);
+    };
+    const setFavoriteAnimationsOnly = async (value: boolean) => {
+        await iconsView.setFavoriteAnimationsOnly(value);
+        notifyToggle("Favorite animations in icon dropdown", value);
     };
     context.subscriptions.push(
         vscode.commands.registerCommand(Commands.ENABLE_ICON_PAUSE_ON_HOVER, () => setIconPauseOnHover(true)),
         vscode.commands.registerCommand(Commands.DISABLE_ICON_PAUSE_ON_HOVER, () => setIconPauseOnHover(false)),
-        vscode.commands.registerCommand(Commands.SHOW_FAVORITE_ANIMATIONS_ONLY, () => iconsView.setFavoriteAnimationsOnly(true)),
-        vscode.commands.registerCommand(Commands.SHOW_ALL_DROPDOWN_ANIMATIONS, () => iconsView.setFavoriteAnimationsOnly(false)),
-        vscode.commands.registerCommand(Commands.TOGGLE_SYNC_COMPARISON, () => Settings.setSettings('syncComparison', !Settings.syncComparison)),
-        vscode.commands.registerCommand(Commands.DISABLE_SYNC_COMPARISON, () => Settings.setSettings('syncComparison', false)),
-        vscode.commands.registerCommand(Commands.ENABLE_MCP_ICON_TOOLS, () => Settings.setSettings('enableMcpIconTools', true)),
-        vscode.commands.registerCommand(Commands.DISABLE_MCP_ICON_TOOLS, () => Settings.setSettings('enableMcpIconTools', false)),
-        vscode.commands.registerCommand(Commands.ENABLE_MCP_ANIMATION_TOOLS, () => Settings.setSettings('enableMcpAnimationTools', true)),
-        vscode.commands.registerCommand(Commands.DISABLE_MCP_ANIMATION_TOOLS, () => Settings.setSettings('enableMcpAnimationTools', false)),
+        vscode.commands.registerCommand(Commands.SHOW_FAVORITE_ANIMATIONS_ONLY, () => setFavoriteAnimationsOnly(true)),
+        vscode.commands.registerCommand(Commands.SHOW_ALL_DROPDOWN_ANIMATIONS, () => setFavoriteAnimationsOnly(false)),
+        vscode.commands.registerCommand(Commands.TOGGLE_SYNC_COMPARISON, () => setSettingToggle('syncComparison', !Settings.syncComparison, "Sync comparison")),
+        vscode.commands.registerCommand(Commands.DISABLE_SYNC_COMPARISON, () => setSettingToggle('syncComparison', false, "Sync comparison")),
+        vscode.commands.registerCommand(Commands.ENABLE_MCP_ICON_TOOLS, () => setSettingToggle('enableMcpIconTools', true, "MCP icon tools")),
+        vscode.commands.registerCommand(Commands.DISABLE_MCP_ICON_TOOLS, () => setSettingToggle('enableMcpIconTools', false, "MCP icon tools")),
+        vscode.commands.registerCommand(Commands.ENABLE_MCP_ANIMATION_TOOLS, () => setSettingToggle('enableMcpAnimationTools', true, "MCP animation tools")),
+        vscode.commands.registerCommand(Commands.DISABLE_MCP_ANIMATION_TOOLS, () => setSettingToggle('enableMcpAnimationTools', false, "MCP animation tools")),
     );
     context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => {
         if (event.affectsConfiguration('font-awesome.settings.showSnippetSuggestion')) syncSnippetSuggestionContext();
@@ -144,53 +154,62 @@ export async function activate(context: vscode.ExtensionContext) {
         if (event.affectsConfiguration('font-awesome.settings.disabledIconFamilies')) iconsView.applyIconFamilies();
     }));
 
-    setContext('showOnlyFavoriteIcons', false); // The favorites filter always starts off, because the view starts with every icon
-    setContext('showOnlyRecentIcons', false);
-    setContext('showIconName', storage.getValue('showIconName', true)); // Show Icon name by default, keeping the saved choice
-    setContext('showCategoryBadge', storage.getValue('showCategoryBadge', false)); // Hide Category badges by default, keeping the saved choice
-    setContext('sortByFeature', storage.getValue('sortByFeature', true)); // Sort by Features by default, keeping the saved choice
+    await setContext('showOnlyFavoriteIcons', false); // The favorites filter always starts off, because the view starts with every icon
+    await setContext('showOnlyRecentIcons', false);
+    await setContext('showIconName', storage.getValue('showIconName', true)); // Show Icon name by default, keeping the saved choice
+    await setContext('showCategoryBadge', storage.getValue('showCategoryBadge', false)); // Hide Category badges by default, keeping the saved choice
+    await setContext('sortByFeature', storage.getValue('sortByFeature', true)); // Sort by Features by default, keeping the saved choice
 
-    context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_ONLY_FAVORITE_ICONS, () => {
-        setContext('showOnlyRecentIcons', false);
-        setContext('showOnlyFavoriteIcons', true);
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_ONLY_FAVORITE_ICONS, async () => {
+        await setContext('showOnlyRecentIcons', false);
+        await setContext('showOnlyFavoriteIcons', true);
         iconsView.showFavoritesFilter(true);
+        notifyToggle("Favorite icons filter", true);
     }));
-    context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_RECENT_ICONS, () => {
-        setContext('showOnlyFavoriteIcons', false);
-        setContext('showOnlyRecentIcons', true);
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_RECENT_ICONS, async () => {
+        await setContext('showOnlyFavoriteIcons', false);
+        await setContext('showOnlyRecentIcons', true);
         iconsView.showRecentFilter(true);
+        notifyToggle("Recent icons filter", true);
     }));
-    context.subscriptions.push(vscode.commands.registerCommand(Commands.HIDE_RECENT_ICONS, () => {
-        setContext('showOnlyRecentIcons', false);
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.HIDE_RECENT_ICONS, async () => {
+        await setContext('showOnlyRecentIcons', false);
         iconsView.showRecentFilter(false);
+        notifyToggle("Recent icons filter", false);
     }));
-    context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_ALL_ICONS, () => {
-        setContext('showOnlyFavoriteIcons', false);
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_ALL_ICONS, async () => {
+        await setContext('showOnlyFavoriteIcons', false);
         iconsView.showFavoritesFilter(false);
+        notifyToggle("Favorite icons filter", false);
     }));
 
-    context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_ICON_NAME, () => {
-        setContext('showIconName', true);
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_ICON_NAME, async () => {
+        await setContext('showIconName', true);
         iconsView.menuAction("ToggleIconName", true);
+        notifyToggle("Icon names", true);
     }));
-    context.subscriptions.push(vscode.commands.registerCommand(Commands.HIDE_ICON_NAME, () => {
-        setContext('showIconName', false);
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.HIDE_ICON_NAME, async () => {
+        await setContext('showIconName', false);
         iconsView.menuAction("ToggleIconName", false);
+        notifyToggle("Icon names", false);
     }));
 
-    context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_CATEGORY_BADGE, () => {
-        setContext('showCategoryBadge', true);
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_CATEGORY_BADGE, async () => {
+        await setContext('showCategoryBadge', true);
         iconsView.menuAction("ToggleCategoryBadge", true);
+        notifyToggle("Icon category badges", true);
     }));
-    context.subscriptions.push(vscode.commands.registerCommand(Commands.HIDE_CATEGORY_BADGE, () => {
-        setContext('showCategoryBadge', false);
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.HIDE_CATEGORY_BADGE, async () => {
+        await setContext('showCategoryBadge', false);
         iconsView.menuAction("ToggleCategoryBadge", false);
+        notifyToggle("Icon category badges", false);
     }));
 
 
-    const setSortByFeature = (value: boolean) => {
-        setContext('sortByFeature', value);
+    const setSortByFeature = async (value: boolean) => {
+        await setContext('sortByFeature', value);
         iconsView.menuAction("ToggleSortByFeature", value);
+        void vscode.window.showInformationMessage(`Icons sorted ${value ? "by feature" : "alphabetically"}.`);
     };
 
     // The checked entries (hide*) are already active, so clicking them keeps the current sort.
@@ -381,17 +400,17 @@ export async function activate(context: vscode.ExtensionContext) {
         await Settings.setSettings('disabledIconFamilies', disabled);
     }));
     const setSnippetSuggestion = async (value: boolean) => {
-        await Settings.setSettings('showSnippetSuggestion', value);
+        await setSettingToggle('showSnippetSuggestion', value, "Icon suggestions");
     };
     context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_SNIPPET_SUGGESTION, () => setSnippetSuggestion(true)));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.HIDE_SNIPPET_SUGGESTION, () => setSnippetSuggestion(false)));
     const setIconHover = async (value: boolean) => {
-        await Settings.setSettings('showIconHover', value);
+        await setSettingToggle('showIconHover', value, "Icon tooltip");
     };
     context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_ICON_HOVER, () => setIconHover(true)));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.HIDE_ICON_HOVER, () => setIconHover(false)));
-    context.subscriptions.push(vscode.commands.registerCommand(Commands.ENABLE_ICON_REDUCED_MOTION, () => Settings.setPreferReducedMotion(true)));
-    context.subscriptions.push(vscode.commands.registerCommand(Commands.DISABLE_ICON_REDUCED_MOTION, () => Settings.setPreferReducedMotion(false)));
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.ENABLE_ICON_REDUCED_MOTION, () => setSettingToggle('preferReducedMotion', true, "Icon reduced motion")));
+    context.subscriptions.push(vscode.commands.registerCommand(Commands.DISABLE_ICON_REDUCED_MOTION, () => setSettingToggle('preferReducedMotion', false, "Icon reduced motion")));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.OPEN_SETTINGS, () =>
         vscode.commands.executeCommand('workbench.action.openSettings', '@ext:Thinker.font-awesome')
     ));

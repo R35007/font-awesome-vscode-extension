@@ -87,6 +87,120 @@ function fixture() {
 module.exports = { fixture, root, svg };
 
 if (require.main === module) {
+  test("collection titles follow both views through switches, reveal resets, and reopening", async () => {
+    const f = fixture();
+    const IconsView = f.load("src\\IconView_Sidebar\\index.ts").IconsView;
+    const icons = new IconsView(f.uri(root), f.storage, f.favorites, f.recent, f.catalog, []);
+    const webview = () => ({ webview: { postMessage: async () => true } });
+    icons._view = webview();
+    f.view._view = webview();
+
+    await f.storage.setValue("showOnlyFavoriteIcons", true);
+    icons.showFavoritesFilter(true);
+    assert.equal(icons._view.title, "Icon: Favourites");
+    await f.storage.setValue("showOnlyFavoriteIcons", false);
+    await f.storage.setValue("showOnlyRecentIcons", true);
+    icons.showRecentFilter(true);
+    assert.equal(icons._view.title, "Icon: Recent");
+    icons._view = webview();
+    icons.syncTitle();
+    assert.equal(icons._view.title, "Icon: Recent");
+    icons.setViewState("showOnlyRecentIcons", false);
+    assert.equal(icons._view.title, undefined);
+
+    await f.view.toggleCollection("showOnlyFavorites");
+    assert.equal(f.view._view.title, "Animate: Favourites");
+    await f.view.toggleCollection("showOnlyRecents");
+    assert.equal(f.view._view.title, "Animate: Recent");
+    f.view._view = webview();
+    f.view.syncTitle();
+    assert.equal(f.view._view.title, "Animate: Recent");
+    await f.view.setState("showOnlyRecents", false);
+    assert.equal(f.view._view.title, undefined);
+  });
+
+  test("animation menu options report their resulting state after saving", async () => {
+    const f = fixture();
+    for (const [key, value, message] of [
+      ["showName", false, "Animation names disabled."],
+      ["showCategoryBadge", true, "Animation category badges enabled."],
+      ["sortByFeature", false, "Animations sorted alphabetically."],
+      ["playAll", false, "Play all animations disabled."],
+      ["pauseOnHover", false, "Pause animations on hover disabled."],
+      ["showTransitions", false, "Animation reduced motion enabled."],
+      ["showHover", false, "Animation hover disabled."],
+    ]) {
+      await f.view.setOption(key, value);
+      assert.equal(f.messages.at(-1), message);
+    }
+    await f.view.toggleCollection("showOnlyFavorites");
+    assert.equal(f.messages.at(-1), "Favorite animations filter enabled.");
+    await f.view.toggleCollection("showOnlyFavorites");
+    assert.equal(f.messages.at(-1), "Favorite animations filter disabled.");
+    const count = f.messages.length;
+    f.storage.setValue = async () => { throw new Error("storage failed"); };
+    await assert.rejects(f.view.setOption("showName", true), /storage failed/);
+    assert.equal(f.messages.length, count);
+  });
+
+  test("icon and shared title menu toggles notify after updating their state", async () => {
+    const f = fixture();
+    const IconsView = f.load("src\\IconView_Sidebar\\index.ts").IconsView;
+    const iconsView = new IconsView(f.uri(root), f.storage, f.favorites, f.recent, f.catalog, []);
+    iconsView._view = { webview: { postMessage: async () => true } };
+    const handlers = new Map();
+    f.vscode.commands.registerCommand = (command, handler) => { handlers.set(command, handler); return { dispose() {} }; };
+    f.vscode.workspace.onDidChangeConfiguration = () => ({ dispose() {} });
+    const Settings = { setSettings: async (key, value) => { Settings[key] = value; } };
+    const source = fs.readFileSync(path.join(root, "src", "extension.ts"), "utf8");
+    const start = source.indexOf("    const setContext = ");
+    const end = source.indexOf("    context.subscriptions.push(vscode.commands.registerCommand(Commands.SAVE_ICON", start);
+    assert(start >= 0 && end > start);
+    const settingsStart = source.indexOf("    const setSnippetSuggestion = ");
+    const settingsEnd = source.indexOf("    context.subscriptions.push(vscode.commands.registerCommand(Commands.OPEN_SETTINGS", settingsStart);
+    assert(settingsStart >= 0 && settingsEnd > settingsStart);
+    const block = source.slice(start, end) + source.slice(settingsStart, settingsEnd);
+    const js = ts.transpileModule(`(async (vscode, storage, Settings, iconsView, animationsView, context, Commands, notifyToggle) => { ${block} })`, {
+      compilerOptions: { target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    const setup = vm.runInThisContext(js);
+    await setup(f.vscode, f.storage, Settings, iconsView, f.view, { subscriptions: [] }, f.load("src\\enum.constants.modal.ts").Commands, f.load("src\\viewStatus.ts").notifyToggle);
+
+    for (const [command, message] of [
+      ["enableIconPauseOnHover", "Pause icons on hover enabled."],
+      ["disableIconPauseOnHover", "Pause icons on hover disabled."],
+      ["showFavoriteAnimationsOnly", "Favorite animations in icon dropdown enabled."],
+      ["showAllDropdownAnimations", "Favorite animations in icon dropdown disabled."],
+      ["toggleSyncComparison", "Sync comparison enabled."],
+      ["disableSyncComparison", "Sync comparison disabled."],
+      ["enableMcpIconTools", "MCP icon tools enabled."],
+      ["disableMcpIconTools", "MCP icon tools disabled."],
+      ["enableMcpAnimationTools", "MCP animation tools enabled."],
+      ["disableMcpAnimationTools", "MCP animation tools disabled."],
+      ["showOnlyFavoriteIcons", "Favorite icons filter enabled."],
+      ["showAllIcons", "Favorite icons filter disabled."],
+      ["showRecentIcons", "Recent icons filter enabled."],
+      ["hideRecentIcons", "Recent icons filter disabled."],
+      ["showIconName", "Icon names enabled."],
+      ["hideIconName", "Icon names disabled."],
+      ["showCategoryBadge", "Icon category badges enabled."],
+      ["hideCategoryBadge", "Icon category badges disabled."],
+      ["showSortByFeature", "Icons sorted by feature."],
+      ["showSortByAlphabetical", "Icons sorted alphabetically."],
+      ["showSnippetSuggestion", "Icon suggestions enabled."],
+      ["hideSnippetSuggestion", "Icon suggestions disabled."],
+      ["showIconHover", "Icon tooltip enabled."],
+      ["hideIconHover", "Icon tooltip disabled."],
+      ["enableIconReducedMotion", "Icon reduced motion enabled."],
+      ["disableIconReducedMotion", "Icon reduced motion disabled."],
+    ]) {
+      const count = f.messages.length;
+      await handlers.get(`font-awesome.${command}`)();
+      assert.equal(f.messages.length, count + 1, command);
+      assert.equal(f.messages.at(-1), message);
+    }
+  });
+
   test("favorite presses on unselected cards do not focus, select, or activate them in either view", () => {
     for (const file of ["events.js", "animationsView.js"]) {
       const source = fs.readFileSync(path.join(root, "media", file), "utf8");
@@ -1809,7 +1923,7 @@ if (require.main === module) {
         assert.equal(definition.title.startsWith("✓"), checked);
         assert(entry.when.includes(`view == font-awesome.${view}`));
         assert(entry.when.endsWith(`${checked ? "" : "!"}${context}`));
-        assert(extension.includes(`Settings.setSettings('${key}', ${!checked})`));
+        assert(extension.includes(`setSettingToggle('${key}', ${!checked},`));
       }
       assert(extension.includes(`'setContext', '${context}'`));
     }

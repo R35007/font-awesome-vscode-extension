@@ -15,6 +15,7 @@ import { getLabel } from "../iconSnippets";
 import { logger } from "../logger";
 import { getAnimationsView } from "./WebView";
 import { DEFAULT_VIEW, normalizeViewType } from "../viewType";
+import { notifyToggle, updateCollectionTitle } from "../viewStatus";
 
 const DEFAULT_STATE = {
   searchText: "",
@@ -80,6 +81,7 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
 
   public resolveWebviewView(webviewView: vscode.WebviewView) {
     this._view = webviewView;
+    this.syncTitle();
     webviewView.webview.options = { enableScripts: true, localResourceRoots: [this._extensionUri] };
     webviewView.webview.html = getAnimationsView(webviewView.webview, this._extensionUri);
     webviewView.webview.onDidReceiveMessage(this.onDidReceiveMessage);
@@ -125,6 +127,19 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
   public async setOption(key: "showName" | "showCategoryBadge" | "sortByFeature" | "playAll" | "pauseOnHover" | "showTransitions" | "showHover", value: boolean) {
     await this.setState(key, value);
     this.post("UpdateState", { [key]: value });
+    if (key === "sortByFeature") {
+      void vscode.window.showInformationMessage(`Animations sorted ${value ? "by feature" : "alphabetically"}.`);
+    } else {
+      const labels = {
+        showName: "Animation names",
+        showCategoryBadge: "Animation category badges",
+        playAll: "Play all animations",
+        pauseOnHover: "Pause animations on hover",
+        showTransitions: "Animation reduced motion",
+        showHover: "Animation hover",
+      };
+      notifyToggle(labels[key], key === "showTransitions" ? !value : value);
+    }
   }
 
   public togglePlayback(key: "playAll" | "pauseOnHover") {
@@ -137,6 +152,7 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
     await this.setState(key, value);
     await this.setState(other, false);
     this.post("UpdateState", { [key]: value, [other]: false });
+    notifyToggle(key === "showOnlyFavorites" ? "Favorite animations filter" : "Recent animations filter", value);
   }
 
   public async clearCollection(favorites: boolean) {
@@ -182,6 +198,12 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
     for (const [key, value] of Object.entries({ animationSortByFeature: sortByFeature, animationPlayAll: playAll, animationPauseOnHover: pauseOnHover, animationPreferReducedMotion: !showTransitions, animationShowHover: showHover, showOnlyFavoriteAnimations: showOnlyFavorites, showOnlyRecentAnimations: showOnlyRecents })) {
       vscode.commands.executeCommand("setContext", key, value);
     }
+    this.syncTitle();
+  }
+
+  private syncTitle() {
+    const { showOnlyFavorites, showOnlyRecents } = this.state;
+    updateCollectionTitle(this._view, "Animate", showOnlyFavorites, showOnlyRecents);
   }
 
   private getCards() {
