@@ -248,7 +248,7 @@ a:focus-visible,
     }
   }
 
-  .icon-item:is(.favorite, :hover, :focus-within) .fav-btn {
+  .icon-item:is(.favorite, :hover) .fav-btn {
     opacity: 1;
     scale: 1;
   }
