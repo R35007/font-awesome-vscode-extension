@@ -230,6 +230,7 @@ export class IconsView implements vscode.WebviewViewProvider {
     if (key === "favoriteIcons") this._favorites.set(value);
     else this._storage.setValue(key, key === "selectedIcon" ? toIconReference(value) : value);
     if (key === "iconFamily" || key === "iconCategory" || key === "searchText") this.syncFiltersContext();
+    if (key === "showOnlyFavoriteIcons" || key === "showOnlyRecentIcons") vscode.commands.executeCommand("setContext", key, value);
     if (key === "selectedIcon" || key === "iconSize") this._onDidChangeViewState.fire(key);
   }
 
@@ -540,6 +541,9 @@ export class IconsView implements vscode.WebviewViewProvider {
       }
       case Action.COMPARISON_ERROR:
         throw new Error("The context icon is no longer available");
+      case Action.REVEAL_ERROR:
+        vscode.window.showErrorMessage("Could not reveal the icon because it is no longer available.");
+        break;
       case Action.SYNC_COMPARISON: {
         if (!Settings.syncComparison || !this._comparison) break;
         const input = readComparisonInput({ ...data.payload.value, svg: this._comparison.svg, label: this._comparison.label, pauseOnHover: this._comparison.pauseOnHover });
@@ -845,6 +849,12 @@ export class IconsView implements vscode.WebviewViewProvider {
   public async copyContextSnippet(type: string) {
     if (!this._view || !await this._view.webview.postMessage({ type: "CopyIconSnippet", value: type })) {
       vscode.window.showErrorMessage("Could not copy the icon snippet because the icon view is unavailable.");
+    }
+  }
+
+  public async revealContextIcon() {
+    if (!this._view || !await this._view.webview.postMessage({ type: "Reveal" })) {
+      vscode.window.showErrorMessage("Could not reveal the icon because the icon view is unavailable.");
     }
   }
 

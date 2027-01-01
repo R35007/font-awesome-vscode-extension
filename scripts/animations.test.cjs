@@ -462,9 +462,10 @@ if (require.main === module) {
       documentElement: { scrollTo({ top }) { window.scrollY = top; } },
     };
     const classNames = new Set([`icons-list--${mode}`]);
-    const classes = () => ({
-      add: (name) => classNames.add(name), remove: (name) => classNames.delete(name),
-      toggle() {}, contains: (name) => classNames.has(name),
+    const classes = (names = classNames) => ({
+      add: (name) => names.add(name), remove: (name) => names.delete(name),
+      toggle(name, active) { if (active) names.add(name); else names.delete(name); },
+      contains: (name) => names.has(name),
     });
     const list = {
       clientWidth: 360, className: `icons-list icons-list--${mode}`, children: [],
@@ -478,7 +479,7 @@ if (require.main === module) {
       replaceChildren(...cards) { for (const card of this.children) card.parentNode = null; this.children = []; this.append(...cards); },
     };
     const createCard = (id) => ({
-      id, attributes: {}, classList: classes(),
+      id, attributes: {}, style: {}, classList: classes(new Set()),
       setAttribute(key, value) { this.attributes[key] = String(value); },
       getAttribute(key) { return this.attributes[key]; },
       get isConnected() { return this.parentNode === list; },
@@ -527,6 +528,92 @@ if (require.main === module) {
     assert.equal(activity.at(-1), false);
     cards.navigate({ key: "Home", preventDefault() {} }, selected);
     assert.equal(document.activeElement.id, 0);
+    const focused = document.activeElement;
+    for (const id of [60001, 99999, 0]) {
+      assert.equal(cards.reveal(id), true);
+      const revealed = list.children.find((card) => card.id === id);
+      assert(revealed);
+      const rect = revealed.getBoundingClientRect();
+      assert(rect.top >= 0 && rect.bottom <= window.innerHeight, "revealed card must be fully visible");
+      assert.equal(document.activeElement, focused, "Reveal must not change the selection through focus");
+      assert(list.children.length < 300, "Reveal must preserve windowed rendering");
+    }
+    const scrollY = window.scrollY;
+    assert.equal(cards.reveal(-1), false);
+    assert.equal(window.scrollY, scrollY);
+    cards.setCompared(60001);
+    cards.reveal(60001);
+    const compared = list.children.find((card) => card.id === 60001);
+    assert(compared.classList.contains("compared"), "offscreen compared cards must be marked when rendered");
+    cards.setCompared(60002);
+    assert(!compared.classList.contains("compared"), "replacing the comparison must clear the old marker");
+    assert(list.children.find((card) => card.id === 60002).classList.contains("compared"));
+    cards.render([], { animate: false });
+    cards.render(Array.from({ length: 100000 }, (_, id) => id), { animate: false });
+    cards.reveal(60002);
+    assert(list.children.find((card) => card.id === 60002).classList.contains("compared"), "filtering must preserve the compared identity");
+    cards.setCompared(undefined);
+    assert(list.children.every((card) => !card.classList.contains("compared")), "closing must clear the marker");
+  });
+
+  test("Reveal clears filters only for hidden targets in both views and reports removed items", () => {
+    for (const file of ["events.js", "animationsView.js"]) {
+      const source = fs.readFileSync(path.join(root, "media", file), "utf8");
+      const start = source.indexOf('case "Reveal"');
+      const end = source.indexOf(file === "events.js" ? '\n      case "' : '\n    case "', start + 1);
+      const handler = `switch (type) { ${source.slice(start, end)} }`;
+      const icon = { name: "sample", family: "test" };
+      let exists = true;
+      let visible = true;
+      let renders = 0;
+      const changes = [];
+      const messages = [];
+      const context = {
+        type: "Reveal", value: "spin", contextIcon: icon,
+        findIcon: () => exists && icon, findAnimation: () => exists && { id: "spin" },
+        iconKey: ({ name, family }) => `${family}\0${name}`,
+        cardList: { reveal: () => visible },
+        dom: { search: { value: "missing" }, family: { value: "other" }, category: { value: "other" } },
+        setViewState: (key, value) => changes.push([key, value]),
+        setState: (key, value) => changes.push([key, value]),
+        renderCategoryOptions() {},
+        refresh() { renders++; visible = true; },
+        post: (type) => messages.push(type),
+      };
+      vm.runInNewContext(handler, context);
+      assert.equal(changes.length, 0);
+      assert.equal(renders, 0);
+      visible = false;
+      vm.runInNewContext(handler, context);
+      assert.equal(renders, 1);
+      assert.equal(context.dom.search.value, "");
+      assert(changes.some(([key, value]) => key === "searchText" && value === ""));
+      for (const key of file === "events.js" ? ["showOnlyFavoriteIcons", "showOnlyRecentIcons"] : ["showOnlyFavorites", "showOnlyRecents"]) {
+        assert(changes.some(([changed, value]) => changed === key && value === false));
+      }
+      assert.equal(messages.length, 0);
+      exists = false;
+      vm.runInNewContext(handler, context);
+      assert.deepEqual(messages, ["REVEAL_ERROR"]);
+      assert.equal(renders, 1, "removed items must not reset filters");
+    }
+  });
+
+  test("animation Reveal forwards the preview identity and reports unavailable previews or removed animations", async () => {
+    const { view, errors } = fixture();
+    const posted = [];
+    view._view = { webview: { postMessage: async (message) => { posted.push(message); return true; } } };
+    await view.reveal("spin");
+    assert.equal(posted[0].type, "Reveal");
+    assert.equal(posted[0].value, "spin");
+    await view.onDidReceiveMessage({ type: "REVEAL_ERROR" });
+    assert.match(errors[0], /no longer available/);
+    await view.reveal(undefined);
+    assert.match(errors[1], /preview is unavailable/);
+    assert.equal(posted.length, 1);
+    view._view = undefined;
+    await view.reveal("spin");
+    assert.match(errors[2], /preview is unavailable/);
   });
 
   test("search reserves most of the row before showing optional buttons", () => {
@@ -1167,7 +1254,8 @@ if (require.main === module) {
     });
     const messages = [];
     const currentPreview = { size: 60, inverted: false, animationId: "spin", animationLabel: "Spin", previewCss: "spin preview", previewSpace: 2 };
-    const comparison = output.exports.createComparison((type, payload) => messages.push({ type, payload }), () => 60, () => currentPreview);
+    const comparisonChanges = [];
+    const comparison = output.exports.createComparison((type, payload) => messages.push({ type, payload }), () => 60, () => currentPreview, (value) => comparisonChanges.push(value));
     comparison.show({ svg, label: "Pinned", size: 150, inverted: true, pauseOnHover: false, previewSpace: 1.45, previewCss: "" });
     assert.equal(parseFloat(group.style.values["--comparison-pinned-size"]), 44);
     assert.equal(parseFloat(group.style.values["--comparison-current-size"]), 17.6);
@@ -1222,6 +1310,7 @@ if (require.main === module) {
     assert.equal(messages[1].payload.value, null);
     assert.equal(preview.hidden, true);
     assert.equal(fallback.focused, true);
+    assert.equal(comparisonChanges.at(-1), undefined, "closing must notify the card list to clear its marker");
 
     reduced = false;
     const snapshot = { svg, label: "Pinned", size: 60, inverted: false, pauseOnHover: false, previewSpace: 1.45, previewCss: "" };
@@ -1231,6 +1320,7 @@ if (require.main === module) {
     assert.equal(preview.hidden, false);
     assert.equal(close.disabled, true);
     comparison.show({ ...snapshot, label: "Replacement" });
+    assert.equal(comparisonChanges.at(-1).label, "Replacement", "replacing must notify the card list");
     finishAnimation();
     await Promise.resolve();
     assert.equal(preview.hidden, false);

@@ -381,6 +381,28 @@ a:focus-visible,
     color: var(--vscode-menu-selectionForeground);
   }
 
+  /* Matches the Compare preview. The tint is an image, so it stays over the hover, selected and inverted colors. */
+  .icon-item.compared {
+    outline: 2px dashed var(--vscode-focusBorder, currentColor);
+    outline-offset: -2px;
+    background-image: linear-gradient(color-mix(in srgb, var(--vscode-focusBorder, currentColor) 22%, transparent) 0 100%);
+  }
+
+  /* Only the labelled grids have room for the badge. */
+  &:is(.icons-list--compact, .icons-list--roomy):not(.icons-list--icon-only) .icon-item.compared::after {
+    content: "Compare";
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    padding: 2px 4px;
+    border-radius: 3px;
+    background: var(--vscode-badge-background, var(--vscode-menu-background));
+    color: var(--vscode-badge-foreground, var(--vscode-menu-foreground));
+    font-size: 0.7rem;
+    line-height: 1;
+    pointer-events: none;
+  }
+
   /* Pressed like a button: the card sinks a little and its content shrinks. The favorite star keeps its own press. */
   @media (prefers-reduced-motion: no-preference) {
 

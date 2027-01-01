@@ -5,6 +5,7 @@ export const ANIMATIONS_VIEW = "font-awesome.animations-view";
 export enum Commands {
     SAVE_ICON = "font-awesome.saveIcon",
     SELECT_FOR_COMPARE = "font-awesome.selectForCompare",
+    REVEAL = "font-awesome.reveal",
     TOGGLE_SYNC_COMPARISON = "font-awesome.toggleSyncComparison",
     DISABLE_SYNC_COMPARISON = "font-awesome.disableSyncComparison",
     ENABLE_MCP_ICON_TOOLS = "font-awesome.enableMcpIconTools",
@@ -97,6 +98,7 @@ export enum Action {
     SET_COMPARISON = "SET_COMPARISON",
     SYNC_COMPARISON = "SYNC_COMPARISON",
     COMPARISON_ERROR = "COMPARISON_ERROR",
+    REVEAL_ERROR = "REVEAL_ERROR",
     STATUS_ACTION = "STATUS_ACTION",
 }
 

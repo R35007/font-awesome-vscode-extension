@@ -19,7 +19,7 @@ const comparison = createComparison(post, () => viewState.iconSize, () => ({
   animationLabel: selectedAnimation()?.label,
   snippetAnimation: selectedAnimation()?.id !== "none" && selectedAnimation()
     ? { className: selectedAnimation().className, faClass: selectedAnimation().faClass } : undefined,
-}));
+}), (snapshot) => cardList.setCompared(snapshot?.icon ? iconKey(snapshot.icon) : undefined));
 document.documentElement.classList.toggle("icon-pause-on-hover", !!viewState.pauseOnHover);
 let syncPreviewTitles = () => {};
 
@@ -337,6 +337,25 @@ const bindExtensionMessages = () => {
       case "CopyIconSnippet":
         post("COPY", { selectedIcon: contextIcon, copyType: value });
         break;
+      case "Reveal": {
+        const icon = contextIcon && findIcon(contextIcon.name, contextIcon.family);
+        if (!icon) {
+          post("REVEAL_ERROR");
+          break;
+        }
+        if (cardList.reveal(iconKey(icon))) break;
+        setViewState("iconFamily", "all");
+        setViewState("iconCategory", "all");
+        setViewState("searchText", "");
+        setViewState("showOnlyFavoriteIcons", false);
+        setViewState("showOnlyRecentIcons", false);
+        dom.search.value = "";
+        dom.family.value = "all";
+        renderCategoryOptions();
+        refresh(false);
+        if (!cardList.reveal(iconKey(icon))) post("REVEAL_ERROR");
+        break;
+      }
       case "SelectForCompare": {
         const icon = contextIcon;
         if (!icon) {

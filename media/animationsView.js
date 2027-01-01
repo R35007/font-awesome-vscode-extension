@@ -56,7 +56,7 @@ let contextPress = false;
 const comparison = createComparison(post, () => state.iconSize, () => ({
   size: state.iconSize,
   inverted: state.isInverted,
-}));
+}), (snapshot) => cardList.setCompared(snapshot?.animationDetails?.id));
 
 const setState = (key, value) => {
   state[key] = value;
@@ -138,7 +138,7 @@ const showSelected = () => {
   const animation = selected();
   setSvg(dom.image, state.useSelectedIcon && selectedIcon?.svg || animation?.icon);
   dom.image.dataset.animation = animation?.id ?? "";
-  dom.image.dataset.vscodeContext = JSON.stringify({ webviewSection: "animation", animationId: animation?.id, preventDefaultContextMenuItems: true });
+  dom.image.dataset.vscodeContext = JSON.stringify({ webviewSection: "animation", animationId: animation?.id, previewIcon: !!animation, preventDefaultContextMenuItems: true });
   dom.image.style.setProperty("--icon-animation-space", animation?.previewSpace ?? 1.45);
   dom.image.classList.toggle("selected-icon-image--inverted", state.isInverted);
 };
@@ -404,7 +404,7 @@ comparisonIcon.addEventListener("contextmenu", tips.hideTip);
 const showComparison = (value) => {
   comparison.show(value);
   comparisonIcon.dataset.vscodeContext = JSON.stringify({
-    webviewSection: "animation", animationId: value?.animationDetails?.id, preventDefaultContextMenuItems: true,
+    webviewSection: "animation", animationId: value?.animationDetails?.id, previewIcon: !!value?.animationDetails, preventDefaultContextMenuItems: true,
   });
   syncPreviewTitles();
 };
@@ -523,6 +523,21 @@ window.addEventListener("message", ({ data }) => {
       });
       break;
     }
+    case "Reveal":
+      if (!findAnimation(value)) {
+        post("REVEAL_ERROR");
+        break;
+      }
+      if (cardList.reveal(value)) break;
+      setState("searchText", "");
+      setState("category", "all");
+      setState("showOnlyFavorites", false);
+      setState("showOnlyRecents", false);
+      dom.search.value = "";
+      dom.category.value = "all";
+      refresh(false, { animate: false });
+      if (!cardList.reveal(value)) post("REVEAL_ERROR");
+      break;
     case "SetComparison":
       showComparison(value);
       comparison.sync();

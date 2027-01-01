@@ -57,6 +57,8 @@ export async function activate(context: vscode.ExtensionContext) {
         vscode.commands.registerCommand(Commands.EDIT_ANIMATION, (card: AnimationContext) => animations.edit(card?.animationId)),
         vscode.commands.registerCommand(Commands.SELECT_FOR_COMPARE, (card: AnimationContext) =>
             card?.webviewSection === "animation" ? animationsView.compare(card.animationId) : iconsView.compareContextIcon()),
+        vscode.commands.registerCommand(Commands.REVEAL, (card: AnimationContext) =>
+            card?.webviewSection === "animation" ? animationsView.reveal(card.animationId) : iconsView.revealContextIcon()),
         vscode.commands.registerCommand(Commands.CLEAR_ANIMATION_FILTERS, () => animationsView.clearFilters()),
         vscode.commands.registerCommand(Commands.SHOW_ANIMATION_NAME, () => animationsView.setOption("showName", true)),
         vscode.commands.registerCommand(Commands.HIDE_ANIMATION_NAME, () => animationsView.setOption("showName", false)),

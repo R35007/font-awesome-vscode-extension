@@ -325,6 +325,11 @@
         "category": "Font Awesome"
       },
       {
+        "command": "font-awesome.reveal",
+        "title": "Reveal",
+        "category": "Font Awesome"
+      },
+      {
         "command": "font-awesome.toggleSyncComparison",
         "title": "⠀⠀Sync Comparison",
         "category": "Font Awesome"
@@ -919,6 +924,16 @@
         }
       ],
       "webview/context": [
+        {
+          "command": "font-awesome.reveal",
+          "when": "webviewId == 'font-awesome.icons-view' && webviewSection == 'icon' && previewIcon",
+          "group": "1_save@3"
+        },
+        {
+          "command": "font-awesome.reveal",
+          "when": "webviewId == 'font-awesome.animations-view' && webviewSection == 'animation' && previewIcon",
+          "group": "1_save@3"
+        },
         {
           "command": "font-awesome.saveIcon",
           "when": "webviewId == 'font-awesome.icons-view' && webviewSection == 'icon'",

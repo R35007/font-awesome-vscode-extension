@@ -58,7 +58,7 @@ export const updateSliderFill = () => {
 // ---------- Selected icon ----------
 
 export const setIconContext = (element, icon, comparisonCard = false) => {
-  const context = { webviewSection: "icon", comparisonCard, preventDefaultContextMenuItems: true };
+  const context = { webviewSection: "icon", comparisonCard, previewIcon: !comparisonCard && !!icon, preventDefaultContextMenuItems: true };
   for (const { value } of dom.snippetType.options) {
     context[`hasIconSnippet_${value}`] = !!icon && hasSnippet(icon, value);
   }

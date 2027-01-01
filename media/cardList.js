@@ -60,6 +60,12 @@ export const createCardList = ({ list, keyOf, createCard, updateCard, tooltip, o
   );
   let selectedCard = null;
   let tabStopCard = null;
+  let comparedKey;
+
+  const setCompared = (key) => {
+    comparedKey = key;
+    for (const [cardKey, card] of cards) card.classList.toggle("compared", cardKey === key);
+  };
 
   const setCardTabStop = (card, active) => {
     card.tabIndex = active ? 0 : -1;
@@ -86,6 +92,7 @@ export const createCardList = ({ list, keyOf, createCard, updateCard, tooltip, o
       cards.set(key, card);
     }
     const selected = updateCard(card, item);
+    card.classList.toggle("compared", key === comparedKey);
     // Cached cards may still carry the tab stop from an earlier render.
     setCardTabStop(card, false);
     card.classList.toggle("selected", selected);
@@ -650,9 +657,41 @@ export const createCardList = ({ list, keyOf, createCard, updateCard, tooltip, o
     }
   };
 
+  /** Reveals an item without changing selection, including cards outside the rendered window. */
+  const reveal = (key) => {
+    pendingTransitionUpdate?.();
+    activeTransition?.skipTransition();
+    cancelLayoutAnimations();
+    syncLayout();
+    const index = queue.findIndex((item) => keyOf(item) === key);
+    if (index < 0) return false;
+    tooltip.hide();
+    if (virtual) {
+      document.documentElement.scrollTo({
+        top: listTop() + rowOffset(Math.floor(index / cols)) - viewportTop(),
+        behavior: "instant",
+      });
+      renderWindow(true);
+    } else if (index >= cursor) {
+      appendChunk(index - cursor + CHUNK_SIZE);
+    }
+    const card = list.children[virtual ? index - rangeStart : index];
+    const rect = card.getBoundingClientRect();
+    const top = viewportTop();
+    window.scrollBy({
+      top: rect.top - top - Math.max(0, (window.innerHeight - top - rect.height) / 2),
+      behavior: "instant",
+    });
+    if (virtual) renderWindow();
+    rememberLayoutAnchor();
+    return true;
+  };
+
   return {
     list,
     render,
+    reveal,
+    setCompared,
     syncLayout,
     resizeIcons,
     captureLayoutAnchor,

@@ -103,6 +103,12 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
     this.post("ToggleSyncComparison", value);
   }
 
+  public async reveal(id: string | undefined) {
+    if (!id || !this._view || !await this._view.webview.postMessage({ type: "Reveal", value: id })) {
+      vscode.window.showErrorMessage("Could not reveal the animation because its preview is unavailable.");
+    }
+  }
+
   /** The controls of the view, with what the playback mode adds to the copied CSS. */
   private get cssControls(): AnimationControls {
     const { controls, pauseOnHover } = this.state;
@@ -238,6 +244,9 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
         }
         case Action.COMPARISON_ERROR:
           throw new Error("The context animation is no longer available");
+        case Action.REVEAL_ERROR:
+          vscode.window.showErrorMessage("Could not reveal the animation because it is no longer available.");
+          break;
         case Action.SYNC_COMPARISON: {
           if (!Settings.syncComparison || !this._comparison) break;
           const input = readComparisonInput({ ...data.payload.value, svg: this._comparison.svg, label: this._comparison.label, pauseOnHover: this._comparison.pauseOnHover, animationId: "none" });

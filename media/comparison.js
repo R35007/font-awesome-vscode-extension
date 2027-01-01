@@ -1,7 +1,7 @@
 import { setSvg } from "./sanitize.js";
 import { reducedMotion } from "./motion.js";
 
-export const createComparison = (post, currentSize, currentPreview) => {
+export const createComparison = (post, currentSize, currentPreview, onChange) => {
   const group = document.getElementById("preview-group");
   const header = group.closest(".icon-header");
   const preview = document.getElementById("comparison-preview");
@@ -58,6 +58,7 @@ export const createComparison = (post, currentSize, currentPreview) => {
     }
     const previous = snapshot;
     snapshot = value;
+    onChange?.(value);
     header.classList.toggle("has-comparison", !!value);
     current.setAttribute("aria-label", value ? `Current: ${currentLabel}` : currentLabel);
     preview.hidden = !value;
