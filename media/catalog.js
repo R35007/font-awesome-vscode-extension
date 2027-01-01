@@ -1,6 +1,6 @@
 import { icons, viewState, catalogReady, markCatalogReady, setIcons, setViewState, prepareIcon, clearSvgCache, iconKey } from "./state.js";
 import { rebuildIndex, findIconByKey } from "./filter.js";
-import { refresh, renderFamilyOptions, normalizeFilters, renderCategoryOptions, showSelected } from "./render.js";
+import { refresh, renderFamilyOptions, normalizeFilters, renderCategoryOptions, showSelected, cardList } from "./render.js";
 import { stopLoader } from "./loader.js";
 
 // The extension sends a change of the icons in a few messages (begin, chunks, end) instead of loading the whole page again.
@@ -24,6 +24,7 @@ export const endCatalogUpdate = ({ revision }) => {
   try {
     // The files of a family that changed may have changed too.
     if (removeFamilies.size) clearSvgCache();
+    cardList.clearCache();
     setIcons([...icons.filter((icon) => !removeFamilies.has(icon.family)), ...added]);
     rebuildIndex();
     renderFamilyOptions();

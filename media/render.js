@@ -60,8 +60,9 @@ export const updateSliderFill = () => {
 
 export const setIconContext = (element, icon, comparisonCard = false) => {
   const context = { webviewSection: "icon", comparisonCard, previewIcon: !comparisonCard && !!icon, preventDefaultContextMenuItems: true };
+  const source = icon && { ...icon, svg: peekSvg(icon) ?? "" };
   for (const { value } of dom.snippetType.options) {
-    context[`hasIconSnippet_${value}`] = !!icon && hasSnippet(icon, value);
+    context[`hasIconSnippet_${value}`] = !!source && hasSnippet(source, value);
   }
   element.dataset.vscodeContext = JSON.stringify(context);
 };
@@ -92,7 +93,10 @@ export const showSelected = (animate = false) => {
 
   setIconContext(dom.image, icon);
   const updateImage = (svg) => {
-    if (revision === previewRevision) setSvg(dom.image, svg);
+    if (revision === previewRevision) {
+      setSvg(dom.image, svg);
+      setIconContext(dom.image, { ...icon, svg });
+    }
   };
 
   previewTransition?.skipTransition();
@@ -226,6 +230,7 @@ const createCard = (icon) => {
     loadSvg(icon).then((loaded) => {
       setSvg(image, loaded);
       image.classList.replace("icon--loading", "icon--reveal");
+      setIconContext(card, { ...icon, svg: loaded }, true);
     });
   }
   setIconContext(card, icon, true);
@@ -236,6 +241,7 @@ const updateCard = (card, icon) => {
   // Reinserted cached cards must not replay the loading reveal inside a view-transition snapshot.
   card.firstElementChild.classList.remove("icon--reveal");
   const key = iconKey(icon);
+  setIconContext(card, icon, true);
   updateCardTitle(card);
   renderFavorite(card, icon.label, favoriteKeys.has(key));
   return key === iconKey(viewState.selectedIcon);

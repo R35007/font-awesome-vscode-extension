@@ -48,6 +48,84 @@ function filterFixture(overrides = {}) {
   return { icons, viewState, filter, names, setRandom: (value) => { random = value; } };
 }
 
+test("icon context copy options follow the available snippets as SVGs load", () => {
+  const { getSnippet, hasSnippet, SNIPPET_TYPES } = fixture().load("src\\iconSnippets.ts");
+  const source = fs.readFileSync(path.join(root, "media", "render.js"), "utf8");
+  const code = source.slice(source.indexOf("export const setIconContext"), source.indexOf("let previewTransition"));
+  const svgs = new Map();
+  const context = {
+    dom: { snippetType: { options: SNIPPET_TYPES.map((value) => ({ value })) } },
+    peekSvg: (icon) => icon.svg ?? svgs.get(icon.name),
+    hasSnippet,
+  };
+  vm.createContext(context);
+  vm.runInContext(code.replace("export const setIconContext", "globalThis.setIconContext"), context);
+  const card = { dataset: {} };
+  const icon = { name: "sample", family: "custom", class: "custom-icon" };
+  const menu = () => JSON.parse(card.dataset.vscodeContext);
+
+  context.setIconContext(card, icon, true);
+  assert.equal(menu().hasIconSnippet_name, true);
+  assert.equal(menu().hasIconSnippet_class, true);
+  assert.equal(menu().hasIconSnippet_svg, false);
+  assert.equal(menu().hasIconSnippet_vue, false);
+  assert.equal(menu().comparisonCard, true);
+
+  svgs.set(icon.name, "<svg></svg>");
+  context.setIconContext(card, icon, true);
+  for (const type of SNIPPET_TYPES) {
+    assert.equal(menu()[`hasIconSnippet_${type}`], !!getSnippet({ ...icon, svg: svgs.get(icon.name) }, type), type);
+  }
+  context.setIconContext(card, { name: "other", family: "Font Awesome 7 - solid", svg: "" });
+  assert.equal(menu().hasIconSnippet_vue, true);
+  assert.equal(menu().hasIconSnippet_svg, false);
+  assert.equal(menu().hasIconSnippet_html, true);
+  assert.equal(menu().previewIcon, true);
+  context.setIconContext(card, null);
+  assert(SNIPPET_TYPES.every((type) => !menu()[`hasIconSnippet_${type}`]));
+});
+
+test("each icon copy menu entry is gated by its matching context flag", () => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+  const { SNIPPET_TYPES } = fixture().load("src\\iconSnippets.ts");
+  const entries = manifest.contributes.menus["webview/context"];
+  for (const type of SNIPPET_TYPES) {
+    const item = entries.find(({ command }) => command === `font-awesome.copyIconSnippet.${type}`);
+    assert(item);
+    assert.match(item.when, new RegExp(`\\bhasIconSnippet_${type}\\b`));
+  }
+});
+
+test("selected preview updates copy availability only for the latest SVG request", async () => {
+  const source = fs.readFileSync(path.join(root, "media", "render.js"), "utf8");
+  const code = source.slice(source.indexOf("let previewTransition"), source.indexOf("// ---------- Favorites"));
+  const pending = new Map();
+  const contexts = [];
+  const image = { dataset: {}, classList: { remove() {} } };
+  const state = { selectedIcon: { name: "first" } };
+  const globals = {
+    viewState: state, dom: { image }, badges: { show() {} },
+    document: { addEventListener() {} },
+    setIconContext: (_, icon) => contexts.push(icon),
+    peekSvg: () => undefined,
+    loadSvg: (icon) => new Promise((resolve) => pending.set(icon.name, resolve)),
+    setSvg: (_, svg) => { image.svg = svg; },
+  };
+  vm.createContext(globals);
+  vm.runInContext(code.replace("export const showSelected", "globalThis.showSelected"), globals);
+  globals.showSelected();
+  state.selectedIcon = { name: "second" };
+  globals.showSelected();
+  pending.get("first")("<svg id='first'></svg>");
+  await Promise.resolve();
+  assert.equal(image.svg, undefined);
+  pending.get("second")("<svg id='second'></svg>");
+  await Promise.resolve();
+  assert.equal(image.svg, "<svg id='second'></svg>");
+  assert.equal(contexts.at(-1).name, "second");
+  assert.equal(contexts.at(-1).svg, image.svg);
+});
+
 test("random order is cached between renders and changes on shuffle and catalog reload", () => {
   const f = filterFixture();
   const first = f.names();

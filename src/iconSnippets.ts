@@ -304,6 +304,6 @@ export const hasSnippet = (icon: SnippetSource, type: SnippetType): boolean => {
     case "react":
       return true;
     case "vue":
-      return !!getClass(icon) || !!getProfile(icon.family).prefix;
+      return !!getVue(icon);
   }
 };

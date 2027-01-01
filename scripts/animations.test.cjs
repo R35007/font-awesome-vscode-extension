@@ -384,6 +384,7 @@ if (require.main === module) {
     let empty;
     let renderCount = 0;
     let stopped = 0;
+    let cacheClears = 0;
     const icon = { name: "sample", family: "test", label: "Sample" };
     const state = {
       icons: [],
@@ -408,6 +409,7 @@ if (require.main === module) {
     const render = {
       refresh: context.refresh, showSelected() {},
       renderFamilyOptions() {}, normalizeFilters() {}, renderCategoryOptions() {},
+      cardList: { clearCache: () => cacheClears++ },
     };
     const filter = { rebuildIndex() {}, findIconByKey: () => icon };
     const output = { exports: {} };
@@ -425,6 +427,7 @@ if (require.main === module) {
     results = [icon];
     output.exports.endCatalogUpdate({ revision: 1 });
     assert.equal(renderCount, 1);
+    assert.equal(cacheClears, 1);
     assert.equal(empty, false);
     assert.equal(stopped, 1);
     results = [];
@@ -437,6 +440,7 @@ if (require.main === module) {
     const source = fs.readFileSync(path.join(root, "media", "render.js"), "utf8");
     const code = source.slice(source.indexOf("const createCard = (icon)"), source.indexOf("export const cardList"));
     let resolveSvg;
+    const contexts = [];
     const classes = new Set();
     const handlers = {};
     const image = {
@@ -451,7 +455,7 @@ if (require.main === module) {
       document: { createElement: () => card }, favoriteMarkup: "", recentMarkup: "",
       peekSvg: () => undefined, loadSvg: () => new Promise((resolve) => { resolveSvg = resolve; }),
       setSvg(element, markup) { element.svg = markup; },
-      setIconContext() {}, iconKey: (icon) => icon.name,
+      setIconContext: (element, icon, comparisonCard) => contexts.push({ element, icon, comparisonCard }), iconKey: (icon) => icon.name,
       updateCardTitle() {}, renderFavorite() {}, favoriteKeys: new Set(), viewState: { selectedIcon: { name: "sample" } },
     };
     vm.createContext(context);
@@ -462,6 +466,8 @@ if (require.main === module) {
     resolveSvg(svg);
     await Promise.resolve();
     assert.equal(image.svg, svg);
+    assert.equal(contexts.at(-1).icon.svg, svg);
+    assert.equal(contexts.at(-1).comparisonCard, true);
     assert(classes.has("icon--reveal"));
     handlers.animationend({ target: image, animationName: "icon-reveal" });
     assert(!classes.has("icon--reveal"));
