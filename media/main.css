@@ -80,7 +80,7 @@ a:focus-visible,
 
 /* The ring hardly shows on a filled button, so such a button also gets a line of its text color inside the ring. */
 :is(.invert-bg-btn, .icon-options-toggle, .match-whole-word-btn[aria-pressed="true"], .combo-trigger:is(.icon-animation, .preview-mode, .view-select),
-  .segmented button[aria-pressed="true"], .scroll-to-top, .empty-state-action):focus-visible {
+  .segmented button[aria-pressed="true"], .empty-state-action):focus-visible {
   box-shadow: inset 0 0 0 2px var(--vscode-button-foreground);
 }
 
@@ -377,7 +377,7 @@ a:focus-visible,
   }
 
   &.icons-list--inverted .icon-item {
-    background: var(--vscode-menu-foreground);
+    background: rgb(from var(--vscode-menu-foreground) r g b / 0.8);
     color: var(--vscode-menu-background);
   }
 
@@ -1593,13 +1593,18 @@ input[type="range"] {
   padding: 0 0.6rem;
   border: 1px solid var(--vscode-contrastBorder, var(--vscode-button-border, transparent));
   border-radius: 3px;
-  background: var(--vscode-button-background);
-  color: var(--vscode-button-foreground);
+  background: rgb(from var(--vscode-menu-selectionBackground) r g b / 1);
+  color: var(--vscode-menu-selectionForeground);
   font-size: 0.8rem;
   box-shadow: 0 2px 6px #0000004d;
 
-  &:hover {
-    background: var(--vscode-button-hoverBackground);
+  /* Needs @supports: an unknown function next to var() would not fall back to the color above. */
+  @supports (color: contrast-color(red)) {
+    color: contrast-color(rgb(from var(--vscode-menu-selectionBackground) r g b / 1));
+  }
+
+  &:focus-visible {
+    box-shadow: inset 0 0 0 2px currentColor;
   }
 
   svg {
