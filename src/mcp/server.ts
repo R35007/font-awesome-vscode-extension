@@ -1,11 +1,12 @@
 /**
- * MCP server (stdio) that lets an LLM look up icon snippets. It is started by VS Code through the extension's MCP server definition.
+ * MCP server (stdio) that lets an LLM look up icon and animation snippets. It is started by VS Code through the extension's MCP server definition.
  * Usage: node server.js --icons-dir <icons folder> --state-file <mcp-state.json>
  */
 import * as fs from "fs";
 import * as path from "path";
-import { ALL, IconCatalog, PAGE_SIZE, SNIPPET_TYPES, SearchResult, SnippetType } from "./catalog";
+import { ALL, IconCatalog, PAGE_SIZE, SNIPPET_TYPES, SnippetType } from "./catalog";
 import { GALLERY_HTML, GALLERY_MIME_TYPE, GALLERY_URI } from "./gallery";
+import { readAnimations } from "./animations";
 
 // The icon is the extension logo (`images/logo.png`) embedded as a data URI, so clients need no file access.
 function loadServerIcons(): { src: string; mimeType: string; sizes: string[] }[] {
@@ -43,27 +44,40 @@ const STATE_CHANGE_DELAY_MS = 150;
 const TOOL_SEARCH = "fa_search_icons";
 const TOOL_LIST = "fa_list_icon_families_and_categories";
 const TOOL_SHOW = "fa_show_icons";
-const DEFAULT_SHOW = 6;
-const MAX_SHOW = 48;
+const TOOL_ANIMATIONS = "fa_search_animations";
+const TOOL_GET_ICONS = "fa_get_icons";
+const TOOL_GET_ANIMATIONS = "fa_get_animations";
 const PROMPT_FIND = "fa_find_icon";
-const INSTRUCTIONS = [
-  "Font Awesome Icons gives you the real icons of the user's Font Awesome extension catalog (Font Awesome plus Ant Design, Bootstrap, Lucide, Material, Heroicons, Tabler and many more icon sets) as ready-to-use code.",
-  "",
-  "WHEN: Whenever the user asks for an icon, or when you build or edit a page, component or UI that needs icons (buttons, navigation, cards, empty states, status indicators and so on), get the icon from these tools. Do not invent icon names, hand-write SVG paths or guess the component name of an icon library.",
-  "",
-  "HOW:",
-  `1. Call ${TOOL_SEARCH} with just \`name\` (the concept as a short word, for example "heart", "arrow-down" or "user circle"). Leave \`category\` out or set it to \`all\` (the default): that searches every category of the chosen families. Pass a real category only when the user asked for that specific category, and \`family\` only when the user asked for a specific icon set. A guessed filter only hides results. If nothing is found, retry with a synonym or a shorter word, never give up after one call.`,
-  `2. Set \`snippetType\` to the code you need. Call ${TOOL_LIST} only when you must choose a specific icon set or category.`,
-  `3. When the user wants to SEE icons (words like "show", "see", "preview", "how does it look", "what icons are there"), call ${TOOL_SHOW} instead: it renders the icons visually in the chat. Start with the default (${DEFAULT_SHOW} icons); when the user asks for more, call it again with \`offset\` set to the number already shown, or raise \`limit\` (up to ${MAX_SHOW}) if they ask for a specific amount. Do not paste their SVG code in that case; mention the names and families, and call ${TOOL_SEARCH} once the user picks one and needs the code.`,
-  "4. Pick the best match and use its snippet exactly as returned; never write an icon yourself. If the tools return nothing after several tries, say so instead of making one up.",
-  "",
-  "SNIPPET TYPE: svg (default) for inline markup; react, tsx or jsx in React projects; vue in Vue projects; html for plain HTML; class for icon-font class names; unicode for the glyph code point; base64 for an SVG data URI (CSS or img src); name for the icon name only. Match the project you are working in.",
-  "",
-  "TIPS:",
-  "- When a page needs several icons, search each one, then prefer icons of one family so they look consistent; pass that family to later searches.",
-  "- A call returns at most 5 icons and says how many more matched. Use `offset` to read the next page, or add a more specific `name`.",
-  "- Icon families the user has disabled are never returned; do not use icons from anywhere else.",
-  `- The ${PROMPT_FIND} prompt and the fontawesome-icons:// resources are for the user to browse icons; use the tools yourself.`,
+interface EnabledTools {
+  icons: boolean;
+  animations: boolean;
+}
+
+const instructionsFor = (enabled: EnabledTools) => [
+  ...(enabled.icons ? [
+    "Font Awesome Icons gives you the real icons of the user's Font Awesome extension catalog (Font Awesome plus Ant Design, Bootstrap, Lucide, Material, Heroicons, Tabler and many more icon sets) as ready-to-use code.",
+    "",
+    "WHEN: Whenever the user asks for an icon, or when you build or edit a page, component or UI that needs icons (buttons, navigation, cards, empty states, status indicators and so on), get the icon from these tools. Do not invent icon names, hand-write SVG paths or guess the component name of an icon library.",
+    "",
+    "HOW:",
+    `1. ALWAYS discover available icon names with ${TOOL_SEARCH} using the user's query or keywords before retrieving or displaying icons, unless the same discovery results are already available in this conversation. It returns names, families and metadata, not snippets. Leave family and category as all unless explicitly requested. If no matches, try a synonym or shorter query.`,
+    `2. Select exact names and families from discovery, then call ${TOOL_GET_ICONS} with those names and the required snippetType. Batch selections in items. Never pass a guessed name, partial query, or keyword to a get tool or the app.`,
+    `3. For a visual request, after discovery and snippet retrieval, call ${TOOL_SHOW} exactly ONCE per user request with all selected exact names and families in items, plus the verified animation ids if explicitly requested. There is no icon-count cap. Do not make separate app calls for different icon types or animations; do not paste SVG code.`,
+    "4. Pick the best match and use its snippet exactly as returned; never write an icon yourself. If the tools return nothing after several tries, say so instead of making one up.",
+    "",
+    "SNIPPET TYPE: svg (default) for inline markup; react, tsx or jsx in React projects; vue in Vue projects; html for plain HTML; class for icon-font class names; unicode for the glyph code point; base64 for an SVG data URI (CSS or img src); name for the icon name only. Match the project you are working in.",
+    "",
+    "TIPS:",
+    "- Reuse already fetched discovery and snippet results for the same icon name, family and snippet type. Do not repeat an identical tool call; results are static for the current catalog. Fetch again only if the user changes the catalog or asks for a different snippet type.",
+    `- ${TOOL_SEARCH} returns at most 5 icons; ${TOOL_SHOW} can display any requested number in one gallery.`,
+    "- Icon families the user has disabled are never returned; do not use icons from anywhere else.",
+    `- The ${PROMPT_FIND} prompt and the fontawesome-icons:// resources are for the user to browse icons; use the tools yourself.`,
+  ] : []),
+  ...(enabled.animations ? [
+    `ALWAYS discover available animations with ${TOOL_ANIMATIONS} by query or keywords first, unless results already exist in this conversation. Search returns exact ids, labels and metadata, not CSS. Then call ${TOOL_GET_ANIMATIONS} with exact ids from discovery to get CSS and class names. Use the returned CSS and class together; never guess an animation id.`,
+    "Reuse existing results for the same animation id or search query. Do not make another identical tool call when those results are already fetched; results are static for the current catalog, unless the user changes it.",
+    ...(enabled.icons ? [`Only animate previews when explicitly requested. After icon and animation discovery and snippet retrieval, call ${TOOL_SHOW} once with all exact icon names, families and animation ids in items; do not make separate gallery calls.`] : []),
+  ] : []),
 ].join("\n");
 const CAPABILITIES = { tools: { listChanged: true }, resources: {}, prompts: {}, completions: {} };
 
@@ -87,6 +101,15 @@ const getArgument = (flag: string) => {
 
 const iconsFolder = getArgument("--icons-dir") ?? path.join(__dirname, "..", "..", "icons");
 const stateFile = getArgument("--state-file") ?? path.join(__dirname, "mcp-state.json");
+const readEnabledTools = async (): Promise<EnabledTools> => {
+  const state: { enabledTools?: unknown } = JSON.parse(await fs.promises.readFile(stateFile, "utf8"));
+  if (!state || typeof state !== "object") throw new Error("The MCP state is invalid.");
+  const enabled = state.enabledTools;
+  if (!enabled || typeof enabled !== "object" || !("icons" in enabled) || !("animations" in enabled) || typeof enabled.icons !== "boolean" || typeof enabled.animations !== "boolean") {
+    throw new Error("The MCP tool settings are invalid.");
+  }
+  return { icons: enabled.icons, animations: enabled.animations };
+};
 const catalog = new IconCatalog(iconsFolder, stateFile, path.join(path.dirname(stateFile), "mcp-icons-index.json"));
 // Start building the index right away, so the first request does not have to wait for it.
 void catalog.getEnabledView().catch((error) => console.error(error));
@@ -122,19 +145,22 @@ const CATEGORY_PROPERTY = {
 const NAME_PROPERTY = {
   type: "string",
   minLength: 1,
-  description: "The icon name, or a part of it, for example `home`, `arrow-down` or `user circle`. Case, dashes and spaces are ignored. Only the icon name and label are searched, not keywords. Names are not listed here because there are tens of thousands.",
+  description: "Search query: icon name, label, category or keywords, for example home or user circle. Case, dashes and spaces are ignored.",
 };
+const EXACT_NAME_PROPERTY = { type: "string", minLength: 1, description: `Exact icon name returned by ${TOOL_SEARCH}, not a query or keyword.` };
+const EXACT_FAMILY_PROPERTY = { type: "string", minLength: 1, description: `Exact icon family returned by ${TOOL_SEARCH}. Required to distinguish names shared by different sets.` };
+const ANIMATION_PROPERTY = { type: ["string", "null"], description: `Exact animation id returned by ${TOOL_ANIMATIONS}. Omit, null or empty for a static preview.` };
+const SNIPPET_PROPERTY = { type: "string", enum: [...SNIPPET_TYPES], default: "svg", description: SNIPPET_TYPES.map((type) => `${type}: ${SNIPPET_DESCRIPTIONS[type]}`).join("; ") };
 
-const toolDefinitions = () => [
+const toolDefinitions = (enabled: EnabledTools) => [
   {
     name: TOOL_SEARCH,
     title: "Search icons",
     description: [
-      "Finds icons by name in the user's Font Awesome extension catalog (Font Awesome plus Ant Design, Bootstrap, Lucide, Material, Heroicons, Tabler and many more icon sets) and returns ready-to-use snippets.",
+      "Discovers available icons by query, name, label, category or keywords. Returns exact names, families and metadata only; no snippets or SVG loading.",
       "Use it when building pages or components that need icons, so the code uses icons that really exist in the chosen set.",
-      `Returns at most ${PAGE_SIZE} icons per call together with the total number of matches and how many are left; use \`offset\` to read the next page.`,
-      `Pass only \`name\` (and \`snippetType\`) by default: it searches every category of every enabled icon set (\`${ALL}\`), so the best match is found wherever it is. Set \`family\` or \`category\` only when the user asked for one. If nothing is found, retry with a synonym or a shorter name before giving up, and never invent an icon.`,
-      `Use it to get code. When the user only wants to see the icons, use ${TOOL_SHOW} instead.`,
+      `Returns ${PAGE_SIZE} names by default; set limit for more, or offset for the next page.`,
+      `Pass name as query. Select exact returned names and families, then use ${TOOL_GET_ICONS} for snippets before ${TOOL_SHOW} for rendering. Reuse existing results for the same query.`,
       `Icon families the user has disabled are never searched or returned.`,
     ].join(" "),
     inputSchema: {
@@ -146,8 +172,8 @@ const toolDefinitions = () => [
         snippetType: {
           type: "string",
           enum: [...SNIPPET_TYPES],
-          default: "svg",
-          description: `The kind of snippet to return for each icon: ${SNIPPET_TYPES.map((type) => `\`${type}\` = ${SNIPPET_DESCRIPTIONS[type]}`).join("; ")}. Icons without this kind of snippet are left out.`,
+          default: "name",
+          description: "Only discover icons supporting this snippet type; snippets are not returned.",
         },
         offset: {
           type: "integer",
@@ -155,6 +181,7 @@ const toolDefinitions = () => [
           default: 0,
           description: `How many matches to skip, to read the next page. Use the \`nextOffset\` of the previous result (a multiple of ${PAGE_SIZE}).`,
         },
+        limit: { type: "integer", minimum: 1, description: `Number of names to discover; defaults to ${PAGE_SIZE}. Set to the user's requested number to avoid extra calls.` },
       },
       required: ["name"],
       additionalProperties: false,
@@ -162,24 +189,44 @@ const toolDefinitions = () => [
     annotations: { title: "Search icons", readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   },
   {
+    name: TOOL_GET_ICONS, title: "Get icons",
+    description: `Retrieves snippets by exact icon name and family from ${TOOL_SEARCH}. No fuzzy search or fallback. Batch names in items. Reuse snippets already fetched for the same name, family and snippetType.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: EXACT_NAME_PROPERTY, family: EXACT_FAMILY_PROPERTY, snippetType: SNIPPET_PROPERTY,
+        items: { type: "array", minItems: 1, items: { type: "object", properties: { name: EXACT_NAME_PROPERTY, family: EXACT_FAMILY_PROPERTY, snippetType: SNIPPET_PROPERTY }, required: ["name", "family"], additionalProperties: false } },
+      },
+      anyOf: [{ required: ["name", "family"] }, { required: ["items"] }], additionalProperties: false,
+    },
+    annotations: { title: "Get icons", readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  },
+  {
     name: TOOL_SHOW,
     title: "Show icons",
     description: [
-      "Shows icons to the user visually, as a gallery rendered in the chat, instead of as code.",
-      `Use it whenever the user asks to show, see, preview or look at icons ("show me the heart icon", "how does it look", "what icons do you have for X"). The user then sees the real icons, so do not paste SVG code afterwards; call ${TOOL_SEARCH} when they choose one and need code.`,
-      `Pass only \`name\` by default: it searches every category of every enabled icon set (\`${ALL}\`). Set \`family\` or \`category\` only when the user asked for one. Shows ${DEFAULT_SHOW} icons by default, which is enough for a first look. Set \`limit\` (up to ${MAX_SHOW}) only when the user asks for a number or for more ("show 12", "more", "all the options"); to continue after a previous call, pass \`offset\` as well. If nothing is found, retry with a synonym or a shorter name, and never draw an icon yourself.`,
-      "Icon families the user has disabled are never shown.",
+      `Renders verified selections in one chat gallery. First discover with ${TOOL_SEARCH}, then retrieve snippets with ${TOOL_GET_ICONS}; reuse previously fetched results.`,
+      enabled.animations ? `For animations, first discover with ${TOOL_ANIMATIONS} and retrieve CSS with ${TOOL_GET_ANIMATIONS}.` : "Only animate when explicitly requested.",
+      "Pass exact icon names and families, not search queries. Call exactly once per user request with ALL selected icons and animation ids in items. No count cap. Unknown or ambiguous names are errors; no fuzzy fallback.",
     ].join(" "),
     inputSchema: {
       type: "object",
       properties: {
-        name: NAME_PROPERTY,
-        family: FAMILY_PROPERTY,
-        category: CATEGORY_PROPERTY,
-        limit: { type: "integer", minimum: 1, maximum: MAX_SHOW, default: DEFAULT_SHOW, description: `How many icons to show. Leave it out to show ${DEFAULT_SHOW}; raise it only when the user asks for more or for a specific number.` },
-        offset: { type: "integer", minimum: 0, default: 0, description: "How many matches to skip, to show the next ones. Use the offset mentioned in the previous result." },
+        name: EXACT_NAME_PROPERTY,
+        family: EXACT_FAMILY_PROPERTY,
+        animation: ANIMATION_PROPERTY,
+        items: {
+          type: "array", minItems: 1,
+          description: "All verified icon selections to render together in one app, in order. One icon per exact name and family. Omitted animation inherits the top-level animation; null or empty renders a static icon.",
+          items: {
+            type: "object",
+            properties: { name: EXACT_NAME_PROPERTY, family: EXACT_FAMILY_PROPERTY, animation: ANIMATION_PROPERTY },
+            required: ["name", "family"],
+            additionalProperties: false,
+          },
+        },
       },
-      required: ["name"],
+      anyOf: [{ required: ["name", "family"] }, { required: ["items"] }],
       additionalProperties: false,
     },
     annotations: { title: "Show icons", readOnlyHint: true, idempotentHint: true, openWorldHint: false },
@@ -190,39 +237,47 @@ const toolDefinitions = () => [
     },
   },
   {
+    name: TOOL_ANIMATIONS,
+    title: "Search animations",
+    description: `Discovers available animation ids, labels and metadata by name, category or keywords. No CSS returned. Use exact ids with ${TOOL_GET_ANIMATIONS} to retrieve snippets. Reuse existing discovery results for the same query.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: { type: "string", description: "Animation name, id, category, or keyword; omit to browse all animations." },
+        offset: { type: "integer", minimum: 0, default: 0, description: "Number of matches to skip for the next discovery page." },
+        limit: { type: "integer", minimum: 1, description: `Number of animations to discover; defaults to ${PAGE_SIZE}.` },
+      },
+      additionalProperties: false,
+    },
+    annotations: { title: "Search animations", readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: TOOL_GET_ANIMATIONS, title: "Get animations",
+    description: `Retrieves CSS snippets and class names for exact animation ids returned by ${TOOL_ANIMATIONS}. No fuzzy search. Reuse previously fetched results for the same id.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: { type: "string", minLength: 1, description: `Exact animation id returned by ${TOOL_ANIMATIONS}.` },
+        names: { type: "array", minItems: 1, items: { type: "string", minLength: 1 }, description: "Exact animation ids to retrieve in one call." },
+      },
+      anyOf: [{ required: ["name"] }, { required: ["names"] }], additionalProperties: false,
+    },
+    annotations: { title: "Get animations", readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+  },
+  {
     name: TOOL_LIST,
     title: "List icon families and categories",
     description: `Lists the enabled icon families with their icon counts and the categories each family contains. Use it to pick valid \`family\` and \`category\` values for ${TOOL_SEARCH}. Families the user has disabled are not listed.`,
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     annotations: { title: "List icon families and categories", readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   },
-];
+].filter((tool) => [TOOL_ANIMATIONS, TOOL_GET_ANIMATIONS].includes(tool.name) ? enabled.animations : enabled.icons);
 
-const fenceFor = (snippet: string, type: SnippetType) => {
+const fenceFor = (snippet: string, type: SnippetType | "css") => {
   const longestRun = Math.max(0, ...(snippet.match(/`+/g) ?? []).map((run) => run.length));
   const fence = "`".repeat(Math.max(3, longestRun + 1));
-  const languages: Record<string, string> = { svg: "svg", html: "html", tsx: "tsx", jsx: "jsx", react: "tsx", vue: "vue" };
+  const languages: Record<string, string> = { svg: "svg", html: "html", tsx: "tsx", jsx: "jsx", react: "tsx", vue: "vue", css: "css" };
   return `${fence}${languages[type] ?? "text"}\n${snippet}\n${fence}`;
-};
-
-const formatSearch = (result: SearchResult, options: { name: string; family: string; category: string; snippetType: SnippetType }) => {
-  const { totalMatches, offset, icons } = result;
-  const filters = `family: ${options.family}, category: ${options.category}, snippetType: ${options.snippetType}`;
-  if (!icons.length) {
-    return totalMatches
-      ? `No icons at offset ${offset}: "${options.name}" has ${totalMatches} match${totalMatches === 1 ? "" : "es"} (${filters}). Use a smaller offset.`
-      : `No icons found for "${options.name}" (${filters}). Do not draw or invent this icon. Try a shorter or different name (a synonym, the singular form, or one word of a longer name), or call ${TOOL_LIST} to see what exists.`;
-  }
-
-  const remaining = Math.max(0, totalMatches - offset - icons.length);
-  const lines = [
-    `Found ${totalMatches} icon${totalMatches === 1 ? "" : "s"} for "${options.name}" (${filters}). Returned ${icons.length} (${offset + 1}-${offset + icons.length}); ${remaining} more not shown.` +
-      (remaining ? ` Call ${TOOL_SEARCH} again with offset ${offset + icons.length} for the next page, or narrow the search with family and category.` : ""),
-  ];
-  icons.forEach((icon, index) => {
-    lines.push("", `### ${offset + index + 1}. ${icon.name} — ${icon.label} (family: ${icon.family}; categories: ${icon.categories.join(", ")})`, fenceFor(icon.snippet, options.snippetType));
-  });
-  return lines.join("\n");
 };
 
 const readChoice = (value: unknown, allowed: readonly string[], label: string): string | undefined | Error => {
@@ -248,92 +303,123 @@ const resolveFilter = (value: unknown, allowed: readonly string[], label: string
   return { values: "all", text: "all", note: `Ignored the unknown ${label} "${requested}", because it does not exist in the catalog; searched all ${label === "family" ? "families" : "categories"} instead.` };
 };
 
-const findIcons = async (args: Record<string, unknown>, limit: number | undefined, forcedType?: SnippetType) => {
+const callSearch = async (args: Record<string, unknown>) => {
   const name = typeof args.name === "string" ? args.name.trim() : "";
-  if (!name) return { error: textResult("`name` is required: pass the icon name or part of it, for example `home`.", true) };
-
+  if (!name) return textResult("`name` is required: pass a search query or keywords.", true);
+  const offset = args.offset ?? 0;
+  const limit = args.limit ?? PAGE_SIZE;
+  if (typeof offset !== "number" || !Number.isSafeInteger(offset) || offset < 0) return textResult("`offset` must be a non-negative integer.", true);
+  if (typeof limit !== "number" || !Number.isSafeInteger(limit) || limit < 1) return textResult("`limit` must be a positive integer.", true);
   const view = await catalog.getEnabledView();
-  const snippetType = forcedType ?? readChoice(args.snippetType, SNIPPET_TYPES, "snippetType");
-  if (snippetType instanceof Error) return { error: textResult(snippetType.message, true) };
-
-  const offset = args.offset === undefined ? 0 : Number(args.offset);
-  if (!Number.isInteger(offset) || offset < 0) return { error: textResult("`offset` must be a non-negative integer.", true) };
-
   const family = resolveFilter(args.family, view.families.map((item) => item.family), "family");
   const category = resolveFilter(args.category, view.categories, "category");
-  const notes = [family.note, category.note].filter((note): note is string => !!note);
-
-  const run = async (familyValues: string[] | "all", categoryValues: string[] | "all", type: SnippetType) =>
-    catalog.search({ name, family: familyValues, category: categoryValues, snippetType: type, offset, limit });
-  let used = { family: family.text, category: category.text, snippetType: (snippetType ?? "svg") as SnippetType };
-  let result = await run(family.values, category.values, used.snippetType);
-
-  // Nothing found with the filters: widen the search step by step, so a wrongly guessed category or family never hides an icon that exists.
-  if (!result.totalMatches && offset === 0) {
-    if (category.values !== "all") {
-      const widened = await run(family.values, "all", used.snippetType);
-      if (widened.totalMatches) {
-        notes.push(`No "${name}" icon in category ${category.text}, so the category filter was dropped.`);
-        used = { ...used, category: "all" };
-        result = widened;
-      }
-    }
-    if (!result.totalMatches && family.values !== "all") {
-      const widened = await run("all", "all", used.snippetType);
-      if (widened.totalMatches) {
-        notes.push(`No "${name}" icon in family ${family.text}, so the family and category filters were dropped.`);
-        used = { ...used, family: "all", category: "all" };
-        result = widened;
-      }
-    }
-    if (!result.totalMatches && used.snippetType !== "svg") {
-      const widened = await run("all", "all", "svg");
-      if (widened.totalMatches) {
-        notes.push(`No "${name}" icon has a ${used.snippetType} snippet, so svg snippets are returned instead.`);
-        used = { family: "all", category: "all", snippetType: "svg" };
-        result = widened;
-      }
-    }
-  }
-
-  return { error: undefined, name, offset, notes, used, result };
-};
-
-const callSearch = async (args: Record<string, unknown>) => {
-  const found = await findIcons(args, undefined);
-  if (found.error) return found.error;
-  const { name, notes, used, result } = found;
-  return textResult([...notes.map((note) => `Note: ${note}`), formatSearch(result, { name, ...used })].join("\n"));
-};
-
-/** Searches for icons to display in the gallery view. The icons travel as `structuredContent` for the view; the text is what the model reads. */
-const callShow = async (args: Record<string, unknown>) => {
-  const requested = Number(args.limit);
-  const limit = Number.isInteger(requested) && requested > 0 ? Math.min(requested, MAX_SHOW) : DEFAULT_SHOW;
-  const found = await findIcons(args, limit, "svg");
-  if (found.error) return found.error;
-  const { name, offset, notes, used, result } = found;
-  const { totalMatches, icons } = result;
-  const noteLines = notes.map((note) => `Note: ${note}`);
-  if (!icons.length) return textResult([...noteLines, formatSearch(result, { name, ...used })].join("\n"), totalMatches === 0);
-
-  const remaining = Math.max(0, totalMatches - offset - icons.length);
-  const lines = [
-    ...noteLines,
-    `Showing ${icons.length} of ${totalMatches} icon${totalMatches === 1 ? "" : "s"} for "${name}" to the user in a visual gallery (${offset + 1}-${offset + icons.length}); ${remaining} more not shown.` +
-      (remaining ? ` Call ${TOOL_SHOW} again with offset ${offset + icons.length} to show the next ones.` : ""),
-    `The user can already see the icons rendered, so do not repeat their SVG code. Refer to them by name and family. When the user picks one to use, call ${TOOL_SEARCH} with its exact name and family to get its code.`,
-    ...icons.map((icon, index) => `${offset + index + 1}. ${icon.name} — ${icon.label} (family: ${icon.family}; categories: ${icon.categories.join(", ")})`),
-  ];
+  const snippetType = readChoice(args.snippetType, SNIPPET_TYPES, "snippetType");
+  if (snippetType instanceof Error) return textResult(snippetType.message, true);
+  const result = await catalog.discover({ name, family: family.values, category: category.values, snippetType: (snippetType ?? "name") as SnippetType, offset, limit });
+  const remaining = Math.max(0, result.totalMatches - offset - result.icons.length);
   return {
-    ...textResult(lines.join("\n")),
-    structuredContent: {
-      query: name,
-      totalMatches,
-      offset,
-      remaining,
-      icons: icons.map((icon) => ({ name: icon.name, label: icon.label, family: icon.family, categories: icon.categories, svg: icon.snippet, details: icon.details })),
-    },
+    ...textResult([
+      ...[family.note, category.note].filter(Boolean),
+      `Found ${result.totalMatches} icons. Returned ${result.icons.length}; ${remaining} more not shown.${remaining ? ` Next offset: ${offset + result.icons.length}.` : ""}`,
+      ...result.icons.map((icon) => `${icon.name} — ${icon.label} (family: ${icon.family}; keywords: ${icon.keywords.join(", ")})`),
+      result.totalMatches ? `Use exact names and families with ${TOOL_GET_ICONS} to retrieve snippets. Reuse these results for the same query.` : "No icons found. Try another query or keyword.",
+    ].join("\n")),
+    structuredContent: { query: name, ...result, remaining },
+  };
+};
+
+const callAnimations = async (args: Record<string, unknown>) => {
+  if (args.name !== undefined && typeof args.name !== "string") return textResult("`name` must be a string.", true);
+  const offset = args.offset === undefined ? 0 : args.offset;
+  if (typeof offset !== "number" || !Number.isInteger(offset) || offset < 0) return textResult("`offset` must be a non-negative integer.", true);
+  const limit = args.limit ?? PAGE_SIZE;
+  if (typeof limit !== "number" || !Number.isSafeInteger(limit) || limit < 1) return textResult("`limit` must be a positive integer.", true);
+  const query = toKey((args.name as string | undefined)?.trim() ?? "");
+  const animations = await readAnimations(stateFile);
+  const matches = animations.filter((item) => [item.id, item.label, ...item.categories, ...item.keywords].some((value) => toKey(value).includes(query)));
+  const page = matches.slice(offset, offset + limit);
+  if (!page.length) return {
+    ...textResult(matches.length ? `No animations at offset ${offset}; ${matches.length} matched. Use a smaller offset.` : "No animations found. Try a shorter name or another keyword."),
+    structuredContent: { totalMatches: matches.length, offset, remaining: Math.max(0, matches.length - offset), animations: [] },
+  };
+  const remaining = Math.max(0, matches.length - offset - page.length);
+  const lines = [`Found ${matches.length} animation(s). Returned ${page.length} (${offset + 1}-${offset + page.length}); ${remaining} more not shown.${remaining ? ` Call ${TOOL_ANIMATIONS} with offset ${offset + page.length} for the next page.` : ""}`];
+  for (const animation of page) {
+    lines.push("", `### ${animation.label} (id: ${animation.id})`, `Categories: ${animation.categories.join(", ") || "none"}`, `Keywords: ${animation.keywords.join(", ")}`);
+  }
+  lines.push(`Use exact ids with ${TOOL_GET_ANIMATIONS} to retrieve CSS. Reuse existing results for the same query.`);
+  return { ...textResult(lines.join("\n")), structuredContent: { totalMatches: matches.length, offset, remaining, animations: page.map(({ id, label, categories, keywords }) => ({ id, label, categories, keywords })) } };
+};
+
+const getExactIcon = async (args: Record<string, unknown>, snippetType: SnippetType) => {
+  const name = typeof args.name === "string" ? args.name.trim() : "";
+  const family = typeof args.family === "string" ? args.family.trim() : "";
+  if (!name || !family) throw new Error(`Exact name and family from ${TOOL_SEARCH} are required.`);
+  const view = await catalog.getEnabledView();
+  if (!view.families.some((item) => item.family.toLowerCase() === family.toLowerCase())) throw new Error(`Unknown family "${family}". Use the exact family returned by ${TOOL_SEARCH}.`);
+  const result = await catalog.search({ name, family, category: ALL, snippetType, offset: 0, limit: 2, exact: true });
+  if (!result.icons.length) throw new Error(`Unknown icon "${name}" in family "${family}", or no ${snippetType} snippet. Use ${TOOL_SEARCH} to discover available names.`);
+  if (result.totalMatches !== 1) throw new Error(`Ambiguous icon "${name}" in family "${family}". Use its exact family from ${TOOL_SEARCH}.`);
+  return result.icons[0];
+};
+
+const callGetIcons = async (args: Record<string, unknown>) => {
+  const items = args.items ?? [args];
+  if (!Array.isArray(items) || !items.length) return textResult("`items` must contain at least one icon.", true);
+  const icons = [];
+  for (const item of items) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return textResult("Each item must be an object.", true);
+    const choice = readChoice(item.snippetType ?? args.snippetType, SNIPPET_TYPES, "snippetType");
+    if (choice instanceof Error) return textResult(choice.message, true);
+    const snippetType = (choice ?? "svg") as SnippetType;
+    const icon = await getExactIcon(item, snippetType);
+    icons.push({ ...icon, snippetType });
+  }
+  return { ...textResult(icons.map((icon) => `${icon.name} (family: ${icon.family})\n${fenceFor(icon.snippet, icon.snippetType)}`).join("\n\n")), structuredContent: { icons } };
+};
+
+const callGetAnimations = async (args: Record<string, unknown>) => {
+  const names = args.names ?? [args.name];
+  if (!Array.isArray(names) || !names.length || names.some((name) => typeof name !== "string" || !name.trim())) return textResult("Pass exact animation ids in `name` or `names`.", true);
+  const catalogAnimations = await readAnimations(stateFile);
+  const animations = [];
+  for (const name of names) {
+    const animation = catalogAnimations.find((item) => item.id.toLowerCase() === name.trim().toLowerCase());
+    if (!animation) return textResult(`Unknown animation ${JSON.stringify(name)}. Use ${TOOL_ANIMATIONS} to discover exact ids.`, true);
+    animations.push(animation);
+  }
+  return {
+    ...textResult(animations.map((animation) => `${animation.label} (id: ${animation.id})\nApply class: ${animation.className}\n${animation.faClass ? `Font Awesome class (requires Font Awesome CSS): ${animation.faClass}\n` : ""}${fenceFor(animation.css, "css")}`).join("\n\n")),
+    structuredContent: { animations },
+  };
+};
+
+/** Renders exact catalog selections; discovery and snippet retrieval are separate tools. */
+const callShow = async (args: Record<string, unknown>) => {
+  const items = args.items ?? [args];
+  if (!Array.isArray(items) || !items.length) return textResult("`items` must contain at least one selection.", true);
+  let animations: Awaited<ReturnType<typeof readAnimations>> | undefined;
+  const icons = [];
+  for (const [index, item] of items.entries()) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return textResult(`Item ${index + 1} must be an object.`, true);
+    const icon = await getExactIcon({ ...item, family: item.family ?? args.family }, "svg");
+    const animationId = item.animation === undefined ? args.animation : item.animation;
+    if (animationId !== undefined && animationId !== null && typeof animationId !== "string") return textResult(`Item ${index + 1}: animation must be a string or null.`, true);
+    let animation: Awaited<ReturnType<typeof readAnimations>>[number] | undefined;
+    if (typeof animationId === "string" && animationId.trim()) {
+      animations ??= await readAnimations(stateFile);
+      animation = animations.find((entry) => entry.id.toLowerCase() === animationId.trim().toLowerCase());
+      if (!animation) return textResult(`Item ${index + 1}: unknown animation ${JSON.stringify(animationId)}. Use ${TOOL_ANIMATIONS} to discover exact ids.`, true);
+      if (!animation.previewCss) return textResult(`Animation "${animation.id}" cannot be previewed because its CSS does not target its animation class.`, true);
+    }
+    icons.push({
+      name: icon.name, label: icon.label, family: icon.family, categories: icon.categories, svg: icon.snippet, details: icon.details,
+      ...(animation ? { animation: { id: animation.id, label: animation.label, previewCss: animation.previewCss } } : {}),
+    });
+  }
+  return {
+    ...textResult(`Showing ${icons.length} selected icons in one gallery. Do not repeat SVG code.\n${icons.map((icon) => `${icon.name} (family: ${icon.family})${icon.animation ? ` — ${icon.animation.label}` : ""}`).join("\n")}`),
+    structuredContent: { selection: true, query: "Selected icons", totalMatches: icons.length, offset: 0, remaining: 0, icons },
   };
 };
 
@@ -379,7 +465,7 @@ const promptDefinitions = [
   {
     name: PROMPT_FIND,
     title: "Find an icon",
-    description: `Looks up icons by name and returns up to ${PAGE_SIZE} matching snippets. Autocompletes the icon name, family and category.`,
+    description: `Discovers matching icon names and metadata, then asks the model to retrieve exact snippets. Autocompletes the icon name, family and category.`,
     arguments: [
       { name: "name", description: "The icon name, or a part of it, for example `home`.", required: true },
       { name: "family", description: "The icon set to search in, or `all`.", required: false },
@@ -447,7 +533,7 @@ const getPrompt = async (args: Record<string, unknown>) => {
   const text = result.content[0].text;
   const request = result.isError
     ? `I need an icon, but the lookup failed: ${text}`
-    : `Use the following icons from my Font Awesome extension catalog. Pick the one that fits best and use its snippet as it is.\n\n${text}`;
+    : `These icons are available in my Font Awesome catalog. Pick exact names and families, retrieve their snippets with ${TOOL_GET_ICONS}, then use those snippets unchanged.\n\n${text}`;
   return { description: "Icon lookup", messages: [{ role: "user", content: { type: "text", text: request } }] };
 };
 
@@ -473,7 +559,7 @@ const handle = async ({ id, method, params }: JsonRpcRequest) => {
 
     switch (method) {
       case "server/discover":
-        return reply(id, complete({ supportedVersions: SUPPORTED_VERSIONS, capabilities: CAPABILITIES, instructions: INSTRUCTIONS }, true));
+        return reply(id, complete({ supportedVersions: SUPPORTED_VERSIONS, capabilities: CAPABILITIES, instructions: instructionsFor(await readEnabledTools()) }, true));
       case "subscriptions/listen": {
         if (!isRequest) return;
         const wantsTools = params?.notifications?.toolsListChanged === true;
@@ -488,11 +574,18 @@ const handle = async ({ id, method, params }: JsonRpcRequest) => {
         if (isRequest) reply(id, {});
         return;
       case "tools/list":
-        return reply(id, complete({ tools: toolDefinitions() }, true));
+        return reply(id, complete({ tools: toolDefinitions(await readEnabledTools()) }, true));
       case "tools/call": {
         const args = (params?.arguments ?? {}) as Record<string, unknown>;
+        const enabled = await readEnabledTools();
+        if (([TOOL_ANIMATIONS, TOOL_GET_ANIMATIONS].includes(params?.name) && !enabled.animations) || ([TOOL_SEARCH, TOOL_GET_ICONS, TOOL_SHOW, TOOL_LIST].includes(params?.name) && !enabled.icons)) {
+          return fail(id, -32602, `Tool is disabled: ${params?.name}`);
+        }
         if (params?.name === TOOL_SEARCH) return reply(id, complete(await callSearch(args)));
         if (params?.name === TOOL_SHOW) return reply(id, complete(await callShow(args)));
+        if (params?.name === TOOL_ANIMATIONS) return reply(id, complete(await callAnimations(args)));
+        if (params?.name === TOOL_GET_ICONS) return reply(id, complete(await callGetIcons(args)));
+        if (params?.name === TOOL_GET_ANIMATIONS) return reply(id, complete(await callGetAnimations(args)));
         if (params?.name === TOOL_LIST) return reply(id, complete(await callList()));
         return fail(id, -32602, `Unknown tool: ${params?.name}`);
       }
@@ -520,7 +613,7 @@ const handle = async ({ id, method, params }: JsonRpcRequest) => {
     }
   } catch (error) {
     console.error(error);
-    if (method === "tools/call") reply(id, complete(textResult(`The icon lookup failed: ${error instanceof Error ? error.message : String(error)}`, true)));
+    if (method === "tools/call") reply(id, complete(textResult(`The tool request failed: ${error instanceof Error ? error.message : String(error)}`, true)));
     else if (isRequest) fail(id, -32603, error instanceof Error ? error.message : String(error));
   }
 };

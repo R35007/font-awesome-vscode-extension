@@ -131,6 +131,17 @@ export const toPreviewCss = (
   return `${space}@media (prefers-reduced-motion: no-preference) {\n${rules.join("\n")}\n}`;
 };
 
+export const toMcpAnimation = (animation: Animation) => ({
+  id: animation.id,
+  label: animation.label,
+  className: animation.className || `animate-${animation.id}`,
+  faClass: animation.faClass,
+  categories: animation.categories ?? [],
+  keywords: animation.keywords ?? [],
+  css: toCss(animation.css),
+  previewCss: toPreviewCss(animation, { target: "svg", keyframePrefix: "gallery-", reserveSpace: false }),
+});
+
 /** The values the Animations view puts over the ones of an animation. A missing value keeps the one of the animation. */
 export interface AnimationControls {
   /** Seconds. */

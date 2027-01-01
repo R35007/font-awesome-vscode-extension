@@ -90,6 +90,10 @@ export async function activate(context: vscode.ExtensionContext) {
 
     // The setting is the source of truth, so the checkmark also follows edits made in the Settings editor.
     const syncSnippetSuggestionContext = () => vscode.commands.executeCommand('setContext', 'showSnippetSuggestion', Settings.showSnippetSuggestion !== false);
+    const syncMcpToolContexts = () => {
+        vscode.commands.executeCommand('setContext', 'mcpIconToolsEnabled', Settings.enableMcpIconTools);
+        vscode.commands.executeCommand('setContext', 'mcpAnimationToolsEnabled', Settings.enableMcpAnimationTools);
+    };
     const syncIconHover = () => {
         const value = Settings.showIconHover !== false;
         vscode.commands.executeCommand('setContext', 'showIconHover', value);
@@ -107,6 +111,7 @@ export async function activate(context: vscode.ExtensionContext) {
         animationsView.setSyncComparison(value);
     };
     syncSnippetSuggestionContext();
+    syncMcpToolContexts();
     syncIconHover();
     syncReducedMotion();
     syncComparison();
@@ -123,12 +128,17 @@ export async function activate(context: vscode.ExtensionContext) {
         vscode.commands.registerCommand(Commands.SHOW_ALL_DROPDOWN_ANIMATIONS, () => iconsView.setFavoriteAnimationsOnly(false)),
         vscode.commands.registerCommand(Commands.TOGGLE_SYNC_COMPARISON, () => Settings.setSettings('syncComparison', !Settings.syncComparison)),
         vscode.commands.registerCommand(Commands.DISABLE_SYNC_COMPARISON, () => Settings.setSettings('syncComparison', false)),
+        vscode.commands.registerCommand(Commands.ENABLE_MCP_ICON_TOOLS, () => Settings.setSettings('enableMcpIconTools', true)),
+        vscode.commands.registerCommand(Commands.DISABLE_MCP_ICON_TOOLS, () => Settings.setSettings('enableMcpIconTools', false)),
+        vscode.commands.registerCommand(Commands.ENABLE_MCP_ANIMATION_TOOLS, () => Settings.setSettings('enableMcpAnimationTools', true)),
+        vscode.commands.registerCommand(Commands.DISABLE_MCP_ANIMATION_TOOLS, () => Settings.setSettings('enableMcpAnimationTools', false)),
     );
     context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => {
         if (event.affectsConfiguration('font-awesome.settings.showSnippetSuggestion')) syncSnippetSuggestionContext();
         if (event.affectsConfiguration('font-awesome.settings.showIconHover')) syncIconHover();
         if (event.affectsConfiguration('font-awesome.settings.preferReducedMotion')) syncReducedMotion();
         if (event.affectsConfiguration('font-awesome.settings.syncComparison')) syncComparison();
+        if (event.affectsConfiguration('font-awesome.settings.enableMcpIconTools') || event.affectsConfiguration('font-awesome.settings.enableMcpAnimationTools')) syncMcpToolContexts();
         if (event.affectsConfiguration('font-awesome.settings.disabledIconFamilies')) iconsView.applyIconFamilies();
     }));
 
@@ -394,7 +404,7 @@ export async function activate(context: vscode.ExtensionContext) {
 
     // The icon tools for AI chat are optional, so a problem there must never stop the extension from starting.
     try {
-        registerIconsMcpServer(context, iconsView);
+        registerIconsMcpServer(context, iconsView, animations);
     } catch (error) {
         logger.error("Could not register the icon tools", error);
     }

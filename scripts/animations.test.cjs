@@ -1557,6 +1557,71 @@ if (require.main === module) {
     assert.equal(writes[1].target, "global");
   });
 
+  test("MCP tool settings are independent", () => {
+    const values = {
+      enableMcpIconTools: { defaultValue: true },
+      enableMcpAnimationTools: { defaultValue: true },
+    };
+    const config = {
+      inspect: (key) => values[key],
+      get: (key) => values[key].workspaceValue ?? values[key].globalValue ?? values[key].defaultValue,
+    };
+    const output = { exports: {} };
+    const code = ts.transpileModule(fs.readFileSync(path.join(root, "src", "Settings.ts"), "utf8"), {
+      compilerOptions: { module: ts.ModuleKind.CommonJS },
+    }).outputText;
+    vm.runInNewContext(code, { module: output, exports: output.exports, require: () => ({ workspace: { getConfiguration: () => config } }) });
+    const { Settings } = output.exports;
+    assert.equal(Settings.enableMcpIconTools, true);
+    assert.equal(Settings.enableMcpAnimationTools, true);
+    values.enableMcpIconTools.globalValue = false;
+    assert.equal(Settings.enableMcpIconTools, false);
+    assert.equal(Settings.enableMcpAnimationTools, true);
+    values.enableMcpAnimationTools.workspaceValue = false;
+    values.enableMcpIconTools.workspaceValue = true;
+    assert.equal(Settings.enableMcpIconTools, true);
+    assert.equal(Settings.enableMcpAnimationTools, false);
+    values.enableMcpIconTools.workspaceValue = false;
+    values.enableMcpAnimationTools.workspaceValue = true;
+    assert.equal(Settings.enableMcpIconTools, false);
+    assert.equal(Settings.enableMcpAnimationTools, true);
+  });
+
+  test("MCP view title toggles show independent checked states", () => {
+    const { commands, menus } = require("../package.json").contributes;
+    const extension = fs.readFileSync(path.join(root, "src", "extension.ts"), "utf8");
+    for (const [view, name, key, context] of [
+      ["icons-view", "Icon", "enableMcpIconTools", "mcpIconToolsEnabled"],
+      ["animations-view", "Animation", "enableMcpAnimationTools", "mcpAnimationToolsEnabled"],
+    ]) {
+      for (const [verb, checked] of [["enable", false], ["disable", true]]) {
+        const command = `font-awesome.${verb}Mcp${name}Tools`;
+        const definition = commands.find((item) => item.command === command);
+        const entry = menus["view/title"].find((item) => item.command === command);
+        assert.equal(definition.title.startsWith("✓"), checked);
+        assert(entry.when.includes(`view == font-awesome.${view}`));
+        assert(entry.when.endsWith(`${checked ? "" : "!"}${context}`));
+        assert(extension.includes(`Settings.setSettings('${key}', ${!checked})`));
+      }
+      assert(extension.includes(`'setContext', '${context}'`));
+    }
+  });
+
+  test("MCP inspector starts with an explicit default animation catalog", () => {
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), "fa-mcp-inspector-"));
+    try {
+      const file = path.join(temp, "state.json");
+      const result = require("node:child_process").spawnSync(process.execPath, [path.join(root, "scripts", "mcp-inspector-state.cjs"), file], { encoding: "utf8" });
+      assert.equal(result.status, 0, result.stderr);
+      const state = JSON.parse(fs.readFileSync(file, "utf8"));
+      assert.deepEqual(state.enabledTools, { icons: true, animations: true });
+      assert.equal(state.animations.length, fixture().items.length);
+      assert.match(state.animations.find((item) => item.id === "beat").css, /@keyframes beat/);
+    } finally {
+      fs.rmSync(temp, { recursive: true, force: true });
+    }
+  });
+
   test("metadata uses the family-level object format", () => {
     const output = { exports: {} };
     const code = ts.transpileModule(fs.readFileSync(path.join(root, "src", "iconFiles.ts"), "utf8"), {
@@ -1580,7 +1645,8 @@ if (require.main === module) {
       META_PROTOCOL_VERSION: "io.modelcontextprotocol/protocolVersion",
       META_SERVER_INFO: "io.modelcontextprotocol/serverInfo",
       SERVER_INFO: {}, SUPPORTED_VERSIONS: ["2026-07-28"], UNSUPPORTED_PROTOCOL_VERSION: -32022,
-      CAPABILITIES: {}, INSTRUCTIONS: "", catalog: { getEnabledView: async () => { throw new Error("tools/list must not load the catalog"); } },
+      CAPABILITIES: {}, instructionsFor: () => "", readEnabledTools: async () => ({ icons: true, animations: true }),
+      catalog: { getEnabledView: async () => { throw new Error("tools/list must not load the catalog"); } },
       toolDefinitions: () => [{ name: "fa_search_icons" }],
       reply: (id, result) => responses.push({ id, result }),
       fail: (id, code) => responses.push({ id, code }),
@@ -1593,6 +1659,294 @@ if (require.main === module) {
     assert.equal(responses[0].result.supportedVersions[0], "2026-07-28");
     assert.equal(responses[1].code, -32022);
     assert.equal(responses[2].result.tools[0].name, "fa_search_icons");
+  });
+
+  test("MCP state follows effective animation catalog changes", async () => {
+    const f = fixture();
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), "fa-mcp-sync-"));
+    let changeAnimations;
+    let changeConfiguration;
+    let provider;
+    let definitionsChanged = 0;
+    try {
+      f.stubs["utilities.ts"].isBuiltInIcon = () => false;
+      f.stubs["Settings.ts"].Settings.disabledIconFamilies = [];
+      f.vscode.EventEmitter = class { event() {} fire() { definitionsChanged++; } dispose() {} };
+      f.vscode.Disposable = class { constructor(dispose) { this.dispose = dispose; } };
+      f.vscode.workspace.onDidChangeConfiguration = (listener) => { changeConfiguration = listener; return { dispose() {} }; };
+      f.vscode.lm = { registerMcpServerDefinitionProvider: (_, value) => { provider = value; return { dispose() {} }; } };
+      f.vscode.McpStdioServerDefinition = class {};
+      f.stubs["Settings.ts"].Settings.enableMcpIconTools = true;
+      f.stubs["Settings.ts"].Settings.enableMcpAnimationTools = true;
+      const store = {
+        items: [f.items.find((item) => item.id === "beat")],
+        onDidChange: (listener) => { changeAnimations = listener; return { dispose() {} }; },
+      };
+      const icons = { catalog: [], whenLoaded: Promise.resolve(), onDidChangeCatalog: () => ({ dispose() {} }) };
+      const context = {
+        globalStorageUri: f.uri(temp), extensionUri: f.uri(root), subscriptions: [],
+        extension: { packageJSON: { version: "1" } },
+      };
+      f.load("src\\mcp\\IconsMcpServer.ts").registerIconsMcpServer(context, icons, store);
+      await provider.provideMcpServerDefinitions();
+      const stateFile = path.join(temp, "mcp-state.json");
+      let state = JSON.parse(fs.readFileSync(stateFile, "utf8"));
+      assert.equal(state.animations[0].id, "beat");
+      assert.match(state.animations[0].previewCss, /gallery-beat/);
+      assert.deepEqual(state.enabledTools, { icons: true, animations: true });
+      f.stubs["Settings.ts"].Settings.enableMcpIconTools = false;
+      changeConfiguration({ affectsConfiguration: (key) => key.endsWith(".enableMcpIconTools") });
+      for (let attempt = 0; attempt < 30 && !definitionsChanged; attempt++) await new Promise((resolve) => setTimeout(resolve, 100));
+      assert.equal(definitionsChanged, 1);
+      state = JSON.parse(fs.readFileSync(stateFile, "utf8"));
+      assert.deepEqual(state.enabledTools, { icons: false, animations: true });
+      assert.equal((await provider.provideMcpServerDefinitions()).length, 1);
+      f.stubs["Settings.ts"].Settings.enableMcpAnimationTools = false;
+      changeConfiguration({ affectsConfiguration: (key) => key.endsWith(".enableMcpAnimationTools") });
+      for (let attempt = 0; attempt < 30 && definitionsChanged < 2; attempt++) await new Promise((resolve) => setTimeout(resolve, 100));
+      assert.equal(definitionsChanged, 2);
+      assert.equal((await provider.provideMcpServerDefinitions()).length, 0);
+      state = JSON.parse(fs.readFileSync(stateFile, "utf8"));
+      assert.deepEqual(state.enabledTools, { icons: false, animations: false });
+      store.items = [{ ...store.items[0], id: "custom", label: "Custom" }];
+      changeAnimations();
+      for (let attempt = 0; attempt < 30; attempt++) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        state = JSON.parse(fs.readFileSync(stateFile, "utf8"));
+        if (state.animations[0].id === "custom") break;
+      }
+      assert.deepEqual(state.animations.map((item) => item.id), ["custom"]);
+      for (const subscription of context.subscriptions) subscription.dispose?.();
+    } finally {
+      fs.rmSync(temp, { recursive: true, force: true });
+    }
+  });
+
+  test("MCP keyword discovery uses the cached index without reading SVG snippets", async () => {
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), "fa-mcp-discovery-"));
+    try {
+      const iconsDir = path.join(temp, "icons");
+      fs.mkdirSync(iconsDir);
+      fs.mkdirSync(path.join(iconsDir, "test"));
+      fs.writeFileSync(path.join(iconsDir, "test", "heart.svg"), svg);
+      fs.writeFileSync(path.join(iconsDir, "test.json"), JSON.stringify({ family: "test", icons: [{ name: "heart", label: "Heart", keywords: ["affection"], categories: ["emotions"] }] }));
+      const stateFile = path.join(temp, "state.json");
+      fs.writeFileSync(stateFile, JSON.stringify({ disabledFamilies: [], customIcons: [] }));
+      const cache = path.join(temp, "index.json");
+      const f = fixture();
+      delete f.stubs["iconFiles.ts"];
+      const { IconCatalog } = f.load("src\\mcp\\catalog.ts");
+      for (let pass = 0; pass < 2; pass++) {
+        const catalog = new IconCatalog(iconsDir, stateFile, cache);
+        catalog.loadIconWithSvg = async () => { throw new Error("Discovery must not read SVG snippets"); };
+        const found = await catalog.discover({ name: "affection", family: "all", category: "all", snippetType: "name", offset: 0, limit: 5 });
+        assert.equal(found.icons[0].name, "heart");
+        assert.equal(found.icons[0].label, "Heart");
+        assert.equal(found.icons[0].snippet, undefined);
+        assert.equal(fs.existsSync(cache), true);
+      }
+    } finally {
+      fs.rmSync(temp, { recursive: true, force: true });
+    }
+  });
+
+  test("MCP animation tools use the synchronized catalog and the existing icon gallery", async () => {
+    const { spawn } = require("node:child_process");
+    const readline = require("node:readline");
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), "fa-mcp-animation-"));
+    let child;
+    try {
+      const { animations, items } = fixture();
+      const beat = items.find((item) => item.id === "beat");
+      const makeEntry = animations.toMcpAnimation;
+      const stateFile = path.join(temp, "state.json");
+      const state = {
+        version: 1, disabledFamilies: [],
+        enabledTools: { icons: true, animations: true },
+        customIcons: [...["heart", "star", "home", "bell", "user"], ...Array.from({ length: 65 }, (_, index) => `tile-${String(index).padStart(2, "0")}`)]
+          .map((name) => ({ name, label: name, family: "test", svg, keywords: name === "heart" ? ["affection", "love"] : [] })),
+        animations: items.map(makeEntry),
+      };
+      fs.writeFileSync(stateFile, JSON.stringify(state));
+      const iconsDir = path.join(temp, "icons");
+      fs.mkdirSync(iconsDir);
+      const server = path.join(temp, "server.cjs");
+      await require("esbuild").build({ entryPoints: [path.join(root, "src", "mcp", "server.ts")], outfile: server, bundle: true, platform: "node", format: "cjs", logLevel: "silent" });
+      child = spawn(process.execPath, [server, "--icons-dir", iconsDir, "--state-file", stateFile], { stdio: ["pipe", "pipe", "pipe"] });
+      const pending = new Map();
+      let nextId = 0;
+      let stderr = "";
+      child.stderr.on("data", (chunk) => { stderr += chunk; });
+      child.on("exit", () => { for (const { reject } of pending.values()) reject(new Error(`MCP server exited: ${stderr}`)); });
+      readline.createInterface({ input: child.stdout }).on("line", (line) => {
+        const response = JSON.parse(line);
+        const waiting = pending.get(response.id);
+        if (waiting) {
+          pending.delete(response.id);
+          if (response.error) waiting.reject(new Error(response.error.message));
+          else waiting.resolve(response.result);
+        }
+      });
+      const call = (method, params = {}) => new Promise((resolve, reject) => {
+        const id = ++nextId;
+        pending.set(id, { resolve, reject });
+        child.stdin.write(JSON.stringify({ jsonrpc: "2.0", id, method, params: { ...params, _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28" } } }) + "\n");
+      });
+      const tool = (name, args) => call("tools/call", { name, arguments: args });
+      const definitions = (await call("tools/list")).tools;
+      assert(definitions.some((item) => item.name === "fa_search_animations"));
+      assert(definitions.find((item) => item.name === "fa_show_icons").inputSchema.properties.animation);
+      assert(definitions.find((item) => item.name === "fa_show_icons").inputSchema.properties.items);
+      assert.equal(definitions.find((item) => item.name === "fa_show_icons").inputSchema.properties.items.maxItems, undefined);
+      assert(definitions.some((item) => item.name === "fa_get_icons"));
+      assert(definitions.some((item) => item.name === "fa_get_animations"));
+      assert.match((await call("server/discover")).instructions, /Reuse already fetched discovery and snippet results/);
+      assert.match((await call("server/discover")).instructions, /do not make separate gallery calls/i);
+
+      state.enabledTools = { icons: false, animations: true };
+      fs.writeFileSync(stateFile, JSON.stringify(state));
+      assert.deepEqual((await call("tools/list")).tools.map((item) => item.name), ["fa_search_animations", "fa_get_animations"]);
+      assert.doesNotMatch((await call("server/discover")).instructions, /fa_search_icons/);
+      await assert.rejects(tool("fa_search_icons", { name: "heart" }), /Tool is disabled/);
+      await assert.rejects(tool("fa_get_icons", { name: "heart", family: "test" }), /Tool is disabled/);
+      assert.match((await tool("fa_search_animations", { name: "beat" })).content[0].text, /id: beat/);
+      state.enabledTools = { icons: true, animations: false };
+      fs.writeFileSync(stateFile, JSON.stringify(state));
+      assert(!(await call("tools/list")).tools.some((item) => item.name === "fa_search_animations"));
+      assert.doesNotMatch((await call("server/discover")).instructions, /fa_search_animations/);
+      await assert.rejects(tool("fa_search_animations", { name: "beat" }), /Tool is disabled/);
+      await assert.rejects(tool("fa_get_animations", { name: "beat" }), /Tool is disabled/);
+      assert.equal((await tool("fa_show_icons", { name: "heart", family: "test" })).structuredContent.icons[0].name, "heart");
+      state.enabledTools = { icons: false, animations: false };
+      fs.writeFileSync(stateFile, JSON.stringify(state));
+      assert.equal((await call("tools/list")).tools.length, 0);
+      await assert.rejects(tool("fa_show_icons", { name: "heart" }), /Tool is disabled/);
+      state.enabledTools = { icons: true, animations: true };
+      fs.writeFileSync(stateFile, JSON.stringify(state));
+
+      const found = await tool("fa_search_animations", { name: "heartbeat" });
+      assert.match(found.content[0].text, /id: beat/);
+      assert.equal(found.structuredContent.animations[0].css, undefined);
+      assert.doesNotMatch(found.content[0].text, /@keyframes/);
+      const animationSnippet = await tool("fa_get_animations", { name: found.structuredContent.animations[0].id });
+      assert(animationSnippet.content[0].text.includes(animations.toCss(beat.css)));
+      assert.match(animationSnippet.content[0].text, /Apply class: animate-beat/);
+      assert.equal((await tool("fa_get_animations", { name: "heartbeat" })).isError, true);
+      assert.match((await tool("fa_search_animations", {})).content[0].text, /offset 5/);
+      assert.equal((await tool("fa_search_animations", { offset: -1 })).isError, true);
+      assert.match((await tool("fa_search_animations", { name: "no-such-animation" })).content[0].text, /No animations found/);
+
+      const discoveredIcons = await tool("fa_search_icons", { name: "affection" });
+      assert.equal(discoveredIcons.structuredContent.icons[0].name, "heart");
+      assert.equal(discoveredIcons.structuredContent.icons[0].snippet, undefined);
+      assert.equal(discoveredIcons.structuredContent.icons[0].svg, undefined);
+      assert.doesNotMatch(discoveredIcons.content[0].text, /<svg/);
+      const snippets = await tool("fa_get_icons", { items: discoveredIcons.structuredContent.icons.map(({ name, family }) => ({ name, family })) });
+      assert.equal(snippets.structuredContent.icons[0].snippet, svg);
+      assert.equal((await tool("fa_get_icons", { name: "affection", family: "test" })).isError, true);
+      assert.equal((await tool("fa_get_icons", { name: "hear", family: "test" })).isError, true);
+      assert.equal((await tool("fa_get_icons", { name: "heart", family: "wrong" })).isError, true);
+      assert.equal((await tool("fa_get_icons", { name: "heart", family: "all" })).isError, true);
+      const plain = await tool("fa_show_icons", { name: "heart", family: "test" });
+      assert.equal(plain.structuredContent.animation, undefined);
+      assert.equal(plain.structuredContent.icons[0].name, "heart");
+      const animated = await tool("fa_show_icons", { name: "heart", family: "test", animation: "beat" });
+      assert.equal(animated.structuredContent.icons[0].animation.id, "beat");
+      assert.match(animated.structuredContent.icons[0].animation.previewCss, /prefers-reduced-motion: no-preference/);
+      assert.match(animated.structuredContent.icons[0].animation.previewCss, /gallery-beat/);
+      assert.equal((await tool("fa_show_icons", { name: "heart", family: "test", animation: "unknown" })).isError, true);
+      for (const animation of ["", "  ", null]) {
+        const staticIcon = await tool("fa_show_icons", { name: "heart", family: "test", animation });
+        assert.equal(staticIcon.structuredContent.icons[0].name, "heart");
+        assert.equal(staticIcon.structuredContent.animation, undefined);
+        const staticItems = await tool("fa_show_icons", { family: "test", animation: "beat", items: [{ name: "heart", animation }, { name: "star" }] });
+        assert.equal(staticItems.structuredContent.icons[0].animation, undefined);
+        assert.equal(staticItems.structuredContent.icons[1].animation.id, "beat");
+      }
+      assert.equal((await tool("fa_show_icons", { name: "heart", family: "test", animation: 123 })).isError, true);
+      assert.equal((await tool("fa_show_icons", { family: "test", items: [{ name: "heart", animation: false }] })).isError, true);
+
+      const choices = items.map(makeEntry).filter((entry) => entry.previewCss).slice(0, 5);
+      assert.equal(choices.length, 5);
+      const animationBatch = await tool("fa_get_animations", { names: choices.map((entry) => entry.id) });
+      assert.deepEqual(animationBatch.structuredContent.animations.map((entry) => entry.id), choices.map((entry) => entry.id));
+      const requests = ["heart", "star", "home", "bell", "user"].map((name, index) => ({ name, family: "test", animation: choices[index].id }));
+      const batch = await tool("fa_show_icons", { items: requests });
+      assert.equal(batch.structuredContent.icons.length, 5);
+      assert.deepEqual(batch.structuredContent.icons.map((icon) => icon.name), requests.map((item) => item.name));
+      assert.deepEqual(batch.structuredContent.icons.map((icon) => icon.animation.id), choices.map((item) => item.id));
+      assert.equal(new Set(batch.structuredContent.icons.map((icon) => icon.animation.id)).size, 5);
+      const mixed = await tool("fa_show_icons", { family: "test", items: [{ name: "heart", animation: choices[0].id }, { name: "star" }] });
+      assert.equal(mixed.structuredContent.icons[1].animation, undefined);
+      assert.equal((await tool("fa_show_icons", { items: [] })).isError, true);
+      const combined = await tool("fa_show_icons", { items: requests, animation: choices[0].id });
+      assert.deepEqual(combined.structuredContent.icons.map((icon) => icon.name), requests.map((item) => item.name));
+      assert.deepEqual(combined.structuredContent.icons.map((icon) => icon.animation.id), choices.map((item) => item.id));
+      const inherited = await tool("fa_show_icons", { items: [{ name: "heart" }, { name: "star", animation: choices[1].id }], family: "test", animation: choices[0].id });
+      assert.deepEqual(inherited.structuredContent.icons.map((icon) => icon.animation.id), choices.slice(0, 2).map((item) => item.id));
+      const discoveredTiles = await tool("fa_search_icons", { name: "tile", limit: 65 });
+      assert.equal(discoveredTiles.structuredContent.icons.length, 65);
+      const selections = discoveredTiles.structuredContent.icons.map(({ name, family }) => ({ name, family }));
+      assert.equal((await tool("fa_get_icons", { items: selections })).structuredContent.icons.length, 65);
+      assert.equal((await tool("fa_show_icons", { items: selections })).structuredContent.icons.length, 65);
+      assert.equal((await tool("fa_show_icons", { name: "tile", family: "test" })).isError, true);
+      assert.equal((await tool("fa_show_icons", { name: "heart", family: "wrong" })).isError, true);
+      assert.equal((await tool("fa_show_icons", { family: "test", items: [{ name: "heart" }, { name: "no-such-icon" }] })).isError, true);
+      assert.match((await tool("fa_show_icons", { family: "test", items: [{ name: "heart" }, { name: "star", animation: "unknown" }] })).content[0].text, /Item 2.*unknown animation/);
+
+      state.animations = [{ ...makeEntry(beat), id: "custom-beat", label: "Custom Beat", keywords: ["unique-keyword"] }];
+      fs.writeFileSync(stateFile, JSON.stringify(state));
+      assert.match((await tool("fa_search_animations", { name: "unique-keyword" })).content[0].text, /id: custom-beat/);
+      assert.equal((await tool("fa_get_animations", { name: "beat" })).isError, true);
+      assert.equal((await tool("fa_show_icons", { name: "heart", family: "test", animation: "beat" })).isError, true);
+      assert.equal((await tool("fa_show_icons", { name: "heart", family: "test", animation: "custom-beat" })).structuredContent.icons[0].animation.id, "custom-beat");
+    } finally {
+      if (child && child.exitCode === null && child.signalCode === null) {
+        const exited = new Promise((resolve) => child.once("exit", resolve));
+        child.stdin.end();
+        await exited;
+      }
+      fs.rmSync(temp, { recursive: true, force: true });
+    }
+  });
+
+  test("the MCP gallery applies preview CSS only to explicitly animated icons", () => {
+    const gallery = fixture().load("src\\mcp\\gallery.ts").GALLERY_HTML;
+    const source = gallery.slice(gallery.indexOf("  function render(result)"), gallery.indexOf("\n  window.addEventListener", gallery.indexOf("  function render(result)")));
+    const element = () => ({
+      children: [], appendChild(child) { this.children.push(child); },
+      attachShadow() { return this.shadow = element(); }, querySelector() { return null; },
+    });
+    const grid = element();
+    const context = {
+      grid, title: {}, summary: {}, hideTip() {}, document: { createElement: element },
+      cleanSvg: () => element(), text: element, copyButton: element, buildTip: element, attachTip() {},
+    };
+    vm.runInNewContext(source, context);
+    const data = { query: "heart", offset: 0, totalMatches: 1, remaining: 0, icons: [{ name: "heart", svg }] };
+    context.render({ structuredContent: data });
+    assert.equal(grid.children[0].children[0].shadow, undefined);
+    grid.children = [];
+    data.animation = { label: "Beat", previewCss: "@keyframes gallery-beat {}" };
+    context.render({ structuredContent: data });
+    const shadow = grid.children[0].children[0].shadow;
+    assert.match(shadow.children[0].textContent, /@keyframes gallery-beat/);
+    assert.match(context.title.textContent, /Beat/);
+    grid.children = [];
+    delete data.animation;
+    data.query = "Selected icons";
+    data.selection = true;
+    data.icons = [
+      { name: "heart", svg, animation: { label: "Beat", previewCss: "@keyframes gallery-beat {}" } },
+      { name: "star", svg, animation: { label: "Spin", previewCss: "@keyframes gallery-spin {}" } },
+      { name: "home", svg },
+    ];
+    context.render({ structuredContent: data });
+    assert.match(grid.children[0].children[0].shadow.children[0].textContent, /gallery-beat/);
+    assert.doesNotMatch(grid.children[0].children[0].shadow.children[0].textContent, /gallery-spin/);
+    assert.match(grid.children[1].children[0].shadow.children[0].textContent, /gallery-spin/);
+    assert.equal(grid.children[2].children[0].shadow, undefined);
+    assert.equal(context.title.textContent, "Selected icons");
   });
 
   test("MCP resources use documented file extensions", async () => {

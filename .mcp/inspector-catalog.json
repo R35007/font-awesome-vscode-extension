@@ -3,7 +3,7 @@
     "font-awesome-icons": {
       "type": "stdio",
       "command": "node",
-      "args": ["out/mcp/server.js", "--icons-dir", "icons", "--state-file", "out/mcp-inspector-state.json"],
+      "args": ["out/mcp/server.js", "--icons-dir", "icons", "--state-file", "out/mcp-inspector-generated-state.json"],
       "protocolEra": "modern"
     }
   }

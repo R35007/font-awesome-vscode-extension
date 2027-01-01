@@ -53,6 +53,7 @@ export interface SearchOptions {
   offset: number;
   /** How many icons to return. Defaults to the page size. */
   limit?: number;
+  exact?: boolean;
 }
 
 export interface SearchResult {
@@ -81,6 +82,8 @@ interface Entry {
   name: string;
   nameKey: string;
   labelKey: string;
+  label: string;
+  keywords: string[];
   family: string;
   categories: string[];
   /** Bit `n` is set when the icon has a usable snippet of `SNIPPET_TYPES[n]`. */
@@ -95,9 +98,9 @@ export interface EnabledView {
 
 const EMPTY_STATE: McpState = { version: 1, disabledFamilies: [], customIcons: [] };
 const MAX_CACHED_FILES = 2;
-const INDEX_VERSION = 5;
+const INDEX_VERSION = 6;
 
-type CachedRow = [file: number, position: number, name: string, labelKey: string, family: number, categories: string[], snippets: number, svgPath?: string];
+type CachedRow = [file: number, position: number, name: string, labelKey: string, family: number, categories: string[], snippets: number, svgPath: string | undefined, label: string, keywords: string[]];
 interface CachedIndex {
   signature: string;
   files: string[];
@@ -161,6 +164,8 @@ const toEntryOf = (icon: StateIcon, family: string, categories: string[], positi
   name: icon.name,
   nameKey: toKey(icon.name),
   labelKey: toKey(getLabel(icon as { name: string; label?: string })),
+  label: getLabel(icon as { name: string; label?: string }),
+  keywords: (Array.isArray(icon.keywords) ? icon.keywords : typeof icon.keywords === "string" ? icon.keywords.split(/[\s,]+/) : []).map(String).filter(Boolean),
   family,
   categories: categories.map((category) => String(category).toLowerCase()),
   snippets: snippetMask(withFamily(icon, family)),
@@ -198,13 +203,15 @@ export class IconCatalog {
     try {
       const cache = JSON.parse(await fs.promises.readFile(this.cacheFile, "utf-8")) as CachedIndex;
       if (cache.signature !== signature) return undefined;
-      return cache.rows.map(([file, position, name, labelKey, family, categories, snippets, svgPath]) => ({
+      return cache.rows.map(([file, position, name, labelKey, family, categories, snippets, svgPath, label, keywords]) => ({
         file: file < 0 ? undefined : cache.files[file],
         position,
         svgPath: svgPath || undefined,
         name,
         nameKey: toKey(name),
         labelKey: labelKey || toKey(name),
+        label,
+        keywords,
         family: cache.families[family],
         categories,
         snippets,
@@ -224,8 +231,7 @@ export class IconCatalog {
       const rows = entries.map((entry): CachedRow => {
         let family = familyIndex.get(entry.family);
         if (family === undefined) familyIndex.set(entry.family, (family = families.push(entry.family) - 1));
-        const row: CachedRow = [entry.file === undefined ? -1 : fileIndex.get(entry.file)!, entry.position, entry.name, entry.labelKey === entry.nameKey ? "" : entry.labelKey, family, entry.categories, entry.snippets];
-        if (entry.svgPath) row.push(entry.svgPath);
+        const row: CachedRow = [entry.file === undefined ? -1 : fileIndex.get(entry.file)!, entry.position, entry.name, entry.labelKey === entry.nameKey ? "" : entry.labelKey, family, entry.categories, entry.snippets, entry.svgPath, entry.label, entry.keywords];
         return row;
       });
       await fs.promises.mkdir(path.dirname(this.cacheFile), { recursive: true });
@@ -339,7 +345,7 @@ export class IconCatalog {
     return (this.view = { families, categories, entries });
   }
 
-  async search(options: SearchOptions): Promise<SearchResult> {
+  private async rankEntries(options: SearchOptions) {
     const view = await this.getEnabledView();
     const query = toKey(options.name);
     const toSet = (value: string | string[]) => {
@@ -357,14 +363,31 @@ export class IconCatalog {
       if (!(entry.snippets & bit)) continue;
 
       let rank = -1;
-      if (entry.nameKey === query || entry.labelKey === query) rank = 0;
+      if (options.exact) {
+        if (entry.name.toLowerCase() === options.name.trim().toLowerCase()) rank = 0;
+      } else if (entry.nameKey === query || entry.labelKey === query) rank = 0;
       else if (entry.nameKey.startsWith(query) || entry.labelKey.startsWith(query)) rank = 1;
       else if (entry.nameKey.includes(query) || entry.labelKey.includes(query)) rank = 2;
+      else if ([...entry.keywords, ...entry.categories].some((value) => toKey(value).includes(query))) rank = 3;
       if (rank >= 0) ranked.push({ entry, rank });
     }
     ranked.sort((a, b) => a.rank - b.rank || compareText(a.entry.family, b.entry.family) || compareText(a.entry.name, b.entry.name));
 
-    const page = ranked.slice(options.offset, options.offset + (options.limit ?? PAGE_SIZE)).map(({ entry }) => entry);
+    return ranked.map(({ entry }) => entry);
+  }
+
+  async discover(options: SearchOptions) {
+    const ranked = await this.rankEntries(options);
+    const icons = ranked.slice(options.offset, options.offset + (options.limit ?? PAGE_SIZE)).map((entry) => ({
+      name: entry.name, label: entry.label, family: entry.family, categories: entry.categories, keywords: entry.keywords,
+      snippetTypes: SNIPPET_TYPES.filter((_, index) => entry.snippets & (1 << index)),
+    }));
+    return { totalMatches: ranked.length, offset: options.offset, icons };
+  }
+
+  async search(options: SearchOptions): Promise<SearchResult> {
+    const ranked = await this.rankEntries(options);
+    const page = ranked.slice(options.offset, options.offset + (options.limit ?? PAGE_SIZE));
     return { totalMatches: ranked.length, offset: options.offset, icons: await this.loadIcons(page, options.snippetType) };
   }
 

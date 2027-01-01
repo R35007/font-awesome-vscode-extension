@@ -2,6 +2,7 @@ import * as fs from "fs";
 import * as path from "path";
 import * as vscode from "vscode";
 import { IconsView } from "../IconView_Sidebar";
+import { AnimationStore, toMcpAnimation } from "../animations";
 import { Settings } from "../Settings";
 import { logger } from "../logger";
 import { isBuiltInIcon } from "../utilities";
@@ -14,10 +15,10 @@ const RENAME_RETRY_MS = 50;
 const SNIPPET_FIELDS = ["svg", "base64", "react", "tsx", "jsx", "class", "html", "vue", "unicode"] as const;
 
 /**
- * Registers the MCP server that lets an LLM look up icon snippets.
- * The server is a separate process and cannot read the VS Code settings, so the disabled icon families and the custom icons are written to a state file that it reads on every call.
+ * Registers the MCP server for icon and animation lookups.
+ * The server is a separate process, so the effective animations, disabled icon families, and custom icons are synchronized through a state file.
  */
-export function registerIconsMcpServer(context: vscode.ExtensionContext, iconsView: IconsView) {
+export function registerIconsMcpServer(context: vscode.ExtensionContext, iconsView: IconsView, animations: AnimationStore) {
   const stateFile = path.join(context.globalStorageUri.fsPath, STATE_FILE_NAME);
   const serverScript = path.join(context.extensionUri.fsPath, "out", "mcp", "server.js");
   const iconsFolder = path.join(context.extensionUri.fsPath, "icons");
@@ -30,7 +31,9 @@ export function registerIconsMcpServer(context: vscode.ExtensionContext, iconsVi
   const writeState = async () => {
     const state = JSON.stringify({
       version: 1,
+      enabledTools: { icons: Settings.enableMcpIconTools, animations: Settings.enableMcpAnimationTools },
       disabledFamilies: Settings.disabledIconFamilies,
+      animations: animations.items.map(toMcpAnimation),
       customIcons: iconsView.catalog
         .filter((icon) => !isBuiltInIcon(icon))
         .map((icon) => ({
@@ -38,6 +41,7 @@ export function registerIconsMcpServer(context: vscode.ExtensionContext, iconsVi
           label: icon.label,
           family: icon.family,
           categories: icon.categories,
+          keywords: icon.keywords,
           ...Object.fromEntries(SNIPPET_FIELDS.map((field) => [field, icon[field]])),
         })),
     });
@@ -62,29 +66,36 @@ export function registerIconsMcpServer(context: vscode.ExtensionContext, iconsVi
     lastState = state;
   };
 
-  /** Writes run one after the other; a failure only affects the icon tools and is reported when the server asks for its definition. */
+  /** Writes run one after the other; report failures and allow the next synchronization to retry. */
   const syncState = () => {
-    pending = pending.then(writeState).catch((error) => logger.error("Could not write the icon tools state", error));
-    return pending;
+    const operation = pending.then(writeState);
+    pending = operation.catch((error) => {
+      logger.error("Could not write the MCP tools state", error);
+      void vscode.window.showErrorMessage(`Could not update the MCP tools: ${error instanceof Error ? error.message : String(error)}`);
+    });
+    return operation;
   };
 
   const scheduleSync = () => {
     clearTimeout(timer);
-    timer = setTimeout(() => void syncState(), SYNC_DELAY_MS);
+    timer = setTimeout(() => void syncState().catch(() => undefined), SYNC_DELAY_MS);
   };
 
   context.subscriptions.push(
     definitionsChanged,
     new vscode.Disposable(() => clearTimeout(timer)),
     iconsView.onDidChangeCatalog(scheduleSync),
+    animations.onDidChange(scheduleSync),
     vscode.workspace.onDidChangeConfiguration((event) => {
       if (event.affectsConfiguration("font-awesome.settings.disabledIconFamilies")) scheduleSync();
-      if (event.affectsConfiguration("font-awesome.settings.enableMcpServer")) definitionsChanged.fire();
+      if (event.affectsConfiguration("font-awesome.settings.enableMcpIconTools") || event.affectsConfiguration("font-awesome.settings.enableMcpAnimationTools")) {
+        void syncState().then(() => definitionsChanged.fire(), () => undefined);
+      }
     }),
     vscode.lm.registerMcpServerDefinitionProvider(PROVIDER_ID, {
       onDidChangeMcpServerDefinitions: definitionsChanged.event,
       provideMcpServerDefinitions: async () => {
-        if (!Settings.enableMcpServer) return [];
+        if (!Settings.enableMcpIconTools && !Settings.enableMcpAnimationTools) return [];
         await iconsView.whenLoaded;
         await syncState();
         return [
@@ -101,5 +112,5 @@ export function registerIconsMcpServer(context: vscode.ExtensionContext, iconsVi
     })
   );
 
-  void syncState();
+  void syncState().catch(() => undefined);
 }

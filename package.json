@@ -193,11 +193,17 @@
           "default": false,
           "description": "Sync the comparison preview's size and inverted colors with the current selection. In the Icons view, also sync its animation. The Animations view keeps the comparison's animation unchanged. Also available in both view title menus."
         },
-        "font-awesome.settings.enableMcpServer": {
+        "font-awesome.settings.enableMcpIconTools": {
           "order": 13,
           "type": "boolean",
           "default": true,
-          "description": "Let AI chat look up icon snippets through the **Font Awesome Icons** MCP server (`fa_search_icons` and `fa_list_icon_families_and_categories` tools). Icons from disabled icon families are never returned."
+          "description": "Enable the MCP icon search, list and gallery tools. Also available in the Icons view title menu."
+        },
+        "font-awesome.settings.enableMcpAnimationTools": {
+          "order": 14,
+          "type": "boolean",
+          "default": true,
+          "description": "Enable the MCP animation search and CSS snippet tool. Also available in the Animations view title menu."
         }
       }
     },
@@ -326,6 +332,26 @@
       {
         "command": "font-awesome.disableSyncComparison",
         "title": "✓⠀Sync Comparison",
+        "category": "Font Awesome"
+      },
+      {
+        "command": "font-awesome.enableMcpIconTools",
+        "title": "⠀⠀MCP Icon Tools",
+        "category": "Font Awesome"
+      },
+      {
+        "command": "font-awesome.disableMcpIconTools",
+        "title": "✓⠀MCP Icon Tools",
+        "category": "Font Awesome"
+      },
+      {
+        "command": "font-awesome.enableMcpAnimationTools",
+        "title": "⠀⠀MCP Animation Tools",
+        "category": "Font Awesome"
+      },
+      {
+        "command": "font-awesome.disableMcpAnimationTools",
+        "title": "✓⠀MCP Animation Tools",
         "category": "Font Awesome"
       },
       {
@@ -976,6 +1002,26 @@
       ],
       "view/title": [
         {
+          "command": "font-awesome.enableMcpIconTools",
+          "when": "view == font-awesome.icons-view && !mcpIconToolsEnabled",
+          "group": "a@9"
+        },
+        {
+          "command": "font-awesome.disableMcpIconTools",
+          "when": "view == font-awesome.icons-view && mcpIconToolsEnabled",
+          "group": "a@9"
+        },
+        {
+          "command": "font-awesome.enableMcpAnimationTools",
+          "when": "view == font-awesome.animations-view && !mcpAnimationToolsEnabled",
+          "group": "a@9"
+        },
+        {
+          "command": "font-awesome.disableMcpAnimationTools",
+          "when": "view == font-awesome.animations-view && mcpAnimationToolsEnabled",
+          "group": "a@9"
+        },
+        {
           "command": "font-awesome.toggleSyncComparison",
           "when": "view == font-awesome.icons-view && !syncComparison || view == font-awesome.animations-view && !syncComparison",
           "group": "a@8"
@@ -1285,7 +1331,7 @@
     "build:webview": "tsc -p ./tsconfig.webview.json",
     "compile": "npm run typecheck && npm run build:webview && node scripts/build.mjs --dev",
     "watch": "npm run build:webview && node scripts/build.mjs --watch",
-    "mcp:inspect": "npm run compile && npx --yes @modelcontextprotocol/inspector@latest --catalog .mcp/inspector-catalog.json",
+    "mcp:inspect": "npm run compile && node scripts/mcp-inspector-state.cjs && npx --yes @modelcontextprotocol/inspector@latest --catalog .mcp/inspector-catalog.json",
     "lint": "eslint src",
     "test:animations": "node --test scripts/animations.test.cjs"
   },

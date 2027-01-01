@@ -55,11 +55,12 @@ export const GALLERY_HTML = `<!DOCTYPE html>
   /* The tile color comes from the VS Code theme (the fallback is for other hosts); the icon takes the contrasting color. */
   .glyph { display: flex; align-items: center; justify-content: center; width: 100%; height: 56px; border-radius: 6px; background: var(--vscode-menu-selectionBackground, #0060c0); color: #ffffff; color: contrast-color(var(--vscode-menu-selectionBackground, #0060c0)); fill: currentColor; }
   .glyph svg { width: 36px; height: 36px; max-width: 100%; max-height: 100%; }
-  .label { display: flex; align-items: center; justify-content: center; gap: 2px; width: 100%; min-width: 0; }
+  .label { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-width: 0; }
   .name { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+  .animation { color: var(--fa-muted); overflow-wrap: anywhere; }
   .empty { color: var(--fa-muted); }
-  .copy { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--fa-muted);   cursor: pointer; }
-  .copy:hover { background: var(--fa-border); color: var(--fa-text); }
+  .copy { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--fa-muted); cursor: pointer; }
+  .copy:hover { background: var(--vscode-toolbar-hoverBackground, rgba(127, 127, 127, 0.16)); color: var(--fa-text); }
   .copy:focus-visible { outline: 2px solid var(--fa-text); outline-offset: 1px; }
   .copy svg { width: 14px; height: 14px; flex: none; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -238,6 +239,7 @@ export const GALLERY_HTML = `<!DOCTYPE html>
     var list = document.createElement("dl");
     detailRow(list, "Name", { code: icon.name });
     detailRow(list, "Family", icon.family);
+    if (icon.animation) detailRow(list, "Animation", icon.animation.label);
     if (Array.isArray(icon.categories) && icon.categories.length) detailRow(list, icon.categories.length > 1 ? "Categories" : "Category", icon.categories.join(", "));
     if (details.class) detailRow(list, "Class", { code: details.class });
     if (details.unicode) detailRow(list, "Unicode", { code: details.unicode });
@@ -322,23 +324,32 @@ export const GALLERY_HTML = `<!DOCTYPE html>
       summary.className = "summary empty";
       return;
     }
-    title.textContent = 'Icons for "' + data.query + '"';
+    var animation = data.animation && typeof data.animation.previewCss === "string" ? data.animation : null;
+    title.textContent = data.selection ? "Selected icons" : 'Icons for "' + data.query + '"' + (animation ? " — " + animation.label : "");
     var first = data.offset + 1;
     var last = data.offset + data.icons.length;
     summary.className = "summary";
     summary.textContent = "Showing " + first + "-" + last + " of " + data.totalMatches + (data.remaining ? ". " + data.remaining + " more not shown. Ask for more to see the next ones." : ".");
     data.icons.forEach(function (icon) {
+      var iconAnimation = icon.animation && typeof icon.animation.previewCss === "string" ? icon.animation : animation;
       var item = document.createElement("li");
       var glyph = document.createElement("span");
       glyph.className = "glyph";
       var svg = typeof icon.svg === "string" ? cleanSvg(icon.svg) : null;
-      if (svg) glyph.appendChild(svg);
+      if (svg && iconAnimation) {
+        var shadow = glyph.attachShadow({ mode: "closed" });
+        var style = document.createElement("style");
+        style.textContent = "svg { width: 36px; height: 36px; max-width: 100%; max-height: 100%; }\\n" + iconAnimation.previewCss;
+        shadow.appendChild(style);
+        shadow.appendChild(svg);
+      } else if (svg) glyph.appendChild(svg);
       item.appendChild(glyph);
       var label = document.createElement("div");
       label.className = "label";
       label.appendChild(text("span", "name", icon.name));
       if (typeof icon.svg === "string") label.appendChild(copyButton(icon));
       item.appendChild(label);
+      if (icon.animation && iconAnimation) item.appendChild(text("span", "animation", iconAnimation.label));
       var tip = buildTip(icon);
       item.appendChild(tip);
       var button = item.querySelector(".copy");

@@ -64,7 +64,10 @@ export class Settings {
   static get syncComparison() {
     return Settings.getSettings('syncComparison') === true;
   }
-  static get enableMcpServer() {
-    return Settings.getSettings('enableMcpServer') !== false;
+  static get enableMcpIconTools() {
+    return Settings.getSettings('enableMcpIconTools') === true;
+  }
+  static get enableMcpAnimationTools() {
+    return Settings.getSettings('enableMcpAnimationTools') === true;
   }
 }
