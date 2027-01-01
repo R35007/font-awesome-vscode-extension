@@ -9,6 +9,6 @@ To see different combinations together, ask **“Show me five different icons wi
 
 For several styles in one gallery, ask **“Show me broken heart and heart pulse icons together”**; you can also request a specific number or all matches.
 
-The tools first discover available icon names and animation ids with **Search icons** and **Search animations**. **Get icons** and **Get animations** then retrieve snippets for exact selections, and **Show icons** renders all selections in one app. Search results contain metadata, not snippets. Chat should reuse results already fetched for the same query, icon name and family, snippet type, or animation id while the catalog is unchanged.
+The tools first discover available icon names and animation ids with **Search icons** and **Search animations**. Each result includes a suggested get-tool call and its arguments. **Get icons** and **Get animations** then retrieve snippets for exact selections, and **Show icons** renders all selections in one app. Search results contain metadata, not snippets. Chat should reuse results already fetched for the same query, icon name and family, snippet type, or animation id while the catalog is unchanged.
 
 Use **MCP Icon Tools** in the Icons view title menu and **MCP Animation Tools** in the Animations view title menu to enable or disable each group independently.

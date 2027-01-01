@@ -157,7 +157,7 @@ const toolDefinitions = (enabled: EnabledTools) => [
     name: TOOL_SEARCH,
     title: "Search icons",
     description: [
-      "Discovers available icons by query, name, label, category or keywords. Returns exact names, families and metadata only; no snippets or SVG loading.",
+      "Discovers available icons by query, name, label, category or keywords. Returns exact names, metadata and suggested get-tool calls; no snippets or SVG loading.",
       "Use it when building pages or components that need icons, so the code uses icons that really exist in the chosen set.",
       `Returns ${PAGE_SIZE} names by default; set limit for more, or offset for the next page.`,
       `Pass name as query. Select exact returned names and families, then use ${TOOL_GET_ICONS} for snippets before ${TOOL_SHOW} for rendering. Reuse existing results for the same query.`,
@@ -239,7 +239,7 @@ const toolDefinitions = (enabled: EnabledTools) => [
   {
     name: TOOL_ANIMATIONS,
     title: "Search animations",
-    description: `Discovers available animation ids, labels and metadata by name, category or keywords. No CSS returned. Use exact ids with ${TOOL_GET_ANIMATIONS} to retrieve snippets. Reuse existing discovery results for the same query.`,
+    description: `Discovers available animation ids, labels, metadata and suggested ${TOOL_GET_ANIMATIONS} calls by name, category or keywords. No CSS returned. Reuse existing discovery results for the same query.`,
     inputSchema: {
       type: "object",
       properties: {
@@ -288,6 +288,13 @@ const readChoice = (value: unknown, allowed: readonly string[], label: string): 
 
 const toKey = (value: string) => value.toLowerCase().replace(/[\s_-]+/g, "");
 
+const tableCell = (value: string) => value.replace(/[&<>|\\`*[\]]/g, (char) => `&#${char.charCodeAt(0)};`).replace(/[\r\n]/g, " ");
+const nextCallTable = (rows: { name: string; nextCall: { toolName: string; arguments: object } }[]) => [
+  "| name | toolName | arguments |",
+  "| --- | --- | --- |",
+  ...rows.map(({ name, nextCall }) => `| ${tableCell(name)} | ${tableCell(nextCall.toolName)} | ${tableCell(JSON.stringify(nextCall.arguments))} |`),
+];
+
 /** Resolves a family or category the model passed to real names. Models often guess these values, so a wrong one is ignored instead of failing the search. */
 const resolveFilter = (value: unknown, allowed: readonly string[], label: string): { values: string[] | "all"; text: string; note?: string } => {
   const requested = typeof value === "string" ? value.trim() : "";
@@ -316,15 +323,23 @@ const callSearch = async (args: Record<string, unknown>) => {
   const snippetType = readChoice(args.snippetType, SNIPPET_TYPES, "snippetType");
   if (snippetType instanceof Error) return textResult(snippetType.message, true);
   const result = await catalog.discover({ name, family: family.values, category: category.values, snippetType: (snippetType ?? "name") as SnippetType, offset, limit });
-  const remaining = Math.max(0, result.totalMatches - offset - result.icons.length);
+  const icons = result.icons.map((icon) => ({
+    ...icon,
+    nextCall: {
+      toolName: TOOL_GET_ICONS,
+      arguments: { name: icon.name, family: icon.family, snippetType: snippetType ?? (icon.snippetTypes.includes("svg") ? "svg" : "name") },
+    },
+  }));
+  const remaining = Math.max(0, result.totalMatches - offset - icons.length);
   return {
     ...textResult([
       ...[family.note, category.note].filter(Boolean),
-      `Found ${result.totalMatches} icons. Returned ${result.icons.length}; ${remaining} more not shown.${remaining ? ` Next offset: ${offset + result.icons.length}.` : ""}`,
-      ...result.icons.map((icon) => `${icon.name} — ${icon.label} (family: ${icon.family}; keywords: ${icon.keywords.join(", ")})`),
+      `Found ${result.totalMatches} icons. Returned ${icons.length}; ${remaining} more not shown.${remaining ? ` Next offset: ${offset + icons.length}.` : ""}`,
+      ...(icons.length ? ["", ...nextCallTable(icons), ""] : []),
+      ...icons.map((icon) => `${icon.name} — ${icon.label} (family: ${icon.family}; keywords: ${icon.keywords.join(", ")})`),
       result.totalMatches ? `Use exact names and families with ${TOOL_GET_ICONS} to retrieve snippets. Reuse these results for the same query.` : "No icons found. Try another query or keyword.",
     ].join("\n")),
-    structuredContent: { query: name, ...result, remaining },
+    structuredContent: { query: name, ...result, icons, remaining },
   };
 };
 
@@ -343,12 +358,19 @@ const callAnimations = async (args: Record<string, unknown>) => {
     structuredContent: { totalMatches: matches.length, offset, remaining: Math.max(0, matches.length - offset), animations: [] },
   };
   const remaining = Math.max(0, matches.length - offset - page.length);
-  const lines = [`Found ${matches.length} animation(s). Returned ${page.length} (${offset + 1}-${offset + page.length}); ${remaining} more not shown.${remaining ? ` Call ${TOOL_ANIMATIONS} with offset ${offset + page.length} for the next page.` : ""}`];
+  const discovered = page.map(({ id, label, categories, keywords }) => ({
+    id, label, categories, keywords,
+    nextCall: { toolName: TOOL_GET_ANIMATIONS, arguments: { name: id } },
+  }));
+  const lines = [
+    `Found ${matches.length} animation(s). Returned ${page.length} (${offset + 1}-${offset + page.length}); ${remaining} more not shown.${remaining ? ` Call ${TOOL_ANIMATIONS} with offset ${offset + page.length} for the next page.` : ""}`,
+    "", ...nextCallTable(discovered.map((animation) => ({ name: animation.id, nextCall: animation.nextCall }))),
+  ];
   for (const animation of page) {
     lines.push("", `### ${animation.label} (id: ${animation.id})`, `Categories: ${animation.categories.join(", ") || "none"}`, `Keywords: ${animation.keywords.join(", ")}`);
   }
   lines.push(`Use exact ids with ${TOOL_GET_ANIMATIONS} to retrieve CSS. Reuse existing results for the same query.`);
-  return { ...textResult(lines.join("\n")), structuredContent: { totalMatches: matches.length, offset, remaining, animations: page.map(({ id, label, categories, keywords }) => ({ id, label, categories, keywords })) } };
+  return { ...textResult(lines.join("\n")), structuredContent: { totalMatches: matches.length, offset, remaining, animations: discovered } };
 };
 
 const getExactIcon = async (args: Record<string, unknown>, snippetType: SnippetType) => {

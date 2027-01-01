@@ -321,7 +321,7 @@ export class IconCatalog {
     if (this.view) return this.view;
 
     const custom = this.state.customIcons.flatMap((icon, position) => {
-      const entry = toEntry(icon, "others", position);
+      const entry = toEntry(icon && typeof icon === "object" ? { ...icon, svg: icon.svg ?? "" } : icon, "others", position);
       if (entry) entry.custom = icon;
       return entry ?? [];
     });
