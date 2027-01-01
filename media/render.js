@@ -283,11 +283,12 @@ const showEmptyState = (empty) => {
 };
 
 /** Filters, sorts and renders the icons. `selectFirst` also selects the first match and scrolls to top. */
-export const refresh = (selectFirst, preserveFocus = false) => {
+export const refresh = (selectFirst, preserveFocus = false, animate = true) => {
   if (!catalogReady) return 0;
   const result = filterAndSort();
   cardList.render(result, {
     preserveFocus,
+    animate,
     fallbackFocus: dom.search,
     before: () => {
       const inCollection = viewState.showOnlyRecentIcons || viewState.showOnlyFavoriteIcons;

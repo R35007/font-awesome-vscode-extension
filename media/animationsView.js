@@ -4,6 +4,7 @@ import { createCardList } from "./cardList.js";
 import { createTooltip, tooltipDetails, tooltipCode, bindTooltip, bindPreviewTooltips } from "./tooltip.js";
 import { debounce, showView, bindViewSelect, showViewPicker, showCollapsed, bindCollapse, bindSearchRow, bindScrollToTop, bindIconSize, showResultCount } from "./toolbar.js";
 import { sanitize, normalize, sortBySearch, compareLabels } from "./search.js";
+import { shuffled } from "./shuffle.js";
 import { createBadges } from "./badges.js";
 import { startLoader } from "./loader.js";
 import { enhanceSelect } from "./combobox.js";
@@ -116,20 +117,35 @@ const cardList = createCardList({
   },
 });
 
+let randomRanks = new Map();
+const randomRank = ({ id }) => randomRanks.get(id) ?? randomRanks.size;
+const shuffleAnimations = () => {
+  const previous = animations.toSorted((a, b) => randomRank(a) - randomRank(b));
+  randomRanks = new Map(shuffled(previous).map(({ id }, index) => [id, index]));
+};
+// Animations have no families, so only the category scope forms groups.
+const randomGroup = ({ categories }) => state.randomizeShuffle === "category" && state.category === "all" ? categories.toSorted(compareLabels)[0] ?? "" : "";
+
 const collection = () => state.showOnlyRecents ? recents.flatMap((id) => findAnimation(id) ?? []) : state.showOnlyFavorites ? animations.filter(({ id }) => favoriteIds.has(id)) : animations;
 
 const filtered = (source) => {
   const inCategory = state.category === "all" ? source : source.filter(({ categories }) => categories.includes(state.category));
   const query = sanitize(state.searchText.trim());
   const sort = (list) => state.showOnlyRecents || state.sortByFeature ? list : list.toSorted((a, b) => compareLabels(a.label, b.label));
-  if (!query) return sort(inCategory);
-  const matches = inCategory
+  // Shuffled before searching, so the search priority stays and only equal matches follow the random order.
+  const ordered = state.sortByRandom
+    ? inCategory.toSorted((a, b) => compareLabels(randomGroup(a), randomGroup(b)) || randomRank(a) - randomRank(b))
+    : inCategory;
+  if (!query) return state.sortByRandom ? ordered : sort(ordered);
+  const matches = ordered
     .map((animation) => ({ animation, name: sanitize(animation.id), label: sanitize(animation.label), nameText: normalize(animation.id), labelText: normalize(animation.label) }))
     .filter(({ animation, name, label }) => {
       const texts = [name, label, ...animation.categories.map(sanitize), ...animation.keywords.map(sanitize)];
       return texts.some((text) => (state.matchWholeWord ? query === text : text.includes(query)));
     });
-  return sort((state.showOnlyRecents || !state.sortByFeature ? matches : sortBySearch(matches, state.searchText)).map(({ animation }) => animation));
+  const byRelevance = state.sortByRandom || (!state.showOnlyRecents && state.sortByFeature);
+  const result = (byRelevance ? sortBySearch(matches, state.searchText) : matches).map(({ animation }) => animation);
+  return state.sortByRandom ? result : sort(result);
 };
 
 // ---------- Categories ----------
@@ -513,6 +529,7 @@ window.addEventListener("message", ({ data }) => {
       showPreferences();
       showPreviewMode();
       setAnimations(value.animations);
+      shuffleAnimations();
       refresh(false);
       showComparison(value.comparison);
       comparison.setSync(value.syncComparison);
@@ -590,7 +607,13 @@ window.addEventListener("message", ({ data }) => {
       recents = value;
       if (state.showOnlyRecents) refresh(false, { preserveFocus: true });
       break;
+    case "ShuffleAnimations":
+      if (!state.sortByRandom) break;
+      shuffleAnimations();
+      refresh(true, { preserveFocus: true, animate: false });
+      break;
     case "UpdateState":
+      if ((value.sortByRandom && !state.sortByRandom) || (value.randomizeShuffle && value.randomizeShuffle !== state.randomizeShuffle)) shuffleAnimations();
       Object.assign(state, value);
       showPreferences();
       changeLayout(() => {

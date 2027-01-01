@@ -1,5 +1,6 @@
 import { icons, viewState, iconKey } from "./state.js";
 import { sanitize, normalize, sortBySearch, compareLabels } from "./search.js";
+import { shuffled } from "./shuffle.js";
 export { compareLabels } from "./search.js";
 
 // Search fields are normalized once per icon instead of on every keystroke.
@@ -7,6 +8,8 @@ const toEntry = (icon) => ({
   icon,
   family: icon.family,
   categories: (icon.categories ?? []).map((category) => category.toLowerCase()),
+  // The first category in label order.
+  categoryGroup: (icon.categories ?? []).map((category) => category.toLowerCase()).reduce((first, category) => !first || compareLabels(category, first) < 0 ? category : first, ""),
   name: sanitize(icon.name),
   label: sanitize(icon.label),
   nameText: normalize(icon.name),
@@ -23,7 +26,8 @@ const toEntry = (icon) => ({
     ...(icon.categories ?? []),
     ...(icon.keywords ?? [])
   ].filter(Boolean).map(sanitize).join("\u0000"),
-  rank: 0
+  rank: 0,
+  randomRank: 0
 });
 
 let entries = [];
@@ -45,9 +49,29 @@ const resultCache = new Map();
 export const categoriesByFamily = new Map();
 export const allCategories = [];
 
+// The entries in random order. It is only changed by a shuffle or catalog reload, and filtering keeps it, so nothing is sorted.
+let randomEntries = [];
+export const shuffleEntries = () => {
+  randomEntries = shuffled(randomEntries.length === entries.length ? randomEntries : entries);
+  randomEntries.forEach((entry, index) => { entry.randomRank = index; });
+  resultCache.clear();
+};
+
+/** Keeps the list order inside each group; only the group names are sorted. */
+const groupBy = (list, keyOf) => {
+  const groups = new Map();
+  for (const entry of list) {
+    const key = keyOf(entry);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(entry);
+  }
+  return [...groups.keys()].sort(compareLabels).flatMap((key) => groups.get(key));
+};
+
 /** Builds the search data and the categories again from the icons of the page. */
 export const rebuildIndex = () => {
   entries = icons.map(toEntry);
+  randomEntries = [];
   entryByKey = new Map(entries.map((entry) => [iconKey(entry.icon), entry]));
   resultCache.clear();
 
@@ -60,6 +84,7 @@ export const rebuildIndex = () => {
   for (const [family, set] of [...categoriesOfFamily].sort(([a], [b]) => compareLabels(a, b))) categoriesByFamily.set(family, [...set].sort(compareLabels));
   allCategories.length = 0;
   for (const category of [...new Set([...categoriesByFamily.values()].flat())].sort(compareLabels)) allCategories.push(category);
+  if (viewState.sortByRandom) shuffleEntries();
 };
 rebuildIndex();
 
@@ -72,6 +97,13 @@ const rankBy = (list, categories) => {
 const sort = (list) => {
   const { sortByFeature, searchText, iconFamily, iconCategory } = viewState;
 
+  if (viewState.sortByRandom) {
+    // Multi-category icons belong to their first alphabetical category when browsing all categories.
+    const randomized = viewState.randomizeShuffle === "family" ? groupBy(list, (entry) => entry.family)
+      : viewState.randomizeShuffle === "category" && iconCategory === "all" ? groupBy(list, (entry) => entry.categoryGroup)
+        : list;
+    return searchText?.trim().length ? sortBySearch(randomized, searchText) : randomized;
+  }
   if (!sortByFeature) return list.toSorted((a, b) => compare(a.labelLower, b.labelLower));
   if (searchText?.trim().length) return sortBySearch(list, searchText);
 
@@ -96,12 +128,14 @@ export const filterAndSort = () => {
   const wholeWord = matchWholeWord && hasSearchText;
 
   // Without a search the result only depends on the three filters and the sort, so it is kept for the next switch.
-  const cacheKey = trimmedSearchText || showOnlyFavoriteIcons || showOnlyRecentIcons ? "" : `${iconFamily}\u0000${iconCategory}\u0000${viewState.sortByFeature}`;
+  const cacheKey = trimmedSearchText || showOnlyFavoriteIcons || showOnlyRecentIcons ? "" : `${iconFamily}\u0000${iconCategory}\u0000${viewState.sortByFeature}\u0000${viewState.sortByRandom}\u0000${viewState.randomizeShuffle}`;
   const cached = cacheKey && resultCache.get(cacheKey);
   if (cached) return cached;
 
   // The favorites are looked up directly, so showing them never loops through the whole icon set.
-  const source = showOnlyRecentIcons ? recentEntries() : showOnlyFavoriteIcons ? favoriteEntries() : entries;
+  const collection = showOnlyRecentIcons ? recentEntries() : showOnlyFavoriteIcons ? favoriteEntries() : null;
+  const source = !viewState.sortByRandom ? collection ?? entries
+    : collection ? collection.toSorted((a, b) => a.randomRank - b.randomRank) : randomEntries;
 
   const matches = source.filter((entry) =>
     (iconFamily === "all" || iconFamily === entry.family) &&
@@ -110,7 +144,7 @@ export const filterAndSort = () => {
       (wholeWord ? query === entry.name || query === entry.label : entry.haystack.includes(query)))
   );
 
-  const result = (showOnlyRecentIcons ? matches : sort(matches)).map((entry) => entry.icon);
+  const result = (showOnlyRecentIcons && !viewState.sortByRandom ? matches : sort(matches)).map((entry) => entry.icon);
   if (cacheKey) {
     if (resultCache.size >= MAX_CACHED_RESULTS) resultCache.delete(resultCache.keys().next().value);
     resultCache.set(cacheKey, result);

@@ -1,7 +1,7 @@
 import { viewState, setViewState, post, iconKey } from "./state.js";
 import { startLoader, stopLoader } from "./loader.js";
 import { beginCatalogUpdate, addCatalogChunk, endCatalogUpdate } from "./catalog.js";
-import { filterAndSort } from "./filter.js";
+import { filterAndSort, shuffleEntries } from "./filter.js";
 import { dom, refresh, renderCategoryOptions, showSelected, toggleFavorite, syncFavoriteIcons, showTooltip, showIconTooltip, bindBadgePick, selectCard, setTabStop, findIcon, setIconContext, updateIconTitles, captureLayoutAnchor, syncLayout, cardList, tooltip } from "./render.js";
 import { applyAnimation, selectedAnimation, setAnimations, setAnimationFavorites } from "./animations.js";
 import { bindTooltip, bindPreviewTooltips } from "./tooltip.js";
@@ -296,9 +296,20 @@ const bindExtensionMessages = () => {
         viewState.showCategoryBadge = value;
         dom.badges.hidden = !value;
         break;
-      case "ToggleSortByFeature":
-        viewState.sortByFeature = value;
-        refresh(false);
+      case "SetIconSort": {
+        const changed = viewState.sortByRandom !== value.sortByRandom || viewState.randomizeShuffle !== value.randomizeShuffle;
+        // Reopening the view sends the same sort before its shuffle, which renders on its own.
+        if (!changed && viewState.sortByFeature === value.sortByFeature) break;
+        Object.assign(viewState, value);
+        if (changed && viewState.sortByRandom) shuffleEntries();
+        refresh(false, true);
+        break;
+      }
+      case "ShuffleIcons":
+        if (!viewState.sortByRandom) break;
+        shuffleEntries();
+        // No transition, so the new icons show at once.
+        refresh(true, true, false);
         break;
       case "ClearFilters":
         setViewState("iconFamily", "all");

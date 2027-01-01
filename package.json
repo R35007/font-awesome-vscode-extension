@@ -64,6 +64,22 @@
     "configuration": {
       "title": "Font Awesome",
       "properties": {
+        "font-awesome.settings.randomizeShuffle": {
+          "order": 15,
+          "type": "string",
+          "default": "all",
+          "enum": [
+            "all",
+            "family",
+            "category"
+          ],
+          "enumDescriptions": [
+            "Shuffle across all families and categories, respecting the current filters.",
+            "Shuffle within each family, or only the selected family.",
+            "Shuffle within each category, or only the selected category. With All selected, multi-category icons are grouped by their first alphabetical category."
+          ],
+          "description": "Shuffle scope when Sort By: Randomize is active, in the Icons and Animations views. Animations have no families, so family shuffles all of them. Search relevance always takes priority over random order."
+        },
         "font-awesome.settings.pngIconColor": {
           "order": 1,
           "type": "string",
@@ -545,6 +561,24 @@
         "title": "✓⠀Sort By: Alphabetical"
       },
       {
+        "command": "font-awesome.sortAnimationsRandomly",
+        "title": "⠀⠀Sort By: Randomize"
+      },
+      {
+        "command": "font-awesome.sortAnimationsRandomlyChecked",
+        "title": "✓⠀Sort By: Randomize"
+      },
+      {
+        "command": "font-awesome.shuffleAnimations",
+        "title": "Shuffle Animations",
+        "icon": {
+          "light": "images/shuffle-light.svg",
+          "dark": "images/shuffle-dark.svg"
+        },
+        "category": "Font Awesome",
+        "enablement": "animationSortByRandom"
+      },
+      {
         "command": "font-awesome.togglePlayAllAnimations",
         "title": "⠀⠀Play All"
       },
@@ -694,6 +728,24 @@
       {
         "command": "font-awesome.hideSortByAlphabetical",
         "title": "✓⠀Sort By: Alphabetical"
+      },
+      {
+        "command": "font-awesome.showSortByRandom",
+        "title": "⠀⠀Sort By: Randomize"
+      },
+      {
+        "command": "font-awesome.hideSortByRandom",
+        "title": "✓⠀Sort By: Randomize"
+      },
+      {
+        "command": "font-awesome.shuffleIcons",
+        "title": "Shuffle Icons",
+        "icon": {
+          "light": "images/shuffle-light.svg",
+          "dark": "images/shuffle-dark.svg"
+        },
+        "category": "Font Awesome",
+        "enablement": "sortByRandom"
       }
     ],
     "menus": {
@@ -921,6 +973,30 @@
         {
           "command": "font-awesome.hideSortByAlphabetical",
           "when": "false"
+        },
+        {
+          "command": "font-awesome.showSortByRandom",
+          "when": "false"
+        },
+        {
+          "command": "font-awesome.hideSortByRandom",
+          "when": "false"
+        },
+        {
+          "command": "font-awesome.shuffleIcons",
+          "when": "false"
+        },
+        {
+          "command": "font-awesome.sortAnimationsRandomly",
+          "when": "false"
+        },
+        {
+          "command": "font-awesome.sortAnimationsRandomlyChecked",
+          "when": "false"
+        },
+        {
+          "command": "font-awesome.shuffleAnimations",
+          "when": "false"
         }
       ],
       "webview/context": [
@@ -1016,6 +1092,16 @@
         }
       ],
       "view/title": [
+        {
+          "command": "font-awesome.shuffleIcons",
+          "when": "view == font-awesome.icons-view && sortByRandom",
+          "group": "navigation@-2"
+        },
+        {
+          "command": "font-awesome.shuffleAnimations",
+          "when": "view == font-awesome.animations-view && animationSortByRandom",
+          "group": "navigation@-2"
+        },
         {
           "command": "font-awesome.enableMcpIconTools",
           "when": "view == font-awesome.icons-view && !mcpIconToolsEnabled",
@@ -1298,43 +1384,63 @@
         },
         {
           "command": "font-awesome.sortAnimationsByFeature",
-          "when": "view == font-awesome.animations-view && !animationSortByFeature",
+          "when": "view == font-awesome.animations-view && !animationSortByFeature || view == font-awesome.animations-view && animationSortByRandom",
           "group": "b@1"
         },
         {
           "command": "font-awesome.sortAnimationsByFeatureChecked",
-          "when": "view == font-awesome.animations-view && animationSortByFeature",
+          "when": "view == font-awesome.animations-view && animationSortByFeature && !animationSortByRandom",
           "group": "b@1"
         },
         {
           "command": "font-awesome.sortAnimationsAlphabetically",
-          "when": "view == font-awesome.animations-view && animationSortByFeature",
+          "when": "view == font-awesome.animations-view && animationSortByFeature || view == font-awesome.animations-view && animationSortByRandom",
           "group": "b@2"
         },
         {
           "command": "font-awesome.sortAnimationsAlphabeticallyChecked",
-          "when": "view == font-awesome.animations-view && !animationSortByFeature",
+          "when": "view == font-awesome.animations-view && !animationSortByFeature && !animationSortByRandom",
           "group": "b@2"
         },
         {
+          "command": "font-awesome.sortAnimationsRandomly",
+          "when": "view == font-awesome.animations-view && !animationSortByRandom",
+          "group": "b@3"
+        },
+        {
+          "command": "font-awesome.sortAnimationsRandomlyChecked",
+          "when": "view == font-awesome.animations-view && animationSortByRandom",
+          "group": "b@3"
+        },
+        {
           "command": "font-awesome.showSortByFeature",
-          "when": "view == font-awesome.icons-view && !sortByFeature",
+          "when": "view == font-awesome.icons-view && !sortByFeature || view == font-awesome.icons-view && sortByRandom",
           "group": "b@1"
         },
         {
           "command": "font-awesome.hideSortByFeature",
-          "when": "view == font-awesome.icons-view && sortByFeature",
+          "when": "view == font-awesome.icons-view && sortByFeature && !sortByRandom",
           "group": "b@1"
         },
         {
           "command": "font-awesome.showSortByAlphabetical",
-          "when": "view == font-awesome.icons-view && sortByFeature",
+          "when": "view == font-awesome.icons-view && sortByFeature || view == font-awesome.icons-view && sortByRandom",
           "group": "b@2"
         },
         {
           "command": "font-awesome.hideSortByAlphabetical",
-          "when": "view == font-awesome.icons-view && !sortByFeature",
+          "when": "view == font-awesome.icons-view && !sortByFeature && !sortByRandom",
           "group": "b@2"
+        },
+        {
+          "command": "font-awesome.showSortByRandom",
+          "when": "view == font-awesome.icons-view && !sortByRandom",
+          "group": "b@3"
+        },
+        {
+          "command": "font-awesome.hideSortByRandom",
+          "when": "view == font-awesome.icons-view && sortByRandom",
+          "group": "b@3"
         }
       ]
     }
@@ -1348,7 +1454,8 @@
     "watch": "npm run build:webview && node scripts/build.mjs --watch",
     "mcp:inspect": "npm run compile && node scripts/mcp-inspector-state.cjs && npx --yes @modelcontextprotocol/inspector@latest --catalog .mcp/inspector-catalog.json",
     "lint": "eslint src",
-    "test:animations": "node --test scripts/animations.test.cjs"
+    "test:animations": "node --test scripts/animations.test.cjs",
+    "test:icons": "node --test scripts/icons.test.cjs"
   },
   "devDependencies": {
     "@resvg/resvg-wasm": "^2.6.2",

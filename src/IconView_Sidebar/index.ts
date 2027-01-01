@@ -99,6 +99,7 @@ export class IconsView implements vscode.WebviewViewProvider {
     showIconName: true,
     showCategoryBadge: false,
     sortByFeature: true,
+    sortByRandom: false,
     copySnippetAs: "name",
     snippetMode: "copy",
     iconFamily: "all",
@@ -208,6 +209,8 @@ export class IconsView implements vscode.WebviewViewProvider {
       showIconHover: Settings.showIconHover !== false,
       showAnimations: !Settings.preferReducedMotion,
       sortByFeature,
+      sortByRandom: this._storage.getValue("sortByRandom", this.defaultViewState.sortByRandom),
+      randomizeShuffle: Settings.randomizeShuffle,
       copySnippetAs,
       snippetMode,
       iconFamily,
@@ -259,6 +262,15 @@ export class IconsView implements vscode.WebviewViewProvider {
     this.menuAction("ClearFilters", true);
   }
 
+  public syncSort() {
+    const { sortByFeature, sortByRandom, randomizeShuffle } = this.viewState;
+    this.menuAction("SetIconSort", { sortByFeature, sortByRandom, randomizeShuffle });
+  }
+
+  public shuffleIcons() {
+    if (this.viewState.sortByRandom) this.menuAction("ShuffleIcons", true);
+  }
+
   public setContext(key: string, value: any) {
     this._storage.setValue(key, value);
     vscode.commands.executeCommand('setContext', key, value);
@@ -285,6 +297,12 @@ export class IconsView implements vscode.WebviewViewProvider {
     });
 
     this._view.webview.onDidReceiveMessage(this.onDidReceiveMessage);
+    this._view.onDidChangeVisibility(() => {
+      if (webviewView.visible && this._pageReady) {
+        this.syncSort();
+        this.shuffleIcons();
+      }
+    });
   }
 
   /**
@@ -522,6 +540,7 @@ export class IconsView implements vscode.WebviewViewProvider {
     switch (data?.type) {
       case Action.WEBVIEW_READY: {
         this._pageReady = true;
+        this.syncSort();
         this.menuAction("SetComparison", this._comparison);
         this.menuAction("ToggleSyncComparison", Settings.syncComparison);
         this.syncFiltersContext();
@@ -827,6 +846,7 @@ export class IconsView implements vscode.WebviewViewProvider {
     }
     this._icons = this._allIcons = filterEnabledIcons(this._catalog);
     this._loaded = true;
+    this.shuffleIcons();
     this.scheduleRender();
     this._onDidChangeCatalog.fire();
     this._onDidChangeViewState.fire("selectedIcon");

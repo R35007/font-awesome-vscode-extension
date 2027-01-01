@@ -64,6 +64,10 @@ export class Settings {
   static get syncComparison() {
     return Settings.getSettings('syncComparison') === true;
   }
+  static get randomizeShuffle(): "all" | "family" | "category" {
+    const value = Settings.getSettings('randomizeShuffle');
+    return value === 'family' || value === 'category' ? value : 'all';
+  }
   static get enableMcpIconTools() {
     return Settings.getSettings('enableMcpIconTools') === true;
   }

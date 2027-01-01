@@ -29,6 +29,7 @@ const DEFAULT_STATE = {
   showCategoryBadge: true,
   category: "all",
   sortByFeature: true,
+  sortByRandom: false,
   playAll: true,
   pauseOnHover: true,
   showTransitions: true,
@@ -62,6 +63,7 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
   private _view?: vscode.WebviewView;
   private _comparison?: ComparisonSnapshot;
   private _iconRequest = 0;
+  private _pageReady = false;
   private readonly _subscriptions: vscode.Disposable[];
 
   constructor(
@@ -83,9 +85,19 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
     this._view = webviewView;
     this.syncTitle();
     webviewView.webview.options = { enableScripts: true, localResourceRoots: [this._extensionUri] };
+    this._pageReady = false;
     webviewView.webview.html = getAnimationsView(webviewView.webview, this._extensionUri);
     webviewView.webview.onDidReceiveMessage(this.onDidReceiveMessage);
     webviewView.onDidDispose(() => { this._view = undefined; });
+    webviewView.onDidChangeVisibility(() => { if (webviewView.visible) this.shuffle(); });
+  }
+
+  public shuffle() {
+    if (this._pageReady && this.state.sortByRandom) this.post("ShuffleAnimations", true);
+  }
+
+  public syncSort() {
+    this.post("UpdateState", { randomizeShuffle: Settings.randomizeShuffle });
   }
 
   public async copy(id: string | undefined) {
@@ -124,11 +136,15 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
     this.post("ClearFilters", this.getCards());
   }
 
-  public async setOption(key: "showName" | "showCategoryBadge" | "sortByFeature" | "playAll" | "pauseOnHover" | "showTransitions" | "showHover", value: boolean) {
+  public async setOption(key: "showName" | "showCategoryBadge" | "sortByFeature" | "sortByRandom" | "playAll" | "pauseOnHover" | "showTransitions" | "showHover", value: boolean) {
+    // Choosing another sort turns the random one off.
+    if (key === "sortByFeature") await this.setState("sortByRandom", false);
     await this.setState(key, value);
-    this.post("UpdateState", { [key]: value });
+    this.post("UpdateState", key === "sortByFeature" ? { sortByRandom: false, sortByFeature: value } : { [key]: value });
     if (key === "sortByFeature") {
       void vscode.window.showInformationMessage(`Animations sorted ${value ? "by feature" : "alphabetically"}.`);
+    } else if (key === "sortByRandom") {
+      void vscode.window.showInformationMessage("Animations sorted randomly.");
     } else {
       const labels = {
         showName: "Animation names",
@@ -173,6 +189,7 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
 
   public refreshView() {
     this._animations.reload();
+    this._pageReady = false;
     if (this._view) this._view.webview.html = getAnimationsView(this._view.webview, this._extensionUri);
   }
 
@@ -191,11 +208,11 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
 
   /** Drives the buttons and checkmarks of the view title. */
   private syncContext() {
-    const { searchText, category, controls, showName, showCategoryBadge, sortByFeature, playAll, pauseOnHover, showOnlyFavorites, showOnlyRecents, showTransitions, showHover } = this.state;
+    const { searchText, category, controls, showName, showCategoryBadge, sortByFeature, sortByRandom, playAll, pauseOnHover, showOnlyFavorites, showOnlyRecents, showTransitions, showHover } = this.state;
     vscode.commands.executeCommand("setContext", "hasActiveAnimationFilters", !!searchText.trim() || category !== "all" || Object.keys(controls).length > 0);
     vscode.commands.executeCommand("setContext", "showAnimationName", showName);
     vscode.commands.executeCommand("setContext", "showAnimationCategoryBadge", showCategoryBadge);
-    for (const [key, value] of Object.entries({ animationSortByFeature: sortByFeature, animationPlayAll: playAll, animationPauseOnHover: pauseOnHover, animationPreferReducedMotion: !showTransitions, animationShowHover: showHover, showOnlyFavoriteAnimations: showOnlyFavorites, showOnlyRecentAnimations: showOnlyRecents })) {
+    for (const [key, value] of Object.entries({ animationSortByFeature: sortByFeature, animationSortByRandom: sortByRandom, animationPlayAll: playAll, animationPauseOnHover: pauseOnHover, animationPreferReducedMotion: !showTransitions, animationShowHover: showHover, showOnlyFavoriteAnimations: showOnlyFavorites, showOnlyRecentAnimations: showOnlyRecents })) {
       vscode.commands.executeCommand("setContext", key, value);
     }
     this.syncTitle();
@@ -247,8 +264,9 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
     try {
       switch (data?.type) {
         case Action.WEBVIEW_READY: {
+          this._pageReady = true;
           this.post("Init", {
-            state: this.state,
+            state: { ...this.state, randomizeShuffle: Settings.randomizeShuffle },
             animations: this.getCards(),
             animationsEnabled: this.state.showTransitions,
             iconHover: this.state.showHover,

@@ -76,6 +76,9 @@ export async function activate(context: vscode.ExtensionContext) {
         vscode.commands.registerCommand(Commands.SORT_ANIMATIONS_BY_FEATURE_CHECKED, () => animationsView.setOption("sortByFeature", true)),
         vscode.commands.registerCommand(Commands.SORT_ANIMATIONS_ALPHABETICALLY, () => animationsView.setOption("sortByFeature", false)),
         vscode.commands.registerCommand(Commands.SORT_ANIMATIONS_ALPHABETICALLY_CHECKED, () => animationsView.setOption("sortByFeature", false)),
+        vscode.commands.registerCommand(Commands.SORT_ANIMATIONS_RANDOMLY, () => animationsView.setOption("sortByRandom", true)),
+        vscode.commands.registerCommand(Commands.SORT_ANIMATIONS_RANDOMLY_CHECKED, () => animationsView.setOption("sortByRandom", true)),
+        vscode.commands.registerCommand(Commands.SHUFFLE_ANIMATIONS, () => animationsView.shuffle()),
         vscode.commands.registerCommand(Commands.TOGGLE_PLAY_ALL_ANIMATIONS, () => animationsView.togglePlayback("playAll")),
         vscode.commands.registerCommand(Commands.TOGGLE_PAUSE_ANIMATIONS_ON_HOVER, () => animationsView.togglePlayback("pauseOnHover")),
         vscode.commands.registerCommand(Commands.DISABLE_PLAY_ALL_ANIMATIONS, () => animationsView.setOption("playAll", false)),
@@ -152,6 +155,10 @@ export async function activate(context: vscode.ExtensionContext) {
         if (event.affectsConfiguration('font-awesome.settings.syncComparison')) syncComparison();
         if (event.affectsConfiguration('font-awesome.settings.enableMcpIconTools') || event.affectsConfiguration('font-awesome.settings.enableMcpAnimationTools')) syncMcpToolContexts();
         if (event.affectsConfiguration('font-awesome.settings.disabledIconFamilies')) iconsView.applyIconFamilies();
+        if (event.affectsConfiguration('font-awesome.settings.randomizeShuffle')) {
+            iconsView.syncSort();
+            animationsView.syncSort();
+        }
     }));
 
     await setContext('showOnlyFavoriteIcons', false); // The favorites filter always starts off, because the view starts with every icon
@@ -159,6 +166,7 @@ export async function activate(context: vscode.ExtensionContext) {
     await setContext('showIconName', storage.getValue('showIconName', true)); // Show Icon name by default, keeping the saved choice
     await setContext('showCategoryBadge', storage.getValue('showCategoryBadge', false)); // Hide Category badges by default, keeping the saved choice
     await setContext('sortByFeature', storage.getValue('sortByFeature', true)); // Sort by Features by default, keeping the saved choice
+    await setContext('sortByRandom', storage.getValue('sortByRandom', false));
 
     context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_ONLY_FAVORITE_ICONS, async () => {
         await setContext('showOnlyRecentIcons', false);
@@ -207,8 +215,9 @@ export async function activate(context: vscode.ExtensionContext) {
 
 
     const setSortByFeature = async (value: boolean) => {
+        await setContext('sortByRandom', false);
         await setContext('sortByFeature', value);
-        iconsView.menuAction("ToggleSortByFeature", value);
+        iconsView.syncSort();
         void vscode.window.showInformationMessage(`Icons sorted ${value ? "by feature" : "alphabetically"}.`);
     };
 
@@ -217,6 +226,16 @@ export async function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(vscode.commands.registerCommand(Commands.SHOW_SORT_BY_ALPHABETICAL, () => setSortByFeature(false)));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.HIDE_SORT_BY_FEATURE, () => setSortByFeature(true)));
     context.subscriptions.push(vscode.commands.registerCommand(Commands.HIDE_SORT_BY_ALPHABETICAL, () => setSortByFeature(false)));
+    const setSortByRandom = async () => {
+        await setContext('sortByRandom', true);
+        iconsView.syncSort();
+        void vscode.window.showInformationMessage("Icons sorted randomly.");
+    };
+    context.subscriptions.push(
+        vscode.commands.registerCommand(Commands.SHOW_SORT_BY_RANDOM, setSortByRandom),
+        vscode.commands.registerCommand(Commands.HIDE_SORT_BY_RANDOM, setSortByRandom),
+        vscode.commands.registerCommand(Commands.SHUFFLE_ICONS, () => iconsView.shuffleIcons()),
+    );
 
 
     context.subscriptions.push(vscode.commands.registerCommand(Commands.SAVE_ICON, (context?: { webviewSection?: string }) =>

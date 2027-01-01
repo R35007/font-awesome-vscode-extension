@@ -4,13 +4,13 @@ import { Memento } from "vscode";
 
 /** View preferences that follow the user into every workspace. The other keys describe the current session and stay per workspace. */
 const GLOBAL_KEYS = new Set([
-  "showIconName", "showCategoryBadge", "sortByFeature", "copySnippetAs", "snippetMode",
+  "showIconName", "showCategoryBadge", "sortByFeature", "sortByRandom", "copySnippetAs", "snippetMode",
   "viewType", "matchWholeWord", "iconSize", "isInverted", "iconAnimation",
   "favoriteAnimationsOnly",
   "animationsView.viewType", "animationsView.matchWholeWord", "animationsView.isInverted",
   "animationsView.useSelectedIcon", "animationsView.collapsed", "animationsView.controls",
   "animationsView.showName", "animationsView.showCategoryBadge",
-  "animationsView.sortByFeature", "animationsView.playAll", "animationsView.pauseOnHover",
+  "animationsView.sortByFeature", "animationsView.sortByRandom", "animationsView.playAll", "animationsView.pauseOnHover",
   "animationsView.iconSize",
 ]);
 

@@ -1017,12 +1017,12 @@ if (require.main === module) {
     assert.equal(attributes["aria-expanded"], "true");
   });
 
-  test("both views expose featured and alphabetical sorting directly in their title menu", () => {
+  test("both views expose sorting directly in their title menu", () => {
     const { commands, menus, submenus } = require("../package.json").contributes;
     assert.equal(submenus?.some(({ id }) => id === "font-awesome.sort") ?? false, false);
     const entries = menus["view/title"].filter(({ command }) => /(?:sortAnimations|SortBy)/.test(command ?? ""));
-    assert.equal(entries.length, 8);
-    assert(entries.every(({ command }) => /Sort By: (Featured|Alphabetical)$/.test(commands.find((item) => item.command === command).title)));
+    assert.equal(entries.length, 12);
+    assert(entries.every(({ command }) => /Sort By: (Featured|Alphabetical|Randomize)$/.test(commands.find((item) => item.command === command).title)));
   });
 
   test("animation favorites synchronize with the icons dropdown and its persisted toggle", async () => {
@@ -1751,20 +1751,24 @@ if (require.main === module) {
     const { commands, menus } = require("../package.json").contributes;
     const entries = menus["view/title"].filter(({ command, when }) => command?.startsWith("font-awesome.sortAnimations") && when.includes("font-awesome.animations-view"));
     const title = (command) => commands.find((item) => item.command === command).title;
-    const visible = () => entries.filter(({ when }) =>
-      when.endsWith("!animationSortByFeature") ? !f.contexts.get("animationSortByFeature") : f.contexts.get("animationSortByFeature"));
+    const visible = () => entries.filter(({ when }) => when.split("||").some((clause) => clause.split("&&").slice(1).every((term) => {
+      const key = term.trim();
+      return key.startsWith("!") ? !f.contexts.get(key.slice(1)) : !!f.contexts.get(key);
+    })));
     const check = (selected) => {
       const options = visible();
-      assert.equal(options.length, 2);
+      assert.equal(options.length, 3);
       assert.deepEqual(options.filter(({ command }) => title(command).startsWith("✓")).map(({ command }) => command), [selected]);
     };
 
     check("font-awesome.sortAnimationsByFeatureChecked");
     await f.view.setOption("sortByFeature", false);
     check("font-awesome.sortAnimationsAlphabeticallyChecked");
+    await f.view.setOption("sortByRandom", true);
+    check("font-awesome.sortAnimationsRandomlyChecked");
     const View = f.load("src\\AnimationView_Sidebar\\index.ts").AnimationsView;
     new View(f.uri(root), f.storage, f.catalog, f.icons, f.favorites, f.recent);
-    check("font-awesome.sortAnimationsAlphabeticallyChecked");
+    check("font-awesome.sortAnimationsRandomlyChecked");
     await f.view.setOption("sortByFeature", true);
     check("font-awesome.sortAnimationsByFeatureChecked");
     assert.equal(f.global.get("animationsView.sortByFeature"), true);
