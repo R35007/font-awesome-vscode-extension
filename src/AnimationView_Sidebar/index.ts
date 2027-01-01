@@ -283,6 +283,13 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
           this.post("UpdateFavorites", this._favorites.items.map(({ name }) => name));
           break;
         }
+        case Action.REMOVE_RECENT: {
+          const id: unknown = data.payload.id;
+          if (typeof id !== "string" || !/^[a-z0-9][a-z0-9-]*$/.test(id)) throw new Error("Invalid recent animation ID");
+          this._recent.set(this._recent.items.filter((item) => item.name !== id));
+          this.post("UpdateRecents", this._recent.items.map(({ name }) => name));
+          break;
+        }
         case Action.COPY_ANIMATION: {
           await this.copy(data.payload.id);
           break;

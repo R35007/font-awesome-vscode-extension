@@ -7,6 +7,7 @@ import { showResultCount } from "./toolbar.js";
 import { createTooltip, tooltipDetails, tooltipCode } from "./tooltip.js";
 import { createBadges } from "./badges.js";
 import { favoriteMarkup, showFavorite } from "./favorites.js";
+import { recentMarkup, showRecentAction } from "./recent.js";
 
 
 const $ = (id) => document.getElementById(id);
@@ -129,6 +130,7 @@ const favoriteKeys = new Set(viewState.favoriteIcons.map(iconKey));
 
 const renderFavorite = (card, label, favorite) => {
   showFavorite(card, `${label} (${card.dataset.iconFamily})`, favorite);
+  showRecentAction(card, viewState.showOnlyRecentIcons);
 };
 
 export const syncFavoriteIcons = (favorites) => {
@@ -211,7 +213,7 @@ const createCard = (icon) => {
   card.setAttribute("aria-keyshortcuts", "F");
   card.dataset.iconName = icon.name;
   card.dataset.iconFamily = icon.family;
-  card.innerHTML = `<div class="icon"></div><div class="icon-name"></div>${favoriteMarkup}`;
+  card.innerHTML = `<div class="icon"></div><div class="icon-name"></div>${favoriteMarkup}${recentMarkup}`;
   card.querySelector(".icon-name").textContent = icon.label;
   const image = card.firstElementChild;
   image.addEventListener("animationend", (event) => {

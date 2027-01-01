@@ -134,6 +134,105 @@ if (require.main === module) {
     }
   });
 
+  test("recent card removal does not select or activate and supports Delete only in recent views", () => {
+    for (const file of ["events.js", "animationsView.js"]) {
+      const source = fs.readFileSync(path.join(root, "media", file), "utf8");
+      const handlers = new Map();
+      const calls = [];
+      const card = { dataset: { iconName: "heart", iconFamily: "solid", animation: "spin" } };
+      const context = {
+        dom: { list: { addEventListener: (type, handler) => handlers.set(type, handler) } },
+        cardOf: () => card,
+        viewState: { showOnlyRecentIcons: true },
+        state: { showOnlyRecents: true },
+        contextPress: false,
+        setTimeout() {},
+        playPicked: () => calls.push("play"),
+        toggleFavorite: () => calls.push("favorite"),
+        hideTip: () => calls.push("hide"),
+        tips: { hideTip: () => calls.push("hide") },
+        selectIcon: () => calls.push("select"),
+        select: () => calls.push("select"),
+        activate: () => calls.push("activate"),
+        post: (type, payload) => calls.push({ type, payload }),
+        cardList: { navigate: () => calls.push("navigate") },
+      };
+      for (const type of ["pointerdown", "click", "keydown"]) {
+        const registration = source.match(new RegExp(`dom\\.list\\.addEventListener\\("${type}", \\(event\\) => \\{[\\s\\S]*?\\n\\s*\\},?(?: true)?\\);`));
+        assert(registration, `${file}: missing ${type} handler`);
+        vm.runInNewContext(registration[0], context);
+      }
+      let prevented = false;
+      const event = {
+        button: 0, key: "Delete",
+        target: { closest: (selector) => selector.includes(".recent-remove") ? {} : null },
+        preventDefault: () => { prevented = true; },
+      };
+      handlers.get("pointerdown")(event);
+      assert.equal(prevented, true, file);
+      handlers.get("click")(event);
+      assert.equal(calls[0], "hide");
+      assert.equal(calls[1].type, "REMOVE_RECENT");
+      assert.deepEqual(JSON.parse(JSON.stringify(calls[1].payload)), file === "events.js" ? { value: { name: "heart", family: "solid" } } : { id: "spin" });
+      assert.equal(calls.length, 2, file);
+      calls.length = 0;
+      prevented = false;
+      handlers.get("keydown")(event);
+      assert.equal(prevented, true, file);
+      assert.equal(calls[1].type, "REMOVE_RECENT");
+      calls.length = 0;
+      context.viewState.showOnlyRecentIcons = false;
+      context.state.showOnlyRecents = false;
+      handlers.get("keydown")(event);
+      assert.deepEqual(calls, ["navigate"], file);
+    }
+  });
+
+  test("recent shortcuts are shown and announced only in the recent view", () => {
+    const output = { exports: {} };
+    const code = require("esbuild").transformSync(fs.readFileSync(path.join(root, "media", "recent.js"), "utf8"), { format: "cjs" }).code;
+    vm.runInNewContext(code, { module: output, exports: output.exports });
+    const action = {};
+    const card = { ariaLabel: "Heart", querySelector: () => action, setAttribute(key, value) { this[key] = value; } };
+    output.exports.showRecentAction(card, true);
+    assert.equal(action.hidden, false);
+    assert.equal(card["aria-keyshortcuts"], "F Delete");
+    assert.match(card.ariaLabel, /Delete to remove from recent/);
+    card.ariaLabel = "Heart";
+    output.exports.showRecentAction(card, false);
+    assert.equal(action.hidden, true);
+    assert.equal(card["aria-keyshortcuts"], "F");
+    assert.equal(card.ariaLabel, "Heart");
+  });
+
+  test("removing one recent item persists and preserves other entries and favorites", async () => {
+    const f = fixture();
+    const Store = f.load("src\\IconCollectionStore.ts").default;
+    const iconRecent = new Store(f.uri("icon-storage"), "recentIcons", 20, undefined, "icons");
+    const IconsView = f.load("src\\IconView_Sidebar\\index.ts").IconsView;
+    const icons = new IconsView(f.uri(root), f.storage, f.favorites, iconRecent, f.catalog, []);
+    const iconMessages = [];
+    const animationMessages = [];
+    icons._view = { webview: { postMessage: (message) => { iconMessages.push(message); return Promise.resolve(true); } } };
+    f.view._view = { webview: { postMessage: (message) => { animationMessages.push(message); return Promise.resolve(true); } } };
+    iconRecent.set([{ name: "heart", family: "solid" }, { name: "heart", family: "regular" }, { name: "star", family: "solid" }]);
+    f.recent.set([{ name: "spin", family: "animations" }, { name: "fade", family: "animations" }]);
+    f.favorites.set([{ name: "heart", family: "solid" }]);
+    await icons.onDidReceiveMessage({ type: "REMOVE_RECENT", payload: { value: { name: "heart", family: "solid" } } });
+    await f.view.onDidReceiveMessage({ type: "REMOVE_RECENT", payload: { id: "spin" } });
+    assert.deepEqual(iconRecent.items.map(({ family }) => family), ["regular", "solid"]);
+    assert.deepEqual(f.recent.items.map(({ name }) => name), ["fade"]);
+    assert.equal(f.favorites.items[0].name, "heart");
+    assert.equal(iconMessages.at(-1).type, "UpdateRecentIcons");
+    assert.equal(animationMessages.at(-1).type, "UpdateRecents");
+    await Promise.all([iconRecent.flush(), f.recent.flush(), f.favorites.flush()]);
+    const iconReloaded = new Store(f.uri("icon-storage"), "recentIcons", 20, undefined, "icons");
+    const animationReloaded = new Store(f.uri("animation-storage"), "recentIcons", 20, undefined, "animations");
+    await Promise.all([iconReloaded.init(), animationReloaded.init()]);
+    assert.deepEqual(iconReloaded.items.map(({ family }) => family), ["regular", "solid"]);
+    assert.deepEqual(animationReloaded.items.map(({ name }) => name), ["fade"]);
+  });
+
   test("initial catalog loading does not render an empty state or reset saved filters", () => {
     const calls = [];
     const elements = {
@@ -235,7 +334,7 @@ if (require.main === module) {
     };
     const card = { dataset: {}, firstElementChild: image, setAttribute() {}, querySelector: () => ({}) };
     const context = {
-      document: { createElement: () => card }, favoriteMarkup: "",
+      document: { createElement: () => card }, favoriteMarkup: "", recentMarkup: "",
       peekSvg: () => undefined, loadSvg: () => new Promise((resolve) => { resolveSvg = resolve; }),
       setSvg(element, markup) { element.svg = markup; },
       setIconContext() {}, iconKey: (icon) => icon.name,
@@ -908,6 +1007,7 @@ if (require.main === module) {
       setFavorites(items) { context.favoriteIds = new Set(items); },
       findAnimation: (id) => ({ id, label: id }),
       showFavorite: (card, label, favorite) => updates.push({ card, favorite }),
+      showRecentAction() {},
       refresh: (_, options) => renders.push(options),
     };
     vm.runInNewContext(`${helper}\nthis.syncFavorites = syncFavorites;`, context);

@@ -539,6 +539,13 @@ export class IconsView implements vscode.WebviewViewProvider {
         this.setViewState(data.payload.key, data.payload.value);
         break;
       }
+      case Action.REMOVE_RECENT: {
+        const reference = toIconReference(data.payload.value);
+        if (!reference) throw new Error("Invalid recent icon");
+        this._recent.set(this._recent.items.filter((item) => iconReferenceKey(item) !== iconReferenceKey(reference)));
+        this.menuAction("UpdateRecentIcons", this._recent.items);
+        break;
+      }
       case Action.COMPARISON_ERROR:
         throw new Error("The context icon is no longer available");
       case Action.REVEAL_ERROR:

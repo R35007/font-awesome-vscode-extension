@@ -9,6 +9,7 @@ import { startLoader } from "./loader.js";
 import { enhanceSelect } from "./combobox.js";
 import { cleanSvg, setSvg } from "./sanitize.js";
 import { favoriteMarkup, showFavorite } from "./favorites.js";
+import { recentMarkup, showRecentAction } from "./recent.js";
 import { createComparison } from "./comparison.js";
 
 const stopLoader = startLoader();
@@ -90,7 +91,7 @@ const createCard = (animation) => {
   card.setAttribute("aria-keyshortcuts", "F");
   card.dataset.animation = animation.id;
   card.dataset.vscodeContext = JSON.stringify({ webviewSection: "animation", animationId: animation.id, comparisonCard: true, preventDefaultContextMenuItems: true });
-  card.innerHTML = `<div class="icon"></div><div class="icon-name"></div>${favoriteMarkup}`;
+  card.innerHTML = `<div class="icon"></div><div class="icon-name"></div>${favoriteMarkup}${recentMarkup}`;
   card.querySelector(".icon-name").textContent = animation.label;
   const svg = (state.useSelectedIcon && cleanSvg(selectedIcon?.svg)) || cleanSvg(animation.icon);
   if (svg) card.firstElementChild.append(svg);
@@ -100,6 +101,7 @@ const createCard = (animation) => {
 const updateCard = (card, animation) => {
   updateCardTitle(card, animation.label);
   showFavorite(card, animation.label, favoriteIds.has(animation.id));
+  showRecentAction(card, state.showOnlyRecents);
   return animation.id === selected()?.id;
 };
 
@@ -266,7 +268,10 @@ const syncFavorites = (items) => {
   setFavorites(items);
   for (const card of dom.list.children) {
     const animation = findAnimation(card.dataset.animation);
-    if (animation) showFavorite(card, animation.label, favoriteIds.has(animation.id));
+    if (animation) {
+      showFavorite(card, animation.label, favoriteIds.has(animation.id));
+      showRecentAction(card, state.showOnlyRecents);
+    }
   }
   if (changed && state.showOnlyFavorites) refresh(false, { preserveFocus: true, animate: false });
 };
@@ -281,6 +286,10 @@ dom.list.addEventListener("click", (event) => {
   const card = cardOf(event);
   if (!card) return;
   if (event.target.closest(".fav-btn")) return toggleFavorite(card);
+  if (event.target.closest(".recent-remove") && state.showOnlyRecents) {
+    tips.hideTip();
+    return post("REMOVE_RECENT", { id: card.dataset.animation });
+  }
   tips.hideTip();
   select(card);
   activate(card);
@@ -291,11 +300,11 @@ const playPicked = (card) => {
   card.addEventListener("pointerleave", () => card.classList.remove("animation-card--picked"), { once: true });
 };
 dom.list.addEventListener("pointerdown", (event) => {
-  if (event.button === 0 && event.target.closest(".fav-btn")) event.preventDefault();
+  if (event.button === 0 && event.target.closest(".fav-btn, .recent-remove")) event.preventDefault();
   contextPress = event.button === 2;
   if (contextPress) setTimeout(() => (contextPress = false));
   const card = cardOf(event);
-  if (card && !event.target.closest(".fav-btn")) playPicked(card);
+  if (card && !event.target.closest(".fav-btn, .recent-remove")) playPicked(card);
 });
 dom.list.addEventListener("contextmenu", (event) => cardOf(event) && tips.hideTip());
 dom.list.addEventListener("focusin", (event) => {
@@ -311,6 +320,11 @@ dom.list.addEventListener("keydown", (event) => {
   if (event.key.toLowerCase() === "f" && !event.ctrlKey && !event.metaKey && !event.altKey) {
     event.preventDefault();
     return toggleFavorite(card);
+  }
+  if (event.key === "Delete" && state.showOnlyRecents && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
+    event.preventDefault();
+    tips.hideTip();
+    return post("REMOVE_RECENT", { id: card.dataset.animation });
   }
   if (event.key === "Enter" || event.key === " ") {
     // Space would scroll the page otherwise.

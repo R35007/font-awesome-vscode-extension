@@ -228,7 +228,7 @@ const bindIconsList = () => {
   });
 
   dom.list.addEventListener("pointerdown", (event) => {
-    if (event.button === 0 && event.target.closest(".fav-btn")) event.preventDefault();
+    if (event.button === 0 && event.target.closest(".fav-btn, .recent-remove")) event.preventDefault();
     contextPress = event.button === 2;
     if (contextPress) setTimeout(() => (contextPress = false));
   }, true);
@@ -238,6 +238,10 @@ const bindIconsList = () => {
 
     // The favorite star must never trigger the copy / insert action.
     if (event.target.closest(".fav-btn")) return toggleFavorite(card);
+    if (event.target.closest(".recent-remove") && viewState.showOnlyRecentIcons) {
+      hideTip();
+      return post("REMOVE_RECENT", { value: { name: card.dataset.iconName, family: card.dataset.iconFamily } });
+    }
 
     hideTip();
     selectIcon(card);
@@ -267,6 +271,11 @@ const bindIconsList = () => {
       return activate();
     }
     if (event.key.toLowerCase() === "f" && !event.ctrlKey && !event.metaKey && !event.altKey) return toggleFavorite(card);
+    if (event.key === "Delete" && viewState.showOnlyRecentIcons && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) {
+      event.preventDefault();
+      hideTip();
+      return post("REMOVE_RECENT", { value: { name: card.dataset.iconName, family: card.dataset.iconFamily } });
+    }
     cardList.navigate(event, card);
   });
 };
