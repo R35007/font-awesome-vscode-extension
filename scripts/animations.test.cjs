@@ -769,11 +769,14 @@ if (require.main === module) {
     vm.runInNewContext(code, {
       module: output, exports: output.exports, document, HTMLOptionElement: Option, Option,
       CSSStyleSheet: class { replaceSync(value) { this.value = value; this.writes = (this.writes ?? 0) + 1; } },
-      require: (name) => name.includes("state") ? { viewState } : { cleanSvg: () => null },
+      require: (name) => name.includes("state") ? { viewState } : { cleanSvg: () => new Element() },
     });
     const { setAnimations, setAnimationFavorites, selectedAnimation } = output.exports;
-    setAnimations([{ id: "none", label: "No Animation" }, { id: "spin", label: "Spin", previewCss: "spin-css" }, { id: "beat", label: "Beat" }]);
+    setAnimations([{ id: "none", label: "No Animation" }, { id: "spin", label: "Spin", previewCss: "spin-css", optionPreviewCss: "spin-option" }, { id: "beat", label: "Beat", optionPreviewCss: "beat-option" }]);
     const writes = document.adoptedStyleSheets[0].writes;
+    assert.equal(document.adoptedStyleSheets[1].value, "\nspin-option\nbeat-option");
+    assert.equal(select.children.find((option) => option.value === "spin").children[0].dataset.animationPreview, "spin");
+    assert.equal(select.children.find((option) => option.value === "none").children[0].dataset.animationPreview, undefined);
     setAnimationFavorites(["beat"], true);
     assert.deepEqual(select.children.filter((option) => option instanceof Option && !option.hidden).map((option) => option.value), ["none", "beat"]);
     assert.equal(select.children.find((option) => option.value === "spin").hidden, true);
@@ -789,6 +792,21 @@ if (require.main === module) {
     setAnimations([{ id: "spin", label: "Spin", previewCss: "updated-spin-css" }]);
     assert.equal(document.adoptedStyleSheets[0].value, "updated-spin-css");
     assert.equal(document.adoptedStyleSheets[0].writes, writes + 1);
+    assert.equal(document.adoptedStyleSheets[1].value, "");
+  });
+
+  test("dropdown previews use isolated hover targets and keyframes for each animation", () => {
+    const f = fixture();
+    const { getAnimationData } = f.load("src\\IconView_Sidebar\\WebView.ts");
+    const items = f.items.filter(({ id }) => ["spin", "beat"].includes(id));
+    const [none, ...options] = getAnimationData(items);
+    assert.equal(none.optionPreviewCss, undefined);
+    for (const option of options) {
+      assert.match(option.optionPreviewCss, new RegExp(`html:not\\(\\.reduce-motion\\) \\.combo-popup--rich \\.combo-option:hover > svg\\[data-animation-preview="${option.id}"\\]`));
+      assert.match(option.optionPreviewCss, new RegExp(`@keyframes dropdown-${option.id}_`));
+      assert.match(option.optionPreviewCss, /prefers-reduced-motion: no-preference/);
+      assert.doesNotMatch(option.optionPreviewCss, /--icon-animation-space/);
+    }
   });
 
   test("animation favorites update cards in place and only rerender a changed favorites filter", () => {

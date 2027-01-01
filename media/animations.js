@@ -8,7 +8,8 @@ const COPY_ICON = '<svg class="animation-copy-icon" aria-hidden="true" viewBox="
 
 // A constructed style sheet needs no exception in the content security policy, unlike a <style> element.
 const sheet = new CSSStyleSheet();
-document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+const optionSheet = new CSSStyleSheet();
+document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet, optionSheet];
 let appliedCss = "";
 
 let animations = new Map();
@@ -37,6 +38,7 @@ const createOption = ({ id, label, icon }) => {
   // The dropdown searches and names the option by its label.
   option.label = label;
   const svg = cleanSvg(icon);
+  if (svg && id !== "none") svg.dataset.animationPreview = id;
   option.append(...(svg ? [svg] : []), Object.assign(document.createElement("span"), { className: "animation-label", textContent: label }));
   if (id === "none") return option;
 
@@ -69,6 +71,7 @@ const renderOptions = () => {
 
 export const setAnimations = (list) => {
   animations = new Map(list.map((animation) => [animation.id, animation]));
+  optionSheet.replaceSync(list.map(({ optionPreviewCss }) => optionPreviewCss ?? "").join("\n"));
   renderOptions();
 };
 

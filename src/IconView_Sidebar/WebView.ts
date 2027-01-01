@@ -173,6 +173,11 @@ export const getAnimationData = (animations: readonly Animation[]) => {
         return {
             id, label, faClass, className, icon: icon || fallbackIcon,
             previewCss: toPreviewCss(animation),
+            optionPreviewCss: toPreviewCss(animation, {
+                target: `html:not(.reduce-motion) .combo-popup--rich .combo-option:hover > svg[data-animation-preview="${id}"]`,
+                keyframePrefix: `dropdown-${id}_`,
+                reserveSpace: false,
+            }),
             comparisonCss: toPreviewCss(animation, { target: "html .comparison-icon > svg", reserveSpace: false }),
             previewSpace: animation.previewSpace,
         };
