@@ -208,6 +208,100 @@ test("favorites and recents respect filters in random mode; normal sorting remai
   assert.equal(f.names()[0], "cat");
 });
 
+test("feature sort orders families alphabetically and restores featured category order", () => {
+  const f = filterFixture({ sortByRandom: false });
+  f.icons.length = 0;
+  f.icons.push(
+    { name: "zoo", label: "Zoo", family: "Font Awesome", categories: ["animals"] },
+    { name: "web", label: "Web", family: "ant-design", categories: ["web"] },
+    { name: "ant", label: "Ant", family: "ant-design", categories: ["animals"] },
+    { name: "ape", label: "Ape", family: "ant-design", categories: ["animals"] },
+  );
+  f.filter.rebuildIndex();
+  assert.deepEqual(f.names(), ["ant", "ape", "web", "zoo"]);
+  f.viewState.iconFamily = "ant-design";
+  assert.deepEqual(f.names(), ["ant", "ape", "web"]);
+  f.viewState.iconFamily = "all";
+  f.viewState.iconCategory = "animals";
+  assert.deepEqual(f.names(), ["ant", "ape", "zoo"]);
+});
+
+test("Font Awesome 7 featured order starts with address-card", () => {
+  const f = filterFixture({ sortByRandom: false });
+  f.icons.length = 0;
+  for (const family of ["Font Awesome 7 - regular", "Font Awesome 7 - solid"]) {
+    const meta = JSON.parse(fs.readFileSync(path.join(root, "icons", family, "_meta.json"), "utf8"));
+    f.icons.push(...meta.icons.map((icon) => ({ ...icon, label: icon.name, family })));
+  }
+  f.filter.rebuildIndex();
+  for (const family of ["Font Awesome 7 - regular", "Font Awesome 7 - solid"]) {
+    f.viewState.iconFamily = family;
+    assert.equal(f.names()[0], "address-card", family);
+  }
+  f.viewState.iconFamily = "all";
+  assert.equal(f.names()[0], "address-card");
+});
+
+test("alphabetical sort uses icon names across families, including search and favorites", () => {
+  const f = filterFixture({ sortByFeature: false, sortByRandom: false });
+  f.icons.splice(0, f.icons.length,
+    { name: "zebra", label: "Aardvark", family: "ant-design", categories: ["animals"] },
+    { name: "Apple", label: "Zebra", family: "Font Awesome", categories: ["animals"] },
+    { name: "bear", label: "Bear", family: "bootstrap", categories: ["animals"] },
+  );
+  f.filter.rebuildIndex();
+  const expected = ["Apple", "bear", "zebra"];
+  assert.deepEqual(f.names(), expected);
+  f.viewState.searchText = "animals";
+  assert.deepEqual(f.names(), expected);
+  f.viewState.searchText = "";
+  f.viewState.favoriteIcons = [...f.icons];
+  f.viewState.showOnlyFavoriteIcons = true;
+  assert.deepEqual(f.names(), expected);
+  f.viewState.iconCategory = "animals";
+  assert.deepEqual(f.names(), expected);
+});
+
+test("alphabetical sort breaks matching icon name ties by family", () => {
+  const f = filterFixture({ sortByFeature: false, sortByRandom: false });
+  f.icons.splice(0, f.icons.length,
+    { name: "0", label: "Zero", family: "Font Awesome 7", categories: ["numbers"] },
+    { name: "1", label: "One", family: "ant-design", categories: ["numbers"] },
+    { name: "0", label: "Zero", family: "bootstrap", categories: ["numbers"] },
+    { name: "0", label: "Zero", family: "ant-design", categories: ["numbers"] },
+    { name: "Apple", label: "Apple", family: "Font Awesome 7", categories: ["numbers"] },
+    { name: "apple", label: "Apple", family: "bootstrap", categories: ["numbers"] },
+  );
+  f.filter.rebuildIndex();
+  const order = () => Array.from(f.filter.filterAndSort(), (icon) => `${icon.name}:${icon.family}`);
+  const expected = ["0:ant-design", "0:bootstrap", "0:Font Awesome 7", "1:ant-design", "apple:bootstrap", "Apple:Font Awesome 7"];
+  assert.deepEqual(order(), expected);
+  f.viewState.iconCategory = "numbers";
+  assert.deepEqual(order(), expected);
+  f.viewState.searchText = "0";
+  assert.deepEqual(order(), expected.slice(0, 3));
+  f.viewState.searchText = "";
+  f.viewState.favoriteIcons = [...f.icons];
+  f.viewState.showOnlyFavoriteIcons = true;
+  assert.deepEqual(order(), expected);
+});
+
+test("alphabetical sort orders real Font Awesome 6 icons before version 7", () => {
+  const f = filterFixture({ sortByFeature: false, sortByRandom: false });
+  f.icons.length = 0;
+  for (const family of ["Font Awesome 7 - solid", "font-awesome-6"]) {
+    const meta = JSON.parse(fs.readFileSync(path.join(root, "icons", family, "_meta.json"), "utf8"));
+    const icon = meta.icons.find(({ name }) => name === "0");
+    assert.ok(icon, `Missing 0 icon in ${family}`);
+    f.icons.push({ ...icon, label: icon.name, family });
+  }
+  f.filter.rebuildIndex();
+  const families = () => Array.from(f.filter.filterAndSort(), (icon) => icon.family);
+  assert.deepEqual(families(), ["font-awesome-6", "Font Awesome 7 - solid"]);
+  f.viewState.searchText = "0";
+  assert.deepEqual(families(), ["font-awesome-6", "Font Awesome 7 - solid"]);
+});
+
 test("webview shuffle messages reorder immediately and ignore shuffle outside random mode", () => {
   const f = filterFixture();
   const rendered = [];

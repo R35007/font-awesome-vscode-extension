@@ -7,6 +7,7 @@ export { compareLabels } from "./search.js";
 const toEntry = (icon) => ({
   icon,
   family: icon.family,
+  familySortKey: icon.family.replace(/[-_\s]+/g, " "),
   categories: (icon.categories ?? []).map((category) => category.toLowerCase()),
   // The first category in label order.
   categoryGroup: (icon.categories ?? []).map((category) => category.toLowerCase()).reduce((first, category) => !first || compareLabels(category, first) < 0 ? category : first, ""),
@@ -14,7 +15,7 @@ const toEntry = (icon) => ({
   label: sanitize(icon.label),
   nameText: normalize(icon.name),
   labelText: normalize(icon.label),
-  labelLower: icon.label.toLowerCase(),
+  nameLower: icon.name.toLowerCase(),
   haystack: [
     icon.name,
     icon.label,
@@ -26,7 +27,6 @@ const toEntry = (icon) => ({
     ...(icon.categories ?? []),
     ...(icon.keywords ?? [])
   ].filter(Boolean).map(sanitize).join("\u0000"),
-  rank: 0,
   randomRank: 0
 });
 
@@ -90,12 +90,8 @@ rebuildIndex();
 
 const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
-const rankBy = (list, categories) => {
-  for (const entry of list) entry.rank = categories.findIndex((category) => entry.categories.includes(category));
-};
-
 const sort = (list) => {
-  const { sortByFeature, searchText, iconFamily, iconCategory } = viewState;
+  const { sortByFeature, searchText, iconCategory } = viewState;
 
   if (viewState.sortByRandom) {
     // Multi-category icons belong to their first alphabetical category when browsing all categories.
@@ -104,19 +100,13 @@ const sort = (list) => {
         : list;
     return searchText?.trim().length ? sortBySearch(randomized, searchText) : randomized;
   }
-  if (!sortByFeature) return list.toSorted((a, b) => compare(a.labelLower, b.labelLower));
-  if (searchText?.trim().length) return sortBySearch(list, searchText);
-
-  if (iconCategory === "all") {
-    if (iconFamily === "all") {
-      rankBy(list, allCategories);
-      return list.toSorted((a, b) => compare(a.family, b.family) || a.rank - b.rank);
-    }
-    rankBy(list, categoriesByFamily.get(iconFamily) ?? []);
-    return list.toSorted((a, b) => a.rank - b.rank);
-  }
-
-  return list;
+  if (!sortByFeature) return list.toSorted((a, b) => compare(a.nameLower, b.nameLower) || compareLabels(a.familySortKey, b.familySortKey) || compareLabels(a.family, b.family));
+  // Keep the original featured category order within each alphabetically ordered family.
+  const byFamily = groupBy(list, (entry) => entry.family);
+  if (searchText?.trim().length) return sortBySearch(byFamily, searchText);
+  return iconCategory === "all"
+    ? byFamily.toSorted((a, b) => compareLabels(a.family, b.family) || compareLabels(a.categoryGroup, b.categoryGroup))
+    : byFamily;
 };
 
 export const filterAndSort = () => {
