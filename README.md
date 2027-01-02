@@ -9,7 +9,7 @@
 
 <a href="https://buymeacoffee.com/r35007"><img src="https://r35007.github.io/Siva_Profile/images//buymeacoffee.png" width="120" alt="Buy Me a Coffee" align="absmiddle" /></a> If this extension saves you time, consider contributing. Even **$1** helps me improve it and create more useful extensions.
 
-💡 Have a suggestion or found a bug? [Open an issue](https://github.com/R35007/font-awesome-vscode-extension/issues/new). I'll review it and release a fix if needed.
+> 💡 Have a suggestion or found a bug? [Open an issue](https://github.com/R35007/font-awesome-vscode-extension/issues/new). I'll review it and release a fix if needed.
 
 ## Preview
 
@@ -186,14 +186,14 @@ To add a built-in icon, drop an `.svg` into `icons/<family>/`. Sub-folders becom
 
 The **Font Awesome Icons** MCP server gives AI chat real icons and animations instead of guesses. Check it with **MCP: List Servers**.
 
-| Tool                                   | What it does                                 |
-| -------------------------------------- | -------------------------------------------- |
-| `fa_search_icons`                      | Finds icon names and families                |
-| `fa_get_icons`                         | Returns snippets for the chosen icons        |
-| `fa_show_icons`                        | Shows an icon gallery, optionally animated   |
-| `fa_list_icon_families_and_categories` | Lists icon families and categories           |
-| `fa_search_animations`                 | Finds animations                             |
-| `fa_get_animations`                    | Returns animation CSS and class names        |
+| Tool                                   | What it does                               |
+| -------------------------------------- | ------------------------------------------ |
+| `fa_search_icons`                      | Finds icon names and families              |
+| `fa_get_icons`                         | Returns snippets for the chosen icons      |
+| `fa_show_icons`                        | Shows an icon gallery, optionally animated |
+| `fa_list_icon_families_and_categories` | Lists icon families and categories         |
+| `fa_search_animations`                 | Finds animations                           |
+| `fa_get_animations`                    | Returns animation CSS and class names      |
 
 - Just ask, for example _"Show me heart icons with the bounce animation"_
 - Searches return 5 results by default
