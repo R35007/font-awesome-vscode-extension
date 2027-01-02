@@ -3,11 +3,13 @@
     <span>Font Awesome</span>
 </h1>
 
-> Browse **50,000+ free icons** from multiple popular libraries right inside VS Code.
-> MCP tools let AI find and use these icons while building your pages.
-> Search, copy and save icons in your preferred format, or add your own folders, archives and icon objects.
+> Browse **55,000+ free icons** and **230+ CSS animations** right inside VS Code.
+> Preview, copy and save icons, or copy animation CSS for your own elements.
+> MCP tools let AI chat find real icons and animations while you build.
 
-[![Buy Me a Coffee](https://r35007.github.io/Siva_Profile/images//buymeacoffee.png)](https://buymeacoffee.com/r35007)
+<a href="https://buymeacoffee.com/r35007"><img src="https://r35007.github.io/Siva_Profile/images//buymeacoffee.png" width="120" alt="Buy Me a Coffee" align="absmiddle" /></a> If this extension saves you time, consider contributing. Even **$1** helps me improve it and create more useful extensions.
+
+💡 Have a suggestion or found a bug? [Open an issue](https://github.com/R35007/font-awesome-vscode-extension/issues/new). I'll review it and release a fix if needed.
 
 ## Preview
 
@@ -15,70 +17,106 @@
 
 ## Features
 
-- 🎨 **50,000+ icons**: Browse Font Awesome 5–7 and many popular icon libraries.
-- 🔎 **Instant search**: Search by name or keyword, then filter by library or category.
-- 🤖 **AI icon tools**: MCP tools help AI find and use icons while building pages.
-- 🖼️ **In-chat previews**: MCP Apps show icon galleries directly in AI chat.
-- 📋 **Copy snippets**: Copy icons as HTML, React, TSX, JSX, SVG, Base64 and more.
-- 🖱️ **Quick copy**: Right-click an icon to choose an available snippet.
-- 💾 **Save icons**: Export icons as PNG, SVG, JSX, TSX or ZIP.
-- 🖼️ **Image to SVG**: Convert PNG and JPG images to SVG or Base64.
-- ⭐ **Favorites and recent**: Save favorites and revisit your 20 most recent icons.
-- 📂 **Custom icons**: Add icons from your own folders, archives or objects.
-- 🗂️ **Icon families**: Enable or disable families in the gallery and suggestions.
-- ⚡ **Editor suggestions**: Type `fa:` and press `Ctrl+Space` to insert icon snippets.
-- ⌨️ **Keyboard friendly**: Navigate, copy, insert and favorite icons using the keyboard.
-- 🔃 **Sorting and labels**: Sort by featured or name, and show names or category badges.
-- ✨ **Animations**: Preview animations on icons, copy their CSS, or add your own.
-- ⚙️ **Easy settings**: Adjust extension options from the view title menu.
+Open **Font Awesome** in the Secondary Side Bar. It has two views: **Icons** and **Animations**.
+
+- 🎨 **Large icon catalog**: Font Awesome 5–7, Material, Bootstrap, Lucide, Tabler, Phosphor and more.
+- ✨ **Animations view**: Browse, tune and copy CSS animations.
+- 🔎 **Search and filter**: Find by name or keyword, then narrow by category or icon family.
+- 📋 **Copy or insert**: Class, HTML, React, Vue, TSX, JSX, SVG, Base64 and more.
+- 💾 **Export icons**: Save as SVG, PNG, JSX or TSX, or download the listed icons as a ZIP.
+- 🆚 **Compare**: Pin an icon or animation next to your current selection.
+- ⭐ **Favorites and recent**: Keep favorites and revisit the last 20 items used.
+- 📂 **Custom icons**: Add your own SVG, PNG and JPEG folders.
+- 🤖 **AI tools**: MCP tools for icons and animations, with an in-chat gallery.
+- 🧩 **Your layout**: Four layouts, adjustable size, color invert and sort options.
+
+**Keyboard**: arrow keys move, `Enter` or `Space` copies or inserts, `F` favorites, `Delete` removes a recent item.
 
 ## ⚡ Snippets
 
-Type `fa:` (or press `Ctrl+Space`) to get icon suggestions.
+Type `fa:` in your code to get icon suggestions.
 
 ```text
 fa:<icon-name>:<icon-library>:<snippet-type>
 ```
 
 - **Example**: `fa:heart:font-awesome-7-solid:svg`
-- **Library names**: lowercase, hyphenated, no spaces
-- **Ranking**: exact name matches come first
-- **Languages**: JS, TS, React, Vue, Svelte, Astro, HTML, PHP, Markdown, SVG, CSS and more (`font-awesome.settings.snippetSuggestionLanguages`)
-- **Turn off**: **Show Suggestions** in the view title menu, or `font-awesome.settings.showSnippetSuggestion`
+- **Suggested types**: `class`, `html`, `react`, `vue`, `svg`, `base64`
+- **Languages**: JS, TS, React, Vue, Svelte, Astro, HTML, PHP, Markdown, CSS and more
+- **Turn off**: **Show Suggestions** in the Icons view title menu
 
 ### Snippet types
 
 Output for **heart** from **Font Awesome 7 - solid**:
 
-| Type     | Inserted code                                    |
-| -------- | ------------------------------------------------ |
-| `class`  | `fa-solid fa-heart`                              |
-| `html`   | `<i class="fa-solid fa-heart"></i>`              |
-| `react`  | `<FontAwesomeIcon icon="fa-solid fa-heart" />`   |
-| `vue`    | `<font-awesome-icon icon="fa-solid fa-heart" />` |
-| `svg`    | Inline `<svg>` markup, no dependency             |
-| `base64` | `data:image/svg+xml;base64,...`                  |
+| Type      | Output                                           |
+| --------- | ------------------------------------------------ |
+| `class`   | `fa-solid fa-heart`                              |
+| `html`    | `<i class="fa-solid fa-heart"></i>`              |
+| `react`   | `<FontAwesomeIcon icon="fa-solid fa-heart" />`   |
+| `vue`     | `<font-awesome-icon icon="fa-solid fa-heart" />` |
+| `unicode` | `f004`                                           |
+| `svg`     | Inline `<svg>` markup                            |
+| `base64`  | `data:image/svg+xml;base64,...`                  |
 
-- The right-click menu also has `name`, `TSX`, `JSX` and `Unicode`
-- `react` and `vue` need Font Awesome 7 packages and `library.add(faHeart)`
-- Other libraries use [React Icons](https://react-icons.github.io/react-icons/) component names
+- The view and right-click menu also offer `name`, `TSX` and `JSX`
+- Not every icon supports every type
+- `react` and `vue` need the Font Awesome packages and `library.add(...)`
+- Many other libraries use [React Icons](https://react-icons.github.io/react-icons/) style component names
 
 ## ✨ Animations
 
-Pick an animation next to the search box to preview it on the selected and hovered icons. The copy button of an entry copies its CSS.
+The **Animations** view has **230+ CSS animations** in 20 categories, such as entrance, exit, loader, attention and 3D.
 
-- **Edit**: **Edit Animations** in the view title menu opens your `animate.json`; the view updates when you save
-- **Reset**: **Reset Animations** deletes your file and brings back the built-in animations
-- Your file is shared by all workspaces and holds the full list, so animations added by later updates show up after a reset
+- **Copy**: Click a card to copy its CSS
+- **Tune**: Set duration, delay, easing, iterations and direction
+- **Preview**: Try it on the icon selected in the Icons view
+- **Playback**: **Play All** and **Pause on Hover** in the view title menu
+- **Organize**: Search, filter, favorite, sort or shuffle
 
-Each key of the file is an animation, in dropdown order:
+### Use it on any element
+
+The copied code is plain CSS, so it is not limited to icons.
+
+1. Copy an animation, for example **Beat**.
+2. Paste the CSS into your stylesheet.
+3. Add its class to your element. Built-ins use `animate-<id>`.
+
+```html
+<button class="animate-beat">Subscribe</button>
+```
+
+### Good to know
+
+- Some animations, such as **Draw** and **Light Trace**, need an inline SVG
+- Transforms do not apply to inline elements like `<span>`, so use `display: inline-block`
+- Your tuned values are included in the copied CSS
+- **Pause on Hover** is on by default and adds a `:hover` rule to the CSS
+- Entrance and exit previews repeat, but the copied CSS does not unless you set **Iterations**
+- The copied CSS has no `prefers-reduced-motion` rule, so add your own
+
+### Animate icon snippets
+
+Pick an animation next to the search box in the **Icons** view.
+
+- The selected and hovered icons preview it
+- Copied and inserted snippets get the animation class, where the type supports classes
+- Built-ins in the `fontawesome` category add `fa-*` classes, for Font Awesome icons only
+- Snippets do not include the CSS: copy it from the dropdown, or use Font Awesome's stylesheet for `fa-*`
+
+### Customize
+
+- **Edit**: **Edit Animations** opens your `animate.json`, and the views update on save
+- **Reset**: Run **Font Awesome: Reset Animations** to delete your file
+- Your entries override built-ins with the same id, and new built-ins still appear
+- Set `"hidden": true` to remove a built-in
 
 ```json
 {
   "wobble": {
     "label": "Wobble",
     "className": "animate-wobble",
-    "icon": "<svg viewBox='0 0 16 16' fill='currentColor'><circle cx='8' cy='8' r='6'/></svg>",
+    "categories": ["attention"],
     "css": {
       "@keyframes wobble": {
         "50%": { "transform": "rotate(15deg)" }
@@ -89,113 +127,120 @@ Each key of the file is an animation, in dropdown order:
 }
 ```
 
-| Property       | Description                                                                                  |
-| -------------- | -------------------------------------------------------------------------------------------- |
-| `css`          | Required. Selectors and at-rules with their declarations; nesting is allowed                  |
-| `label`        | Name in the dropdown; defaults to the key                                                     |
-| `className`    | Added to copied and inserted snippets, next to their classes; empty adds nothing              |
-| `icon`         | Inline SVG shown in the dropdown                                                              |
-| `faClass`      | Added to the snippets of Font Awesome icons only (used by the built-ins, e.g. `fa-beat`)      |
-| `previewSpace` | Room the large selected icon leaves for the movement; `1` is none, the default is `1.45`      |
+| Property       | Description                                                         |
+| -------------- | ------------------------------------------------------------------- |
+| `css`          | Required, unless `hidden`. Selectors and at-rules with declarations |
+| `label`        | Display name. Defaults to the id in title case                      |
+| `className`    | Class your CSS targets. If empty, target `.animate-<id>`            |
+| `categories`   | Used by the category filter                                         |
+| `keywords`     | Extra search words                                                  |
+| `icon`         | Inline SVG used for the preview                                     |
+| `faClass`      | Class added to Font Awesome snippets only                           |
+| `previewSpace` | Room around the large preview. `1` is none, default is `1.45`       |
+| `hidden`       | `true` removes a built-in                                           |
 
-- Target the icon in `css` with `.<className>`, or `.animate-<key>` when `className` is empty
-- `className` is added to `class`, `html`, `react`, `vue`, `svg`, `jsx` and `tsx` snippets; `name`, `unicode` and `base64` cannot carry a class
-- Snippets only get the class, so add the copied CSS to your project
-- Saved files, `fa:` suggestions and the AI tools are not affected
+Ids use lowercase letters, digits and `-`.
 
 ## 📂 Custom icons
 
-Your icons show up in the gallery automatically.
+Use **Custom Icon Folders** in the Icons view title menu.
 
-- **Folders**: add paths to `font-awesome.settings.customIconsFolderPaths` (`.svg`, `.png`, `.jpeg`)
-- **Manage folders**: **Manage Custom Icons Folders** in the view title menu
-- **Edit an icon**: right-click → **Edit Icon**, then reload the window
-- **Edit metadata**: **Edit Icons Meta Details** in the view title menu
+- **Formats**: `.svg`, `.png`, `.jpg`, `.jpeg`
+- **PNG and JPEG**: Traced into single-color SVGs using `fillColor`
+- **Edit**: Right-click an SVG icon → **Edit Icon**, then **Refresh**
+- **Metadata**: **Edit Icons Meta Details** changes categories and keywords
 
 ### Folder rules
 
-- The added folder is the icon family, named after the folder
-- Every folder below it is a category (`my-icons/arrows/thin/up.svg` → family `my-icons`, categories `arrows` and `thin`)
-- Icons directly in the added folder go to the **others** category
-- An optional `_meta.json` in the added folder adds `categories` and `keywords`
-- Without one, the file is created in the extension's global storage and opened by **Edit Icons Meta Details**; the folder stays untouched unless `font-awesome.settings.writeCustomIconMeta` is on
+- The added folder is the icon family
+- Sub-folders become categories
+- Files in the added folder itself go to **others**
+- Keep file names unique within a family
 
-### Icon format
+### Metadata
 
-An icon needs only a `name` and an `svg`. Labels and snippets are generated for you.
+A `_meta.json` applies to SVG icons:
 
 ```json
 { "family": "my-icons", "icons": [{ "name": "home", "categories": ["buildings"], "keywords": ["house"] }] }
 ```
 
-### Adding built-in icons
-
-Drop an `.svg` into `icons/<family>/` and reload. No `_meta.json` entry needed.
-
-- File name is the icon name, folder is the family
-- Sub-folders become categories (`icons/bootstrap/shapes/square.svg` → `shapes`)
-- Icons without metadata go to the **others** category
-- Add a `_meta.json` entry for keywords, class or unicode
+- By default it is created in the extension's global storage, so your folder stays unchanged
+- A `_meta.json` already in your folder is used instead
+- Enable `writeCustomIconMeta` to create it in your folder
 
 ## 🛠️ Building and packaging
 
 - `npm ci` installs exact dependencies
-- `npm run compile` builds with esbuild (with source maps)
-- `npm run watch` rebuilds on every change and reads loose svg files
-- `npm run clean` removes the build output
-- `vscode:prepublish` creates the minified build and packs svgs per family
+- `npm run compile` type-checks and builds with source maps
+- `npm run watch` rebuilds on change
+- `npm run lint` lints the source
+- `npm run test:icons` and `npm run test:animations` run tests
+- `npm run clean` removes build output
+- `vscode:prepublish` creates the minified build and packs the SVGs per family
 - `npx @vscode/vsce ls` lists the package contents
-- One package works on Windows, macOS and Linux
+
+To add a built-in icon, drop an `.svg` into `icons/<family>/`. Sub-folders become categories.
 
 ## 🤖 AI chat tools
 
-The **Font Awesome Icons** MCP server lets AI chat look up real icons instead of guessing. VS Code asks you to trust it on first start. Check it with **MCP: List Servers**.
+The **Font Awesome Icons** MCP server gives AI chat real icons and animations instead of guesses. Check it with **MCP: List Servers**.
 
-| Tool                                   | What it does                                                                                                    |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `fa_search_icons`                      | Finds icons by `name` and returns snippets. Optional `family`, `category`, `snippetType`, `offset`              |
-| `fa_show_icons`                        | Shows a visual icon gallery in chat with **Copy SVG** buttons. Optional `family`, `category`, `limit`, `offset` |
-| `fa_list_icon_families_and_categories` | Lists families and categories                                                                                   |
+| Tool                                   | What it does                                 |
+| -------------------------------------- | -------------------------------------------- |
+| `fa_search_icons`                      | Finds icon names and families                |
+| `fa_get_icons`                         | Returns snippets for the chosen icons        |
+| `fa_show_icons`                        | Shows an icon gallery, optionally animated   |
+| `fa_list_icon_families_and_categories` | Lists icon families and categories           |
+| `fa_search_animations`                 | Finds animations                             |
+| `fa_get_animations`                    | Returns animation CSS and class names        |
 
-- Just ask for an icon in chat
-- Max 5 icons per `fa_search_icons` call, use `offset` to page
-- Disabled families are never returned, custom icons are included
-- Turn off with `font-awesome.settings.enableMcpServer`
+- Just ask, for example _"Show me heart icons with the bounce animation"_
+- Searches return 5 results by default
+- Custom icons and animations are included
+- Disabled icon families are never returned
+- Toggle **MCP Icon Tools** and **MCP Animation Tools** from their view title menus
 
 ### Autocomplete in MCP clients
 
-| Item                                                                | Returns                         |
-| ------------------------------------------------------------------- | ------------------------------- |
-| Prompt `fa_find_icon` (`name`, `family`, `category`, `snippetType`) | Up to 5 matching snippets       |
-| `fontawesome-icons:///{family}/{category}.json`                     | Icons of a category             |
-| `fontawesome-icons:///{family}/{category}/{iconName}.json`          | One icon with details           |
-| `fontawesome-icons:///{family}/{category}/{iconName}.{snippetType}` | Exact snippet, e.g. `heart.svg` |
+| Item                                                                | Returns                |
+| ------------------------------------------------------------------- | ---------------------- |
+| Prompt `fa_find_icon` (`name`, `family`, `category`, `snippetType`) | Matching icons         |
+| `fontawesome-icons:///{family}/{category}.json`                     | Icons of a category    |
+| `fontawesome-icons:///{family}/{category}/{iconName}.json`          | One icon with details  |
+| `fontawesome-icons:///{family}/{category}/{iconName}.{snippetType}` | One snippet of an icon |
 
 - Use category `all` to search every category
-- Copilot chat uses the tools, not MCP prompts or resources
 - Try it with `npm run mcp:inspect`
 
 ## ⚙️ Settings
 
-| Setting                                            | Description                                    |
-| -------------------------------------------------- | ---------------------------------------------- |
-| `font-awesome.settings.showSnippetSuggestion`      | Show suggestions when typing `fa:`             |
-| `font-awesome.settings.snippetSuggestionLanguages` | Language IDs where `fa:` suggests icons        |
-| `font-awesome.settings.showIconHover`              | Show icon details on hover or focus            |
-| `font-awesome.settings.showAnimations`             | Show view animations                           |
-| `font-awesome.settings.disabledIconFamilies`       | Families to hide from the view and suggestions |
-| `font-awesome.settings.enableMcpServer`            | Enable the AI chat MCP server                  |
-| `font-awesome.settings.pngIconColor`               | Icon color when saving as `.png`               |
-| `font-awesome.settings.pngDimensions`              | Width and height of the saved `.png`           |
-| `font-awesome.settings.fillColor`                  | SVG fill color when converting an image        |
-| `font-awesome.settings.customIconsFolderPaths`     | Folders with your custom icons                 |
-| `font-awesome.settings.writeCustomIconMeta`        | Keep `_meta.json` inside custom folders        |
+All settings start with `font-awesome.settings.`
+
+| Setting                      | Description                                            |
+| ---------------------------- | ------------------------------------------------------ |
+| `showSnippetSuggestion`      | Suggest icons when typing `fa:`                        |
+| `snippetSuggestionLanguages` | Languages that show suggestions                        |
+| `showIconHover`              | Show icon details on hover or focus                    |
+| `preferReducedMotion`        | Reduce motion in the Icons view                        |
+| `syncComparison`             | Sync the compared preview with your selection          |
+| `randomizeShuffle`           | Shuffle across `all`, or within `family` or `category` |
+| `disabledIconFamilies`       | Icon families to hide                                  |
+| `customIconsFolderPaths`     | Your custom icon folders                               |
+| `writeCustomIconMeta`        | Keep `_meta.json` inside custom folders                |
+| `fillColor`                  | Fill color for traced PNG and JPEG icons               |
+| `pngIconColor`               | Color of saved PNGs, or `Prompt` to ask                |
+| `pngDimensions`              | Size of saved PNGs, from 200 to 1000                   |
+| `enableMcpIconTools`         | Enable the MCP icon tools                              |
+| `enableMcpAnimationTools`    | Enable the MCP animation tools                         |
 
 ## 🩺 Troubleshooting
 
-- **Replay the walkthrough**: **Font Awesome: Getting Started**
-- **See problems**: **Font Awesome: Show Log**
-- **Empty view?** It explains why and offers reload, log, add folder and manage families buttons
+- **Walkthrough**: **Font Awesome: Getting Started**
+- **Logs**: **Font Awesome: Show Log**
+- **Stale list?** Use **Refresh** in the view title bar
+- **Broken `animate.json`?** A warning offers **Open File** and **Show Log**
+- **Empty Icons view?** It explains why and offers a fix
 
 ## 👤 Author
 
