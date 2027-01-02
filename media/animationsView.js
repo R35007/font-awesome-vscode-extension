@@ -2,7 +2,7 @@
 // CSS, already adjusted by the controls.
 import { createCardList } from "./cardList.js";
 import { createTooltip, tooltipDetails, tooltipCode, bindTooltip, bindPreviewTooltips } from "./tooltip.js";
-import { debounce, showView, bindViewSelect, showViewPicker, showCollapsed, bindCollapse, bindSearchRow, bindScrollToTop, bindIconSize, showResultCount } from "./toolbar.js";
+import { debounce, showView, bindViewSelect, showViewPicker, showCollapsed, bindCollapse, bindSearchRow, bindScrollToTop, bindIconSize, showResultCount, showMode, bindMode } from "./toolbar.js";
 import { sanitize, normalize, sortBySearch, compareLabels } from "./search.js";
 import { shuffled } from "./shuffle.js";
 import { createBadges } from "./badges.js";
@@ -39,6 +39,7 @@ const dom = {
   badges: $("selected-icon-category-badges"),
   badgesToggle: $("category-badges-toggle"),
   image: $("selected-icon-image"),
+  mode: $("snippet-mode"),
   slider: $("icon-size-slider"),
   iconSize: $("icon-size"),
   sizeDecrease: $("icon-size-decrease"),
@@ -54,7 +55,7 @@ let iconHover = true;
 let favorites = [];
 let favoriteIds = new Set();
 let recents = [];
-let contextPress = false;
+let pointerPress = false;
 const comparison = createComparison(post, () => state.iconSize, () => ({
   size: state.iconSize,
   inverted: state.isInverted,
@@ -274,9 +275,12 @@ const restart = (card) => {
   for (const element of animated) element.style.animation = "";
 };
 
+/** Copies or inserts the CSS of the animation, as chosen with the mode toggle. */
+const use = (id) => post(state.snippetMode === "insert" ? "INSERT" : "COPY_ANIMATION", { id });
+
 const activate = (card) => {
   restart(card);
-  post("COPY_ANIMATION", { id: card.dataset.animation });
+  use(card.dataset.animation);
 };
 
 const syncFavorites = (items) => {
@@ -317,8 +321,8 @@ const playPicked = (card) => {
 };
 dom.list.addEventListener("pointerdown", (event) => {
   if (event.button === 0 && event.target.closest(".fav-btn, .recent-remove")) event.preventDefault();
-  contextPress = event.button === 2;
-  if (contextPress) setTimeout(() => (contextPress = false));
+  pointerPress = true;
+  setTimeout(() => (pointerPress = false));
   const card = cardOf(event);
   if (card && !event.target.closest(".fav-btn, .recent-remove")) playPicked(card);
 });
@@ -327,7 +331,8 @@ dom.list.addEventListener("focusin", (event) => {
   const card = cardOf(event);
   if (!card) return;
   cardList.setTabStop(card);
-  if (!contextPress) select(card);
+  // Selecting during a press changes the badges and moves the cards, which loses the click.
+  if (!pointerPress) select(card);
   if (card.matches(":focus-visible")) tips.scheduleTip(card, 100);
 });
 dom.list.addEventListener("keydown", (event) => {
@@ -396,6 +401,7 @@ dom.previewIconBtn.addEventListener("click", () => {
   redraw();
 });
 
+bindMode(dom.mode, (mode) => setState("snippetMode", mode));
 bindViewSelect(dom.viewSelect, cardList, (view) => setState("viewType", view));
 bindCollapse(dom.optionsToggle, dom.options, (collapsed) => setState("collapsed", collapsed));
 
@@ -406,7 +412,7 @@ dom.image.addEventListener("pointerdown", () => playPicked(dom.image));
 dom.image.addEventListener("click", () => {
   tips.hideTip();
   restart(dom.image);
-  post("COPY_ANIMATION", { id: selected()?.id });
+  use(selected()?.id);
 });
 dom.image.addEventListener("contextmenu", tips.hideTip);
 comparisonIcon.addEventListener("pointerdown", () => playPicked(comparisonIcon));
@@ -415,7 +421,7 @@ comparisonIcon.addEventListener("click", () => {
   if (!id) return;
   tips.hideTip();
   if (!findAnimation(id)) {
-    post("COPY_ANIMATION", { id });
+    use(id);
     return;
   }
   const card = [...dom.list.children].find((item) => item.dataset.animation === id);
@@ -427,7 +433,7 @@ comparisonIcon.addEventListener("click", () => {
     showSelected();
   }
   restart(comparisonIcon);
-  post("COPY_ANIMATION", { id });
+  use(id);
 });
 comparisonIcon.addEventListener("contextmenu", tips.hideTip);
 
@@ -523,6 +529,7 @@ window.addEventListener("message", ({ data }) => {
       showCollapsed(dom.optionsToggle, dom.options, state.collapsed);
       showPreviewIcon();
       showNames();
+      showMode(dom.mode, state.snippetMode);
       dom.badges.hidden = !state.showCategoryBadge;
       setIconSize(state.iconSize);
       showIconSize(state.iconSize);

@@ -16,6 +16,7 @@ import { SNIPPET_TYPES, SnippetType, getLabel as labelOf, getSnippet } from "../
 import { readIconSvgs, withSvg } from "../iconFiles";
 import { logger } from "../logger";
 import { AnimationStore, copyAnimationCss } from "../animations";
+import { insertIntoEditor } from "../editor";
 import { ComparisonSnapshot, makeComparison, readComparisonInput, syncComparison } from "../comparison";
 import { DEFAULT_VIEW, normalizeViewType } from "../viewType";
 import { updateCollectionTitle } from "../viewStatus";
@@ -434,19 +435,10 @@ export class IconsView implements vscode.WebviewViewProvider {
     const snippet = await this.getSnippet(payload);
     if (!snippet) return;
 
-    const editor = vscode.window.activeTextEditor;
-    if (!editor) {
-      vscode.window.showWarningMessage("Open a text editor to insert the icon snippet");
-      return;
-    }
-
-    const inserted = await editor.edit((builder) => editor.selections.forEach((selection) => builder.replace(selection, snippet)));
-    if (inserted) {
+    await insertIntoEditor(snippet, "icon snippet", () => {
       this.addRecentIcon(payload.selectedIcon);
       vscode.window.setStatusBarMessage(`${labelOf(payload.selectedIcon)} icon - ${payload.copyType} inserted`, 3000);
-      // Moves the keyboard focus from the view back to the editor so typing continues where the snippet was inserted.
-      await vscode.window.showTextDocument(editor.document, { viewColumn: editor.viewColumn, preserveFocus: false });
-    }
+    });
   }
 
   /** Keeps the most recently used icons first, without duplicates. */

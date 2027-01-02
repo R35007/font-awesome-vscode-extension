@@ -78,6 +78,19 @@ export const bindIconSize = (dom, onChange, onCommit) => {
   };
 };
 
+export const showMode = (toggle, mode) => {
+  for (const button of toggle.children) button.setAttribute("aria-pressed", button.dataset.mode === mode);
+};
+
+export const bindMode = (toggle, onChange) => {
+  toggle.addEventListener("click", ({ target }) => {
+    const button = target.closest("button");
+    if (!button) return;
+    showMode(toggle, button.dataset.mode);
+    onChange(button.dataset.mode);
+  });
+};
+
 export const showView = (select, list, view) => {
   select.value = view;
   list.classList.remove(...VIEWS.map((name) => `icons-list--${name}`));

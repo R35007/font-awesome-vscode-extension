@@ -67,23 +67,17 @@ export const setIconContext = (element, icon, comparisonCard = false) => {
   element.dataset.vscodeContext = JSON.stringify(context);
 };
 
-let previewTransition = null;
 let previewRevision = 0;
 
-// A right-button press opens the context menu, so the selection it causes is not animated (see cardList.js).
-let contextPress = false;
-let contextPressTimer;
-document.addEventListener(
-  "pointerdown",
-  (event) => {
-    clearTimeout(contextPressTimer);
-    contextPress = event.button === 2;
-    if (!contextPress) return;
-    previewTransition?.skipTransition();
-    contextPressTimer = setTimeout(() => (contextPress = false), 1000);
-  },
-  true
-);
+/** Slides the previous icon out and the new one in. Only these two move: a view transition makes the whole page flicker. */
+const slidePreview = (previous, current) => {
+  const timing = { duration: 220, easing: "ease-out" };
+  previous.classList.add("selected-icon-ghost");
+  dom.image.append(previous);
+  const remove = () => previous.remove();
+  previous.animate([{}, { opacity: 0, translate: "-30%" }], { ...timing, fill: "forwards" }).finished.then(remove, remove);
+  current.animate([{ opacity: 0, translate: "30%" }, {}], timing);
+};
 
 export const showSelected = (animate = false) => {
   const icon = viewState.selectedIcon;
@@ -99,33 +93,17 @@ export const showSelected = (animate = false) => {
     }
   };
 
-  previewTransition?.skipTransition();
-  previewTransition = null;
   // The svg of a built-in icon is read from its file; the preview of the previous icon stays until it arrives.
   const known = peekSvg(icon);
   if (known === undefined) {
-    dom.image.classList.remove("selected-icon-image--transitioning");
     loadSvg(icon).then((svg) => updateImage(svg));
     return;
   }
-  if (!animate || contextPress || !canAnimate() || !dom.image.getClientRects().length || !dom.image.querySelector("svg")) {
-    dom.image.classList.remove("selected-icon-image--transitioning");
-    updateImage(known);
-    return;
-  }
-
-  dom.image.classList.add("selected-icon-image--transitioning");
-  previewTransition = document.startViewTransition(() => updateImage(known));
-  previewTransition.ready.catch((error) => {
-    if (error.name !== "AbortError") console.error("Icon preview transition could not start", error);
-  });
-  previewTransition.finished.catch((error) => {
-    if (error.name !== "AbortError") console.error("Icon preview transition failed", error);
-  }).finally(() => {
-    if (revision !== previewRevision) return;
-    previewTransition = null;
-    dom.image.classList.remove("selected-icon-image--transitioning");
-  });
+  const shown = animate && canAnimate() && dom.image.getClientRects().length && dom.image.querySelector("svg");
+  const previous = shown ? shown.cloneNode(true) : null;
+  updateImage(known);
+  const current = previous && dom.image.querySelector("svg");
+  if (current) slidePreview(previous, current);
 };
 
 // ---------- Favorites ----------

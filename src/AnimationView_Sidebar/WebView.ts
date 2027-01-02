@@ -1,7 +1,7 @@
 import * as vscode from "vscode";
 import { CONTROL_CHOICES, TIME_LIMITS } from "../animations";
 import { comparisonMarkup } from "../comparison";
-import { InvertIcon, WholeWordIcon, escapeHtml, getLoaderMarkup, svg, viewPickerMarkup } from "../IconView_Sidebar/WebView";
+import { InvertIcon, WholeWordIcon, escapeHtml, getLoaderMarkup, modeToggleMarkup, svg, viewPickerMarkup } from "../IconView_Sidebar/WebView";
 
 const SELECTED_ICON = svg("", "0 0 16 16", "M1 1h5v2H3v3H1zm9 0h5v5h-2V3h-3zM1 10h2v3h3v2H1zm12 0h2v5h-5v-2h3zM8 5a3 3 0 1 1 0 6 3 3 0 0 1 0-6z");
 
@@ -43,7 +43,7 @@ export const getAnimationsView = (webview: vscode.Webview, extensionUri: vscode.
     <div class="info-container">
       <div id="icon-options">
         <div class="icon-header">
-          ${comparisonMarkup('<button type="button" id="selected-icon-image" class="selected-icon-image" title="Copy animation CSS" aria-label="Copy selected animation CSS"></button>')}
+          ${comparisonMarkup('<button type="button" id="selected-icon-image" class="selected-icon-image" title="Copy or insert selected animation" aria-label="Copy or insert selected animation"></button>')}
           <div class="header-controls">
           <div class="animation-controls" role="group" aria-label="Animation controls">
             <div class="animation-control filter">
@@ -57,6 +57,7 @@ export const getAnimationsView = (webview: vscode.Webview, extensionUri: vscode.
             <div class="animation-direction-row">
               ${choiceControl("direction", "Direction")}
               <div class="row size-options">
+                ${modeToggleMarkup("an animation")}
                 <div class="size-control">
                   <label class="key" for="icon-size-slider">Size: <span id="icon-size">32px</span></label>
                   <input type="range" min="0" max="150" step="1" value="32" id="icon-size-slider">

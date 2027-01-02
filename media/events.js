@@ -5,11 +5,11 @@ import { filterAndSort, shuffleEntries } from "./filter.js";
 import { dom, refresh, renderCategoryOptions, showSelected, toggleFavorite, syncFavoriteIcons, showTooltip, showIconTooltip, bindBadgePick, selectCard, setTabStop, findIcon, setIconContext, updateIconTitles, captureLayoutAnchor, syncLayout, cardList, tooltip } from "./render.js";
 import { applyAnimation, selectedAnimation, setAnimations, setAnimationFavorites } from "./animations.js";
 import { bindTooltip, bindPreviewTooltips } from "./tooltip.js";
-import { debounce, bindViewSelect, showViewPicker, bindCollapse, bindSearchRow, bindScrollToTop, bindIconSize } from "./toolbar.js";
+import { debounce, bindViewSelect, showViewPicker, bindCollapse, bindSearchRow, bindScrollToTop, bindIconSize, bindMode } from "./toolbar.js";
 import { createComparison } from "./comparison.js";
 
 let contextIcon = null;
-let contextPress = false;
+let pointerPress = false;
 const comparison = createComparison(post, () => viewState.iconSize, () => ({
   size: viewState.iconSize,
   inverted: viewState.isInverted,
@@ -44,11 +44,6 @@ const selectIcon = (card) => {
   saveSelectedIcon(icon);
   selectCard(card);
   showSelected(true);
-};
-
-const setMode = (mode) => {
-  setViewState("snippetMode", mode);
-  for (const button of dom.mode.children) button.setAttribute("aria-pressed", button.dataset.mode === mode);
 };
 
 const setCategory = (category) => {
@@ -155,10 +150,7 @@ const bindSelectedIcon = () => {
     contextIcon = viewState.selectedIcon;
   });
 
-  dom.mode.addEventListener("click", ({ target }) => {
-    const button = target.closest("button");
-    if (button) setMode(button.dataset.mode);
-  });
+  bindMode(dom.mode, (mode) => setViewState("snippetMode", mode));
   dom.snippetType.addEventListener("change", () => setViewState("copySnippetAs", dom.snippetType.value));
 
   bindBadgePick(setCategory);
@@ -229,8 +221,8 @@ const bindIconsList = () => {
 
   dom.list.addEventListener("pointerdown", (event) => {
     if (event.button === 0 && event.target.closest(".fav-btn, .recent-remove")) event.preventDefault();
-    contextPress = event.button === 2;
-    if (contextPress) setTimeout(() => (contextPress = false));
+    pointerPress = true;
+    setTimeout(() => (pointerPress = false));
   }, true);
   dom.list.addEventListener("click", (event) => {
     const card = cardOf(event);
@@ -257,7 +249,8 @@ const bindIconsList = () => {
     const card = cardOf(event);
     if (!card) return;
     setTabStop(card);
-    if (!contextPress) selectIcon(card);
+    // Selecting during a press moves the cards or covers them with a view transition, which loses the click.
+    if (!pointerPress) selectIcon(card);
     if (card.matches(":focus-visible")) scheduleTip(card, 100);
   });
 

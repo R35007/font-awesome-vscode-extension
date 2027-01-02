@@ -25,6 +25,12 @@ const getNonce = () => crypto.randomBytes(16).toString("base64");
 
 export const escapeHtml = (value: unknown) => `${value ?? ""}`.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
+/** What a click on a card does. Both views have it. */
+export const modeToggleMarkup = (item: string, isInsertMode = false) => `<div id="snippet-mode" class="segmented" role="group" aria-label="Mode" title="Mode: what happens when ${item} is clicked">
+                <button type="button" data-mode="copy" aria-pressed="${!isInsertMode}">Copy</button>
+                <button type="button" data-mode="insert" aria-pressed="${isInsertMode}">Insert</button>
+              </div>`;
+
 export const viewPickerMarkup = (view: unknown = DEFAULT_VIEW, visible = true) => {
     const selected = normalizeViewType(view);
     const icon = (name: string) => {
@@ -249,10 +255,7 @@ export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconS
               </div>
             </div>
             <div class="row size-options">
-              <div id="snippet-mode" class="segmented" role="group" aria-label="Mode" title="Mode: what happens when an icon is clicked">
-                <button type="button" data-mode="copy" aria-pressed="${!isInsertMode}">Copy</button>
-                <button type="button" data-mode="insert" aria-pressed="${isInsertMode}">Insert</button>
-              </div>
+              ${modeToggleMarkup("an icon", isInsertMode)}
               <select id="snippet-type" title="Snippet type" aria-label="Snippet type">${selectButton}${snippetTypeOptions}</select>
               <div class="size-control">
                 <label class="key" for="icon-size-slider">Size: <span id="icon-size">${escapeHtml(iconSize)}px</span></label>

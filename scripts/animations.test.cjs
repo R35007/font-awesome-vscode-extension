@@ -119,6 +119,30 @@ if (require.main === module) {
     assert.equal(f.view._view.title, undefined);
   });
 
+  test("the animations view inserts the CSS into the editor in insert mode", async () => {
+    const f = fixture();
+    const warnings = [], inserted = [];
+    f.vscode.window.showWarningMessage = async (message) => warnings.push(message);
+    f.vscode.window.setStatusBarMessage = () => {};
+    f.vscode.window.showTextDocument = async () => {};
+    const insert = () => f.view.onDidReceiveMessage({ type: "INSERT", payload: { id: "spin" } });
+
+    await insert();
+    assert.deepEqual(warnings, ["Open a text editor to insert the animation CSS"]);
+    assert.deepEqual(f.recent.items, []);
+
+    f.vscode.window.activeTextEditor = {
+      selections: ["cursor"],
+      edit: async (build) => { build({ replace: (selection, text) => inserted.push([selection, text]) }); return true; },
+    };
+    await insert();
+    assert.equal(inserted.length, 1);
+    assert.equal(inserted[0][0], "cursor");
+    assert.match(inserted[0][1], /@keyframes/);
+    assert.deepEqual(f.recent.items.map(({ name }) => name), ["spin"]);
+    assert.equal(f.vscode.copied, undefined);
+  });
+
   test("animation menu options report their resulting state after saving", async () => {
     const f = fixture();
     for (const [key, value, message] of [
@@ -727,6 +751,16 @@ if (require.main === module) {
     assert.equal(document.activeElement.id, 99999);
     const selected = document.activeElement;
     cards.select(selected);
+    // A taller info panel must not rebuild the cards: a click that is in progress would be lost.
+    const { replaceChildren } = list;
+    let rebuilds = 0;
+    list.replaceChildren = (...items) => { rebuilds++; replaceChildren.apply(list, items); };
+    document.querySelector = () => ({ getBoundingClientRect: () => ({ bottom: 200 }) });
+    cards.syncLayout();
+    assert.equal(rebuilds, 0);
+    document.querySelector = () => null;
+    cards.syncLayout();
+    list.replaceChildren = replaceChildren;
     const anchor = cards.captureLayoutAnchor();
     for (const next of [60, 100, 150, 80, 25, 0, 50]) {
       cards.resizeIcons(next);

@@ -371,6 +371,12 @@ export const createCardList = ({ list, keyOf, createCard, updateCard, tooltip, o
   const syncLayout = (anchor) => {
     const key = layoutKeyOf();
     if (key === layoutKey && !viewportChanged()) return;
+    // A taller or shorter info panel does not change the layout of the cards, and rebuilding them loses a click in progress.
+    if (key === layoutKey && list.clientWidth === layoutWidth && window.innerHeight === layoutHeight) {
+      layoutViewportTop = viewportTop();
+      restoreLayoutAnchor(anchor);
+      return;
+    }
     if (anchor === undefined) anchor = captureLayoutAnchor();
     layoutWidth = list.clientWidth;
     layoutHeight = window.innerHeight;

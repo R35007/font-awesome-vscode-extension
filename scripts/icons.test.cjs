@@ -51,7 +51,7 @@ function filterFixture(overrides = {}) {
 test("icon context copy options follow the available snippets as SVGs load", () => {
   const { getSnippet, hasSnippet, SNIPPET_TYPES } = fixture().load("src\\iconSnippets.ts");
   const source = fs.readFileSync(path.join(root, "media", "render.js"), "utf8");
-  const code = source.slice(source.indexOf("export const setIconContext"), source.indexOf("let previewTransition"));
+  const code = source.slice(source.indexOf("export const setIconContext"), source.indexOf("let previewRevision"));
   const svgs = new Map();
   const context = {
     dom: { snippetType: { options: SNIPPET_TYPES.map((value) => ({ value })) } },
@@ -98,7 +98,7 @@ test("each icon copy menu entry is gated by its matching context flag", () => {
 
 test("selected preview updates copy availability only for the latest SVG request", async () => {
   const source = fs.readFileSync(path.join(root, "media", "render.js"), "utf8");
-  const code = source.slice(source.indexOf("let previewTransition"), source.indexOf("// ---------- Favorites"));
+  const code = source.slice(source.indexOf("let previewRevision"), source.indexOf("// ---------- Favorites"));
   const pending = new Map();
   const contexts = [];
   const image = { dataset: {}, classList: { remove() {} } };

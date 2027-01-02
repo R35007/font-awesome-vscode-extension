@@ -10,6 +10,7 @@ import { Animation, AnimationControls, AnimationStore, applyControls, controlled
 import { ComparisonSnapshot, makeComparison, readComparisonInput } from "../comparison";
 import { Settings } from "../Settings";
 import { ANIMATIONS_VIEW, Action, WebViewAPIMessage } from "../enum.constants.modal";
+import { insertIntoEditor } from "../editor";
 import { readIconSvgSync } from "../iconFiles";
 import { getLabel } from "../iconSnippets";
 import { logger } from "../logger";
@@ -37,6 +38,7 @@ const DEFAULT_STATE = {
   showOnlyFavorites: false,
   showOnlyRecents: false,
   iconSize: 32,
+  snippetMode: "copy",
   controls: {} as AnimationControls,
 };
 
@@ -103,7 +105,23 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
   public async copy(id: string | undefined) {
     const animation = this._animations.get(id || this.state.selectedId);
     if (!await copyAnimationCss(animation, this.cssControls) || !animation) return;
-    this._recent.set([{ name: animation.id, family: "animations" }, ...this._recent.items.filter(({ name }) => name !== animation.id)]);
+    this.addRecent(animation.id);
+  }
+
+  public async insert(id: string | undefined) {
+    const animation = this._animations.get(id || this.state.selectedId);
+    if (!animation) {
+      vscode.window.showWarningMessage("This animation is no longer available.");
+      return;
+    }
+    await insertIntoEditor(toCss(controlledCss(animation, this.cssControls)), "animation CSS", () => {
+      this.addRecent(animation.id);
+      vscode.window.setStatusBarMessage(`${animation.label} animation CSS inserted`, 3000);
+    });
+  }
+
+  private addRecent(id: string) {
+    this._recent.set([{ name: id, family: "animations" }, ...this._recent.items.filter(({ name }) => name !== id)]);
     this.post("UpdateRecents", this._recent.items.map(({ name }) => name));
   }
 
@@ -332,6 +350,10 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
         }
         case Action.COPY_ANIMATION: {
           await this.copy(data.payload.id);
+          break;
+        }
+        case Action.INSERT: {
+          await this.insert(data.payload.id);
           break;
         }
         case Action.STATUS_ACTION: {
