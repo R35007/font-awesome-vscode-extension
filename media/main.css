@@ -407,8 +407,7 @@ a:focus-visible,
     background-image: linear-gradient(color-mix(in srgb, var(--vscode-focusBorder, currentColor) 22%, transparent) 0 100%);
   }
 
-  /* Only the labelled grids have room for the badge. */
-  &:is(.icons-list--compact, .icons-list--roomy):not(.icons-list--icon-only) .icon-item.compared::after {
+  &:not(.icons-list--icon-only, .icons-list--collection) .icon-item.compared::after {
     content: "Compare";
     position: absolute;
     top: 4px;
@@ -420,6 +419,13 @@ a:focus-visible,
     font-size: 0.7rem;
     line-height: 1;
     pointer-events: none;
+  }
+
+  &:is(.icons-list--cheatsheet, .icons-list--staggered):not(.icons-list--icon-only, .icons-list--collection) .icon-item.compared::after {
+    top: auto;
+    left: auto;
+    right: 4px;
+    bottom: 4px;
   }
 
   /* Card shortcuts keep their own press instead of shrinking the card content. */

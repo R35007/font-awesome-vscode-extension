@@ -274,6 +274,7 @@ export const refresh = (selectFirst, preserveFocus = false, animate = true) => {
     fallbackFocus: dom.search,
     before: () => {
       const inCollection = viewState.showOnlyRecentIcons || viewState.showOnlyFavoriteIcons;
+      dom.list.classList.toggle("icons-list--collection", inCollection);
       showResultCount(dom.totalIcons, result.length, icons.length, inCollection ? collectionCount() : undefined);
       if (!selectFirst || !result[0]) return;
       // Instant, so the jump to the top does not fight the view transition.

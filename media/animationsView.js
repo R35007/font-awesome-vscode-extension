@@ -203,6 +203,7 @@ const refresh = (selectFirst, options) => {
     fallbackFocus: dom.search,
     before: () => {
       const inCollection = state.showOnlyRecents || state.showOnlyFavorites;
+      dom.list.classList.toggle("icons-list--collection", inCollection);
       showResultCount(dom.total, result.length, animations.length, inCollection ? source.length : undefined);
       if (result.length && !result.some(({ id }) => id === state.selectedId)) setState("selectedId", result[0].id);
       if (!selectFirst || !result[0]) return;
