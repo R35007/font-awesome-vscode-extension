@@ -78,7 +78,7 @@ function fixture() {
   const recent = new Store(uri("animation-storage"), "recentIcons", 20, undefined, "animations");
   const items = animations.parseAnimations(fs.readFileSync(path.join(root, "media", "animate.json"), "utf8")).animations;
   const catalog = { items, get: (id) => items.find((item) => item.id === id), onDidChange: () => ({ dispose() {} }), reload() { this.reloads = (this.reloads || 0) + 1; } };
-  const icons = { viewState: { iconSize: 32 }, onDidChangeViewState: () => ({ dispose() {} }), getSelectedIcon: async () => ({ name: "sample", label: "Sample", family: "test", svg }), updateAnimationFavorites(value) { this.animationFavorites = value; } };
+  const icons = { viewState: { iconSize: 32 }, onDidChangeViewState: () => ({ dispose() {} }), getSelectedIcon: async () => ({ name: "sample", label: "Sample", family: "test", svg }), updateAnimationFavorites(value) { this.animationFavorites = value; }, syncSelectedAnimation() {} };
   const View = load("src\\AnimationView_Sidebar\\index.ts").AnimationsView;
   const view = new View(uri(root), storage, catalog, icons, favorites, recent);
   return { animations, load, vscode, storage, workspace, global, favorites, recent, view, icons, items, catalog, messages, errors, contexts, files, uri, stubs };
@@ -1337,7 +1337,7 @@ if (require.main === module) {
     assert.equal(select.children.find((option) => option.value === "spin").children[0].dataset.animationPreview, "spin");
     assert.equal(select.children.find((option) => option.value === "none").children[0].dataset.animationPreview, undefined);
     setAnimationFavorites(["beat"], true);
-    assert.deepEqual(select.children.filter((option) => option instanceof Option && !option.hidden).map((option) => option.value), ["none", "beat"]);
+    assert.deepEqual(select.children.filter((option) => option instanceof Option && !option.hidden).map((option) => option.value), ["none", "@sync", "beat"]);
     assert.equal(select.children.find((option) => option.value === "spin").hidden, true);
     assert.equal(select.value, "spin");
     assert.equal(selectedAnimation().id, "spin");
@@ -1352,6 +1352,29 @@ if (require.main === module) {
     assert.equal(document.adoptedStyleSheets[0].value, "updated-spin-css");
     assert.equal(document.adoptedStyleSheets[0].writes, writes + 1);
     assert.equal(document.adoptedStyleSheets[1].value, "");
+
+    viewState.iconAnimation = "@sync";
+    viewState.syncedAnimation = "beat";
+    setAnimations([{ id: "none", label: "No Animation" }, { id: "spin", label: "Spin", previewCss: "spin-css" }, { id: "beat", label: "Beat", previewCss: "beat-css" }]);
+    assert.equal(select.value, "@sync");
+    assert.equal(selectedAnimation().id, "beat");
+    assert.equal(document.adoptedStyleSheets[0].value, "beat-css");
+    viewState.syncedAnimation = "removed";
+    assert.equal(selectedAnimation().id, "spin");
+  });
+
+  test("selecting an animation card updates the synced animation of the icons view", async () => {
+    const f = fixture();
+    const IconsView = f.load("src\\IconView_Sidebar\\index.ts").IconsView;
+    const view = new IconsView(f.uri(root), f.storage, f.favorites, f.recent, f.catalog, []);
+    const sent = [];
+    view._view = { webview: { postMessage: (message) => { sent.push(message); return Promise.resolve(true); } } };
+    f.view._icons = view;
+    view.setViewState("iconAnimation", "@sync");
+    await f.view.onDidReceiveMessage({ type: "SET_VIEW_STATE", payload: { key: "selectedId", value: "beat" } });
+    assert.deepEqual(sent.at(-1), { type: "UpdateSyncedAnimation", value: "beat" });
+    assert.equal(view.viewState.syncedAnimation, "beat");
+    assert.equal(view.selectedAnimation.id, "beat");
   });
 
   test("icons view repeats entrance and exit previews so the icon does not stay hidden", () => {

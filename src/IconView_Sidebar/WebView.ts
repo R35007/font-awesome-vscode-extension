@@ -173,7 +173,7 @@ export const getStatusView = (webview: vscode.Webview, extensionUri: vscode.Uri,
 /** The entries of the animation dropdown, as the page needs them. */
 export const getAnimationData = (animations: readonly Animation[]) => {
     const fallbackIcon = readIconSvgSync({ family: "phosphor", name: "pulse-bold" });
-    const none = { id: "none", label: "No Animation", faClass: "", className: "", icon: readIconSvgSync({ family: LOADER_FAMILY, name: "ban" }), previewCss: "" };
+    const none = { id: "none", label: "No Animation", faClass: "", className: "", icon: readIconSvgSync({ family: LOADER_FAMILY, name: "ban" }), previewCss: "", syncIcon: readIconSvgSync({ family: "phosphor", name: "arrows-clockwise-bold" }) };
     return [none, ...animations.map((animation) => {
         const { id, label, faClass, className, icon } = animation;
         const preview = toPreviewAnimation(animation);

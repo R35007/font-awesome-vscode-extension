@@ -15,7 +15,7 @@ import { ZipEntry, ZipLayout, countZipTargets, formatZipSummary, getZipEntries, 
 import { SNIPPET_TYPES, SnippetType, getLabel as labelOf, getSnippet } from "../iconSnippets";
 import { readIconSvgs, withSvg } from "../iconFiles";
 import { logger } from "../logger";
-import { AnimationStore, copyAnimationCss, toPreviewAnimation } from "../animations";
+import { AnimationStore, copyAnimationCss, SYNCED_ANIMATION, toPreviewAnimation } from "../animations";
 import { insertIntoEditor } from "../editor";
 import { ComparisonSnapshot, makeComparison, readComparisonInput, syncComparison } from "../comparison";
 import { DEFAULT_VIEW, normalizeViewType } from "../viewType";
@@ -158,7 +158,17 @@ export class IconsView implements vscode.WebviewViewProvider {
   }
 
   private get selectedAnimation() {
-    return this._animations.get(this._storage.getValue("iconAnimation", this.defaultViewState.iconAnimation));
+    const id = this._storage.getValue("iconAnimation", this.defaultViewState.iconAnimation);
+    if (id !== SYNCED_ANIMATION) return this._animations.get(id);
+    return this._animations.get(this.syncedAnimationId) ?? this._animations.items[0];
+  }
+
+  private get syncedAnimationId() {
+    return this._storage.getValue<string>("animationsView.selectedId", "");
+  }
+
+  public syncSelectedAnimation() {
+    this.menuAction("UpdateSyncedAnimation", this.syncedAnimationId);
   }
 
   /** Every loaded icon, including the ones of disabled families. */
@@ -222,6 +232,7 @@ export class IconsView implements vscode.WebviewViewProvider {
       viewType,
       isInverted,
       iconAnimation,
+      syncedAnimation: this.syncedAnimationId,
       pauseOnHover: this._storage.getValue("iconPauseOnHover", false),
       favoriteAnimationsOnly: this._storage.getValue("favoriteAnimationsOnly", false),
       favoriteAnimations: this._animationFavorites,

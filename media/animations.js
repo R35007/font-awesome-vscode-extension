@@ -12,18 +12,32 @@ const optionSheet = new CSSStyleSheet();
 document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet, optionSheet];
 let appliedCss = "";
 
+// The dropdown value that follows the selected card of the Animations view; no animation id can contain "@".
+const SYNC_ID = "@sync";
+const SYNC_OPTION = { id: SYNC_ID, label: "Sync with Animate View" };
+
 let animations = new Map();
 let favoriteIds = new Set(viewState.favoriteAnimations ?? []);
 
+/** The id to preview; a synced view without a usable card selection takes the first animation, like the Animations view. */
+const activeId = () => {
+  if (viewState.iconAnimation !== SYNC_ID) return viewState.iconAnimation;
+  if (animations.has(viewState.syncedAnimation)) return viewState.syncedAnimation;
+  return [...animations.keys()].find((id) => id !== "none");
+};
+
 /** The selected animation; undefined when it is not in the list anymore. */
-export const selectedAnimation = () => animations.get(viewState.iconAnimation);
+export const selectedAnimation = () => animations.get(activeId());
 
 /** Shows the selected animation in the dropdown and applies its styles; "No Animation" when it was removed. */
 export const applyAnimation = () => {
-  const id = animations.has(viewState.iconAnimation) ? viewState.iconAnimation : "none";
+  const active = activeId();
+  const id = animations.has(active) ? active : "none";
+  const synced = viewState.iconAnimation === SYNC_ID;
+  const name = id === "none" ? "None" : animations.get(id).label;
   // The title is set first: the trigger of the dropdown takes it over when the value is set.
-  select.title = `Animation: ${id === "none" ? "None" : animations.get(id).label}`;
-  select.value = id;
+  select.title = `Animation: ${name}${synced ? " (synced with Animate view)" : ""}`;
+  select.value = synced ? SYNC_ID : id;
   document.documentElement.dataset.iconAnimation = id;
   const css = animations.get(id)?.previewCss ?? "";
   if (css !== appliedCss) {
@@ -38,9 +52,10 @@ const createOption = ({ id, label, icon }) => {
   // The dropdown searches and names the option by its label.
   option.label = label;
   const svg = cleanSvg(icon);
-  if (svg && id !== "none") svg.dataset.animationPreview = id;
+  const animated = id !== "none" && id !== SYNC_ID;
+  if (svg && animated) svg.dataset.animationPreview = id;
   option.append(...(svg ? [svg] : []), Object.assign(document.createElement("span"), { className: "animation-label", textContent: label }));
-  if (id === "none") return option;
+  if (!animated) return option;
 
   const copy = Object.assign(document.createElement("span"), { className: "animation-copy", title: `Copy ${label} animation CSS`, innerHTML: COPY_ICON });
   copy.dataset.copyAnimation = id;
@@ -54,6 +69,7 @@ const renderOptions = () => {
   const filtered = viewState.favoriteAnimationsOnly;
   const options = [...animations.values()].filter(({ id }) => !filtered || id === "none" || favoriteIds.has(id));
   const children = options.map(createOption);
+  children.splice(options[0]?.id === "none" ? 1 : 0, 0, createOption({ ...SYNC_OPTION, icon: animations.get("none")?.syncIcon }));
   const current = animations.get(viewState.iconAnimation);
   if (current && !options.includes(current)) {
     const hidden = createOption(current);

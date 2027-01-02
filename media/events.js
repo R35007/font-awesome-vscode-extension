@@ -412,6 +412,16 @@ const bindExtensionMessages = () => {
         syncLayout(anchor);
         break;
       }
+      case "UpdateSyncedAnimation": {
+        const previous = selectedAnimation()?.id;
+        viewState.syncedAnimation = value;
+        if (selectedAnimation()?.id === previous) break;
+        const anchor = captureLayoutAnchor();
+        applyAnimation();
+        comparison.sync();
+        syncLayout(anchor);
+        break;
+      }
       case "UpdateAnimationFavorites":
         setAnimationFavorites(value.ids, value.only);
         break;

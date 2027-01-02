@@ -386,6 +386,7 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
     const pausedOnHover = this.cssControls.pauseOnHover;
     await this._storage.setValue(`animationsView.${key}`, key === "controls" ? toControls(value) : value);
     this.syncContext();
+    if (key === "selectedId") this._icons.syncSelectedAnimation();
     // The previews and the CSS are built here, so they are sent again with the new values.
     if (key === "controls" || this.cssControls.pauseOnHover !== pausedOnHover) this.post("UpdateAnimations", this.getCards());
   }

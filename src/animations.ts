@@ -196,6 +196,9 @@ export const toPreviewAnimation = (animation: Animation, controls: AnimationCont
   return { ...animation, css: applyControls(animation.css, repeat ? { ...controls, iterations: "infinite" } : controls) };
 };
 
+/** The animation choice of the Icons view that follows the selected card of the Animations view. */
+export const SYNCED_ANIMATION = "@sync";
+
 const ANIMATION_DECLARATION = /^(?:-[a-z]+-)?animation(?:-name)?$/;
 const TIMING_FUNCTION = "animation-timing-function";
 const PLAY_STATE = "animation-play-state";
