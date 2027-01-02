@@ -608,17 +608,17 @@ main:has(.icons-list--transitioning) {
 
 .icon-header {
   display: flex;
-  align-items: stretch;
+  align-items: center;
   gap: 0.75rem;
   margin-bottom: 10px;
 }
 
-/* Family and category on top, mode, snippet type and size below; the big icon spans both rows. */
+/* Family and category on top, mode, snippet type and size below; the big icon is centered beside them. */
 .header-controls {
   display: flex;
   flex: 1;
   flex-direction: column;
-  justify-content: flex-start;
+  justify-content: center;
   gap: 8px;
   min-width: 0;
 }
@@ -631,9 +631,9 @@ main:has(.icons-list--transitioning) {
   display: grid;
   position: relative;
   flex: none;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 5.5rem));
   gap: 8px;
-  width: 11.5rem;
+  width: calc(11rem + 8px);
   min-width: 0;
 }
 
@@ -673,9 +673,12 @@ main:has(.icons-list--transitioning) {
 .has-comparison .selected-icon-image,
 .comparison-preview {
   position: relative;
+  box-sizing: border-box;
   width: 100%;
+  height: auto;
   min-width: 0;
-  min-height: 5.5rem;
+  min-height: 0;
+  aspect-ratio: 1;
 }
 
 .comparison-preview {
@@ -775,7 +778,7 @@ main:has(.icons-list--transitioning) {
   width: 5.5rem;
   height: 5.5rem;
   min-height: 5.5rem;
-  border: 1px solid var(--vscode-menu-background);
+  border: 1px solid #ffffff1a;
   border-radius: 4px;
   background: var(--vscode-menu-background);
   color: var(--vscode-menu-foreground);
@@ -808,14 +811,6 @@ main:has(.icons-list--transitioning) {
   }
 }
 
-.icon-header:not(.has-comparison) .selected-icon-image {
-  align-self: stretch;
-  height: auto;
-  min-height: 0;
-  /* The preview follows the control rows instead of adding space below them. */
-  contain: size;
-}
-
 /* The previous icon, on top of the new one while it slides out. */
 .selected-icon-ghost {
   position: absolute;
@@ -833,6 +828,7 @@ main:has(.icons-list--transitioning) {
   }
 
   .has-comparison .preview-group {
+    justify-content: center;
     width: 100%;
   }
 
