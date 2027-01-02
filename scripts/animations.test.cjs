@@ -45,7 +45,7 @@ function fixture() {
   const cache = new Map();
   const stubs = {
     "iconFiles.ts": { readIconSvgSync: () => svg, withSvg: async (icon) => ({ ...icon, svg }) },
-    "Settings.ts": { Settings: { preferReducedMotion: false, showIconHover: true } },
+    "Settings.ts": { Settings: { preferReducedMotion: false, showIconHover: true, displayControls: () => ({ layout: true, invert: true, wholeWord: true, extra: true }) } },
     "logger.ts": { logger: { error: (...args) => errors.push(args), warn: (...args) => errors.push(args) } },
     "utilities.ts": {
       filterEnabledIcons: (icons) => icons,
@@ -87,6 +87,423 @@ function fixture() {
 module.exports = { fixture, root, svg };
 
 if (require.main === module) {
+  test("display controls move independently and respect the name visibility preference", () => {
+    const output = { exports: {} };
+    const code = require("esbuild").transformSync(fs.readFileSync(path.join(root, "media", "toolbar.js"), "utf8"), { format: "cjs" }).code;
+    vm.runInNewContext(code, { module: output, exports: output.exports, require: () => ({}) });
+    const select = { parentElement: {} };
+    const invert = {}, wholeWord = {}, extra = {};
+    const row = {}, mode = { parentElement: row }, snippetType = { parentElement: {} }, slider = { parentElement: {} };
+    for (const [shown, rowHidden] of [
+      [{ mode: false, snippet: true, size: true }, false],
+      [{ mode: true, snippet: false, size: false }, false],
+      [{ mode: false, snippet: false, size: false }, true],
+    ]) {
+      output.exports.showDisplayControls(select, invert, wholeWord, extra, true, { layout: true, invert: true, wholeWord: true, extra: true, ...shown }, { mode, snippetType, slider });
+      assert.deepEqual([mode.hidden, snippetType.parentElement.hidden, slider.parentElement.hidden, row.hidden],
+        [!shown.mode, !shown.snippet, !shown.size, rowHidden]);
+    }
+    for (const [names, visibility, expected] of [
+      [true, { layout: true, invert: true, wholeWord: true, extra: true }, [false, false, false, false]],
+      [true, { layout: false, invert: true, wholeWord: false, extra: true }, [true, false, true, false]],
+      [true, { layout: true, invert: false, wholeWord: true, extra: false }, [false, true, false, true]],
+      [false, { layout: true, invert: true, wholeWord: true, extra: true }, [true, false, false, false]],
+    ]) {
+      output.exports.showDisplayControls(select, invert, wholeWord, extra, names, visibility, { mode, snippetType, slider });
+      assert.deepEqual([select.parentElement.hidden, invert.hidden, wholeWord.hidden, extra.hidden], expected);
+    }
+  });
+
+  test("a title layout selection updates the picker and cards without reposting state", () => {
+    const output = { exports: {} };
+    const code = require("esbuild").transformSync(fs.readFileSync(path.join(root, "media", "toolbar.js"), "utf8"), { format: "cjs" }).code;
+    vm.runInNewContext(code, {
+      module: output, exports: output.exports,
+      require: (name) => name === "./cardList.js" ? { canAnimate: () => false } : { enhanceSelect() {} },
+    });
+    const classes = new Set(["icons-list--compact"]);
+    const select = {
+      options: [], dataset: {}, parentElement: {},
+      addEventListener(type, handler) { this[type] = handler; },
+    };
+    const anchors = [];
+    const cardList = {
+      list: { classList: { remove: (...names) => names.forEach((name) => classes.delete(name)), add: (name) => classes.add(name) } },
+      captureLayoutAnchor: () => "anchor",
+      syncLayout: (anchor) => anchors.push(anchor),
+      animateLayout: (apply) => apply(),
+    };
+    const posted = [];
+    const setView = output.exports.bindViewSelect(select, cardList, (value) => posted.push(value));
+    setView("staggered");
+    assert.equal(select.value, "staggered");
+    assert.deepEqual([...classes], ["icons-list--staggered"]);
+    assert.deepEqual(anchors, ["anchor"]);
+    assert.deepEqual(posted, []);
+    select.value = "roomy";
+    select.change();
+    assert.deepEqual(posted, ["roomy"]);
+    assert.deepEqual([...classes], ["icons-list--roomy"]);
+  });
+
+  test("title display actions persist separately and synchronize both views", async () => {
+    const f = fixture();
+    const IconsView = f.load("src\\IconView_Sidebar\\index.ts").IconsView;
+    const icons = new IconsView(f.uri(root), f.storage, f.favorites, f.recent, f.catalog, []);
+    const iconMessages = [], animationMessages = [];
+    icons._view = { webview: { postMessage: (message) => iconMessages.push(message) } };
+    f.view._view = { webview: { postMessage: (message) => animationMessages.push(message) } };
+
+    await icons.setDisplayOption("viewType", "roomy");
+    await icons.setDisplayOption("isInverted", true);
+    await f.view.setDisplayOption("viewType", "staggered");
+    await f.view.toggleInverted();
+    assert.equal(f.global.get("viewType"), "roomy");
+    assert.equal(f.global.get("animationsView.viewType"), "staggered");
+    assert.equal(f.global.get("isInverted"), true);
+    assert.equal(f.global.get("animationsView.isInverted"), true);
+    assert.equal(f.contexts.get("iconViewType"), "roomy");
+    assert.equal(f.contexts.get("animationViewType"), "staggered");
+    assert.equal(f.contexts.get("iconViewInverted"), true);
+    assert.equal(f.contexts.get("animationViewInverted"), true);
+    assert.deepEqual(iconMessages.at(-1), { type: "SetDisplayOption", value: { key: "isInverted", value: true } });
+    assert.deepEqual(animationMessages.at(-1), { type: "SetDisplayOption", value: { key: "isInverted", value: true } });
+
+    icons.setViewState("viewType", "compact");
+    await f.view.setState("isInverted", false);
+    assert.equal(f.contexts.get("iconViewType"), "compact");
+    assert.equal(f.contexts.get("animationViewInverted"), false);
+    icons._view = undefined;
+    f.view._view = undefined;
+    await icons.setDisplayOption("viewType", "cheatsheet");
+    await f.view.setDisplayOption("viewType", "roomy");
+    const restoredIcons = new IconsView(f.uri(root), f.storage, f.favorites, f.recent, f.catalog, []);
+    const View = f.load("src\\AnimationView_Sidebar\\index.ts").AnimationsView;
+    const restoredAnimations = new View(f.uri(root), f.storage, f.catalog, f.icons, f.favorites, f.recent);
+    assert.equal(restoredIcons.viewState.viewType, "cheatsheet");
+    assert.equal(restoredAnimations.state.viewType, "roomy");
+    assert.equal(restoredIcons.viewState.isInverted, true);
+    assert.equal(restoredAnimations.state.isInverted, false);
+  });
+
+  test("whole-word and selected-icon title actions persist independently", async () => {
+    const f = fixture();
+    const IconsView = f.load("src\\IconView_Sidebar\\index.ts").IconsView;
+    const icons = new IconsView(f.uri(root), f.storage, f.favorites, f.recent, f.catalog, []);
+    const iconMessages = [], animationMessages = [];
+    icons._view = { webview: { postMessage: (message) => iconMessages.push(message) } };
+    f.view._view = { webview: { postMessage: (message) => animationMessages.push(message) } };
+    await icons.toggleWholeWord();
+    assert.equal(f.global.get("matchWholeWord"), true);
+    assert.equal(f.view.state.matchWholeWord, false);
+    assert.equal(f.contexts.get("iconViewWholeWord"), true);
+    assert.deepEqual(iconMessages.at(-1), { type: "SetWholeWord", value: true });
+    await f.view.toggleWholeWord();
+    await f.view.toggleSelectedIcon();
+    assert.equal(f.global.get("animationsView.matchWholeWord"), true);
+    assert.equal(f.global.get("animationsView.useSelectedIcon"), true);
+    assert.equal(f.contexts.get("animationViewWholeWord"), true);
+    assert.equal(f.contexts.get("animationViewPreview"), true);
+    assert.deepEqual(animationMessages.at(-1), { type: "SetSelectedIconPreview", value: true });
+    icons._view = undefined;
+    f.view._view = undefined;
+    await icons.toggleWholeWord();
+    await f.view.toggleSelectedIcon();
+    assert.equal(icons.viewState.matchWholeWord, false);
+    assert.equal(f.view.state.matchWholeWord, true);
+    assert.equal(f.view.state.useSelectedIcon, false);
+  });
+
+  test("title whole-word actions use the current search text in both views", () => {
+    for (const [file, stateName] of [["events.js", "viewState"], ["animationsView.js", "state"]]) {
+      const source = fs.readFileSync(path.join(root, "media", file), "utf8");
+      const start = source.indexOf('case "SetWholeWord":');
+      const end = source.indexOf('case "Set', start + 1);
+      assert(start >= 0 && end > start);
+      const code = `switch (type) { ${source.slice(start, end)} }`;
+      for (const input of ["  Spin  ", "  "]) {
+        const state = { searchText: "old", matchWholeWord: false };
+        const dom = { search: { value: input }, wholeWordBtn: { setAttribute: (key, value) => { dom.pressed = [key, value]; } } };
+        const calls = [];
+        const update = (key, value) => { state[key] = value; };
+        const context = {
+          type: "SetWholeWord", value: true, dom, [stateName]: state,
+          setState: update, setViewState: update,
+          refresh: () => calls.push({ text: state.searchText, wholeWord: state.matchWholeWord }),
+        };
+        vm.runInNewContext(code, context);
+        assert.deepEqual(calls, [{ text: input.trim().toLowerCase(), wholeWord: true }], file);
+        assert.deepEqual(dom.pressed, ["aria-pressed", true], file);
+      }
+    }
+  });
+
+  test("animation title whole-word action updates filtered results for a pending search", () => {
+    const source = fs.readFileSync(path.join(root, "media", "animationsView.js"), "utf8");
+    const searchModule = { exports: {} };
+    const searchCode = require("esbuild").transformSync(fs.readFileSync(path.join(root, "media", "search.js"), "utf8"), { format: "cjs" }).code;
+    vm.runInNewContext(searchCode, { module: searchModule, exports: searchModule.exports });
+    const filterStart = source.indexOf("const filtered = (source) => {");
+    const filterEnd = source.indexOf("\n};", filterStart) + 3;
+    const start = source.indexOf('case "SetWholeWord":');
+    const end = source.indexOf('case "SetSelectedIconPreview":', start);
+    const state = { searchText: "old", matchWholeWord: false, category: "all", sortByFeature: false, sortByRandom: false };
+    const dom = { search: { value: "  spin  " }, wholeWordBtn: { setAttribute() {} } };
+    const items = [
+      { id: "spin", label: "Spin", categories: [], keywords: [] },
+      { id: "spin-fast", label: "Spin Fast", categories: [], keywords: [] },
+    ];
+    const results = [];
+    const context = {
+      ...searchModule.exports, state, dom, type: "SetWholeWord", value: true, items, results,
+      setState: (key, value) => { state[key] = value; },
+    };
+    vm.runInNewContext(`${source.slice(filterStart, filterEnd)}\nconst refresh = () => results.push(filtered(items).map(({ id }) => id));\nswitch(type) { ${source.slice(start, end)} }`, context);
+    assert.deepEqual(Array.from(results[0]), ["spin"]);
+  });
+
+  test("title menu copy/insert and snippet type choices are saved and sent to both views", async () => {
+    const f = fixture();
+    const IconsView = f.load("src\\IconView_Sidebar\\index.ts").IconsView;
+    const icons = new IconsView(f.uri(root), f.storage, f.favorites, f.recent, f.catalog, []);
+    const sent = [];
+    const webview = { postMessage: (message) => sent.push(message) };
+    icons._view = f.view._view = { webview };
+    assert.equal(f.contexts.get("iconViewSnippetType"), "name");
+    assert.equal(f.contexts.get("animationViewSnippetType"), "animation");
+    for (const [view, mode, typeKey, type, context] of [
+      [icons, () => icons.viewState.snippetMode, "copySnippetAs", "svg", "iconViewSnippetType"],
+      [f.view, () => f.storage.getValue("animationsView.snippetMode"), "snippetType", "keyframe", "animationViewSnippetType"],
+    ]) {
+      await view.toggleInsertMode();
+      assert.equal(mode(), "insert");
+      assert.deepEqual(sent.at(-1), { type: "SetDisplayOption", value: { key: "snippetMode", value: "insert" } });
+      await view.setDisplayOption(typeKey, type);
+      assert.deepEqual(sent.at(-1), { type: "SetDisplayOption", value: { key: typeKey, value: type } });
+      assert.equal(f.contexts.get(context), type);
+    }
+    assert.equal(icons.viewState.copySnippetAs, "svg");
+    assert.equal(f.storage.getValue("animationsView.snippetType"), "keyframe");
+    icons.setViewState("copySnippetAs", "html");
+    await f.view.setState("snippetType", "className");
+    assert.equal(f.contexts.get("iconViewSnippetType"), "html");
+    assert.equal(f.contexts.get("animationViewSnippetType"), "className");
+  });
+
+  test("the title menu size input rejects invalid values and sets the size of both views", async () => {
+    const f = fixture();
+    const IconsView = f.load("src\\IconView_Sidebar\\index.ts").IconsView;
+    const icons = new IconsView(f.uri(root), f.storage, f.favorites, f.recent, f.catalog, []);
+    const sent = [];
+    const webview = { postMessage: (message) => sent.push(message) };
+    icons._view = f.view._view = { webview };
+    let entered, validate;
+    f.vscode.window.showInputBox = async (options) => { validate = options.validateInput; return entered; };
+
+    for (const [view, size] of [
+      [icons, () => icons.viewState.iconSize],
+      [f.view, () => f.storage.getValue("animationsView.iconSize")],
+    ]) {
+      entered = "64";
+      await view.chooseIconSize();
+      assert.equal(size(), 64);
+      assert.deepEqual(sent.at(-1), { type: "SetDisplayOption", value: { key: "iconSize", value: 64 } });
+      const count = sent.length;
+      entered = undefined;
+      await view.chooseIconSize();
+      assert.equal(sent.length, count);
+      assert.equal(size(), 64);
+    }
+    for (const value of ["", " ", "abc", "12.5", "12.0", "-1", "151", "1e2", "0x10"]) assert(validate(value), value);
+    for (const value of ["0", "150", " 32 "]) assert.equal(validate(value), undefined, value);
+  });
+
+  test("animation picker selects, syncs and copies without changing selection", async () => {
+    const f = fixture();
+    const IconsView = f.load("src\\IconView_Sidebar\\index.ts").IconsView;
+    const icons = new IconsView(f.uri(root), f.storage, f.favorites, f.recent, f.catalog, []);
+    const sent = [];
+    icons._view = { webview: { postMessage: (message) => sent.push(message) } };
+    const events = {};
+    const picker = {
+      onDidTriggerItemButton: (fn) => { events.button = fn; },
+      onDidAccept: (fn) => { events.accept = fn; },
+      onDidHide: (fn) => { events.hide = fn; },
+      show() { this.shown = true; this.hidden = false; this.disposed = false; },
+      hide() { this.hidden = true; events.hide(); },
+      dispose() { this.disposed = true; },
+    };
+    f.vscode.ThemeIcon = class { constructor(id) { this.id = id; } };
+    f.vscode.window.createQuickPick = () => picker;
+    await icons.chooseAnimation();
+    assert(picker.shown);
+    assert(picker.items.some(({ id }) => id === "none"));
+    assert(picker.items.some(({ id }) => id === "@sync"));
+    const beat = picker.items.find(({ id }) => id === "beat");
+    assert(beat.buttons.length);
+    await events.button({ item: beat });
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(f.vscode.copied, f.animations.getAnimationSnippet(f.catalog.get("beat"), "animation"));
+    assert.equal(icons.viewState.iconAnimation, "none");
+    picker.selectedItems = [beat];
+    await events.accept();
+    assert.equal(icons.viewState.iconAnimation, "beat");
+    assert.deepEqual(sent.at(-1), { type: "SetIconAnimation", value: "beat" });
+    assert(picker.disposed);
+    await icons.setFavoriteAnimationsOnly(true);
+    icons.updateAnimationFavorites(["spin"]);
+    await icons.chooseAnimation();
+    assert(picker.items.some(({ id }) => id === "beat"));
+    assert(picker.items.some(({ id }) => id === "spin"));
+    assert(!picker.items.some(({ id }) => id === "fade"));
+    picker.selectedItems = [picker.items.find(({ id }) => id === "@sync")];
+    await events.accept();
+    assert.equal(icons.viewState.iconAnimation, "@sync");
+    icons._view = undefined;
+    await icons.chooseAnimation();
+    picker.selectedItems = [picker.items.find(({ id }) => id === "none")];
+    await events.accept();
+    assert.equal(icons.viewState.iconAnimation, "none");
+    await icons.chooseAnimation();
+    const saved = picker.items.find(({ id }) => id === "spin");
+    const oldGet = f.catalog.get;
+    const warnings = [];
+    f.vscode.window.showWarningMessage = (message) => warnings.push(message);
+    f.catalog.get = (id) => id === "spin" ? undefined : oldGet(id);
+    picker.selectedItems = [saved];
+    await events.accept();
+    assert.equal(icons.viewState.iconAnimation, "none");
+    assert.equal(picker.hidden, false);
+    assert.deepEqual(warnings, ["This animation is no longer available."]);
+    f.catalog.get = oldGet;
+    events.hide();
+    assert.equal(icons.viewState.iconAnimation, "none");
+  });
+
+  test("title menus offer independent checked layouts and inversion only when moved", () => {
+    const { configuration, commands, menus } = require("../package.json").contributes;
+    const title = menus["view/title"];
+    const controls = title.find((entry) => entry.submenu === "font-awesome.controlPreferences");
+    assert.equal(controls.when, "view == font-awesome.icons-view || view == font-awesome.animations-view");
+    assert.equal(controls.group, "0_display@5");
+    const layout = title.find((entry) => entry.submenu === "font-awesome.displayLayout");
+    const layoutWhen = layout.when;
+    assert.equal(layout.group, "0_display@1");
+    assert.equal(title.find(({ command }) => command === "font-awesome.iconView.chooseAnimation").group, "0_display@1.5");
+    assert(title.filter(({ command }) => /font-awesome\.(?:iconView|animationView)\.invert/.test(command ?? ""))
+      .every(({ group }) => group === "0_display@4.1"));
+    for (const view of ["iconView", "animationView"]) {
+      const section = title.filter(({ group, when }) => group?.startsWith("0_display") && when.includes(`font-awesome.${view === "iconView" ? "icons-view" : "animations-view"}`))
+        .sort((a, b) => Number(a.group.split("@")[1]) - Number(b.group.split("@")[1]));
+      const last = section.slice(-1)[0];
+      assert.equal(last.submenu, "font-awesome.controlPreferences");
+      const toggles = section.filter(({ command }) => /font-awesome\.(?:iconView|animationView)\.(?:invert|preview|wholeWord|insertMode)/.test(command ?? ""));
+      assert.deepEqual(section.slice(-toggles.length - 1, -1), toggles);
+    }
+    assert(title.filter(({ group }) => group && !group.startsWith("navigation") && !group.startsWith("0_display"))
+      .every(({ group }) => group.split("@")[0].localeCompare("0_display") > 0));
+    for (const [view, nameKey, visibilityKey] of [
+      ["icons-view", "showIconName", "showIconViewLayout"],
+      ["animations-view", "showAnimationName", "showAnimationViewLayout"],
+    ]) {
+      const visible = (shown, showName) => {
+        const values = { [visibilityKey]: shown, [nameKey]: showName };
+        return layoutWhen.split("||").some((clause) => clause.split("&&").every((term) => {
+          const condition = term.trim();
+          if (condition.startsWith("view == ")) return condition === `view == font-awesome.${view}`;
+          return condition.startsWith("!") ? values[condition.slice(1)] === false : values[condition] === true;
+        }));
+      };
+      assert.equal(visible(false, true), true);
+      assert.equal(visible(false, false), false);
+      assert.equal(visible(true, true), false);
+    }
+    for (const view of ["iconView", "animationView"]) {
+      for (const layout of ["roomy", "compact", "cheatsheet", "staggered"]) {
+        const entries = menus["font-awesome.displayLayout"].filter(({ command }) => command.startsWith(`font-awesome.${view}.${layout}`));
+        assert.equal(entries.length, 2);
+        assert(entries.find(({ when }) => when.includes(`!= ${layout}`)));
+        assert(entries.find(({ when }) => when.includes(`== ${layout}`)));
+        assert(commands.find(({ command }) => command === `font-awesome.${view}.${layout}Checked`).title.startsWith("✓"));
+      }
+      const entries = title.filter(({ command }) => command?.startsWith(`font-awesome.${view}.invert`));
+      assert.equal(entries.length, 2);
+      assert(entries.every(({ when }) => when.includes(view === "iconView" ? "!showIconInvertButton" : "!showAnimationInvertButton")));
+    }
+    for (const [key, view] of [
+      ["showIconViewLayout", "icons-view"], ["showIconInvertButton", "icons-view"],
+      ["showIconAnimationDropdown", "icons-view"], ["showIconWholeWordButton", "icons-view"],
+      ["showAnimationViewLayout", "animations-view"], ["showAnimationInvertButton", "animations-view"],
+      ["showAnimationPreviewButton", "animations-view"], ["showAnimationWholeWordButton", "animations-view"],
+      ["showIconModeToggle", "icons-view"], ["showIconSnippetDropdown", "icons-view"], ["showIconSizeControls", "icons-view"],
+      ["showAnimationModeToggle", "animations-view"], ["showAnimationSnippetDropdown", "animations-view"],
+      ["showAnimationSizeControls", "animations-view"],
+    ]) {
+      assert.equal(configuration.properties[`font-awesome.settings.${key}`].default, true);
+      for (const [suffix, condition] of [["show", `!${key}`], ["hide", key]]) {
+        const command = `font-awesome.${key}.${suffix}`;
+        const entry = menus["font-awesome.controlPreferences"].find((item) => item.command === command);
+        assert.equal(entry.when, `view == font-awesome.${view} && ${condition}`);
+        assert(entry.group.startsWith("d@"));
+        assert(!menus["font-awesome.preferences"].some((item) => item.command === command));
+        assert.equal(commands.find((item) => item.command === command).title.startsWith("✓"), suffix === "hide");
+      }
+    }
+    for (const [view, control, status, command] of [
+      ["icons-view", "showIconWholeWordButton", "iconViewWholeWord", "iconView.wholeWord"],
+      ["animations-view", "showAnimationWholeWordButton", "animationViewWholeWord", "animationView.wholeWord"],
+      ["animations-view", "showAnimationPreviewButton", "animationViewPreview", "animationView.preview"],
+    ]) {
+      for (const enabled of [false, true]) {
+        const id = `font-awesome.${command}${enabled ? "Checked" : ""}`;
+        const entry = title.find((item) => item.command === id);
+        assert.equal(entry.when, `view == font-awesome.${view} && !${control} && ${enabled ? "" : "!"}${status}`);
+        assert.equal(commands.find((item) => item.command === id).title.startsWith("✓"), enabled);
+      }
+    }
+    // The width can hide the Copy / Insert toggle, so its title entry does not depend on the setting.
+    for (const [view, status, command] of [
+      ["icons-view", "iconViewInsertMode", "iconView.insertMode"],
+      ["animations-view", "animationViewInsertMode", "animationView.insertMode"],
+    ]) {
+      for (const enabled of [false, true]) {
+        const id = `font-awesome.${command}${enabled ? "Checked" : ""}`;
+        assert.equal(title.find((item) => item.command === id).when, `view == font-awesome.${view} && ${enabled ? "" : "!"}${status}`);
+        assert.equal(commands.find((item) => item.command === id).title.startsWith("✓"), enabled);
+      }
+    }
+    assert.equal(title.find(({ command }) => command === "font-awesome.iconView.chooseAnimation").when,
+      "view == font-awesome.icons-view && !showIconAnimationDropdown");
+    assert(!title.some(({ command }) => /SizeControls|showAll\w*Controls/.test(command ?? "")));
+    assert.equal(title.find(({ submenu }) => submenu === "font-awesome.snippetType").when,
+      "view == font-awesome.icons-view && !showIconSnippetDropdown || view == font-awesome.animations-view && !showAnimationSnippetDropdown");
+    for (const [view, prefix, types] of [
+      ["icons-view", "iconView", ["name", "svg", "base64", "react", "tsx", "jsx", "class", "html", "vue", "unicode"]],
+      ["animations-view", "animationView", ["animation", "className", "keyframeName", "keyframe"]],
+    ]) {
+      const entries = menus["font-awesome.snippetType"].filter(({ command }) => command.startsWith(`font-awesome.${prefix}.`));
+      assert.equal(entries.length, types.length * 2);
+      for (const [index, type] of types.entries()) {
+        for (const checked of [false, true]) {
+          const id = `font-awesome.${prefix}.snippet.${type}${checked ? "Checked" : ""}`;
+          const entry = entries.find(({ command }) => command === id);
+          assert.equal(entry.when, `view == font-awesome.${view} && ${prefix}SnippetType ${checked ? "==" : "!="} ${type}`);
+          assert.equal(entry.group, `a@${index + 1}`);
+          assert.equal(commands.find(({ command }) => command === id).title.startsWith("✓"), checked);
+          assert(menus.commandPalette.some(({ command, when }) => command === id && when === "false"));
+        }
+      }
+    }
+    for (const id of [
+      ...["iconView", "animationView"].flatMap((view) =>
+        ["roomy", "compact", "cheatsheet", "staggered", "invert"].map((option) => `font-awesome.${view}.${option}`)),
+    ]) {
+      const unchecked = commands.find(({ command }) => command === id).title;
+      const checked = commands.find(({ command }) => command === `${id}Checked`).title;
+      assert.equal(unchecked.replace(/^⠀⠀/, "✓⠀"), checked, id);
+    }
+  });
+
   test("collection titles follow both views through switches, reveal resets, and reopening", async () => {
     const f = fixture();
     const IconsView = f.load("src\\IconView_Sidebar\\index.ts").IconsView;
@@ -394,7 +811,12 @@ if (require.main === module) {
     const handlers = new Map();
     f.vscode.commands.registerCommand = (command, handler) => { handlers.set(command, handler); return { dispose() {} }; };
     f.vscode.workspace.onDidChangeConfiguration = () => ({ dispose() {} });
-    const Settings = { setSettings: async (key, value) => { Settings[key] = value; } };
+    const Settings = {
+      setSettings: async (key, value) => { Settings[key] = value; return true; },
+      setControlVisible: async (key, value) => { Settings[key] = value; return true; },
+      controlVisible: (key) => Settings[key] ?? true,
+      displayControls: () => ({ layout: true, invert: true, wholeWord: true, extra: true }),
+    };
     const source = fs.readFileSync(path.join(root, "src", "extension.ts"), "utf8");
     const start = source.indexOf("    const setContext = ");
     const end = source.indexOf("    context.subscriptions.push(vscode.commands.registerCommand(Commands.SAVE_ICON", start);
@@ -409,6 +831,18 @@ if (require.main === module) {
     const setup = vm.runInThisContext(js);
     await setup(f.vscode, f.storage, Settings, iconsView, f.view, { subscriptions: [] }, f.load("src\\enum.constants.modal.ts").Commands, f.load("src\\viewStatus.ts").notifyToggle);
 
+    await handlers.get("font-awesome.showIconWholeWordButton.hide")();
+    assert.equal(Settings.showIconWholeWordButton, false);
+    await handlers.get("font-awesome.showIconWholeWordButton.show")();
+    assert.equal(Settings.showIconWholeWordButton, true);
+
+    for (const visible of [false, true]) {
+      await handlers.get(`font-awesome.showAllIconControls.${visible ? "show" : "hide"}`)();
+      for (const key of ["ViewLayout", "InvertButton", "AnimationDropdown", "WholeWordButton", "ModeToggle", "SnippetDropdown", "SizeControls"]) {
+        assert.equal(Settings[`showIcon${key}`], visible, key);
+      }
+      assert.equal(Settings.showAnimationModeToggle, undefined);
+    }
     for (const [command, message] of [
       ["enableIconPauseOnHover", "Pause icons on hover enabled."],
       ["disableIconPauseOnHover", "Pause icons on hover disabled."],
@@ -729,7 +1163,7 @@ if (require.main === module) {
       listeners: {}, style: { setProperty() {} }, setAttribute() {},
       addEventListener(name, listener) { this.listeners[name] = listener; },
     });
-    const dom = { slider: { ...element(), value: "25", min: "0", max: "150" }, iconSize: {}, sizeDecrease: element(), sizeIncrease: element() };
+    const dom = { slider: { ...element(), value: "25", min: "0", max: "150" }, iconSize: {} };
     const code = require("esbuild").transformSync(fs.readFileSync(path.join(root, "media", "toolbar.js"), "utf8"), { format: "cjs" }).code;
     vm.runInNewContext(code, {
       module: output, exports: output.exports, require: () => ({}),
@@ -1284,6 +1718,40 @@ if (require.main === module) {
     assert(entries.every(({ command }) => /Sort By: (Featured|Alphabetical|Randomize)$/.test(commands.find((item) => item.command === command).title)));
   });
 
+  test("both title menus group infrequent actions without hiding their toggles", () => {
+    const { commands, menus, submenus } = require("../package.json").contributes;
+    const title = menus["view/title"];
+    const manage = [
+      ["icons-view", "manageIcons", ["downloadZip", "editIconMeta", "editAnimations", "addCustomIconsFolder", "manageIconFamilies", "clearRecentIcons", "clearFavorites"]],
+      ["animations-view", "manageAnimations", ["editAnimations", "clearAnimationRecents", "clearAnimationFavorites"]],
+    ];
+    for (const [view, name, actions] of manage) {
+      const id = `font-awesome.${name}`;
+      assert(submenus.some((item) => item.id === id));
+      assert.equal(title.find((item) => item.submenu === id).when, `view == font-awesome.${view}`);
+      assert.deepEqual(menus[id].map((item) => item.command), actions.map((action) => `font-awesome.${action}`));
+      assert(menus[id].every((item) => commands.some((command) => command.command === item.command)));
+      const firstClear = menus[id].find((item) => item.command.includes("clear"));
+      assert.notEqual(firstClear.group.split("@")[0], menus[id][0].group.split("@")[0]);
+    }
+    const help = "font-awesome.settingsAndHelp";
+    assert(submenus.some((item) => item.id === help));
+    assert.equal(title.find((item) => item.submenu === help).when,
+      "view == font-awesome.icons-view || view == font-awesome.animations-view");
+    assert.deepEqual(menus[help].map((item) => item.command), ["font-awesome.openSettings", "font-awesome.openWalkthrough"]);
+    for (const action of ["showIconName", "hideIconName", "showAnimationName", "hideAnimationName", "togglePlayAllAnimations", "disablePlayAllAnimations"]) {
+      assert(title.some((item) => item.command === `font-awesome.${action}`));
+    }
+    for (const [, , actions] of manage) {
+      for (const action of actions) assert(!title.some((item) => item.command === `font-awesome.${action}`));
+    }
+    const preferences = "font-awesome.preferences";
+    assert(submenus.some((item) => item.id === preferences));
+    assert.equal(title.find((item) => item.submenu === preferences).when,
+      "view == font-awesome.icons-view || view == font-awesome.animations-view");
+    for (const { command } of menus[preferences]) assert(!title.some((item) => item.command === command));
+  });
+
   test("animation favorites synchronize with the icons dropdown and its persisted toggle", async () => {
     const f = fixture();
     const IconsView = f.load("src\\IconView_Sidebar\\index.ts").IconsView;
@@ -1713,11 +2181,11 @@ if (require.main === module) {
     assert(!command.title.includes("✓"));
     const checked = manifest.contributes.commands.find(({ command }) => command === "font-awesome.disableSyncComparison");
     assert(checked.title.startsWith("✓"));
-    const menu = manifest.contributes.menus["view/title"].find(({ command }) => command === "font-awesome.toggleSyncComparison");
+    const menu = manifest.contributes.menus["font-awesome.preferences"].find(({ command }) => command === "font-awesome.toggleSyncComparison");
     assert.match(menu.when, /font-awesome\.icons-view/);
     assert.match(menu.when, /font-awesome\.animations-view/);
     assert.match(menu.when, /!syncComparison/);
-    const checkedMenu = manifest.contributes.menus["view/title"].find(({ command }) => command === checked.command);
+    const checkedMenu = manifest.contributes.menus["font-awesome.preferences"].find(({ command }) => command === checked.command);
     assert.match(checkedMenu.when, /icons-view && syncComparison/);
     assert.match(checkedMenu.when, /animations-view && syncComparison/);
   });
@@ -2077,9 +2545,9 @@ if (require.main === module) {
       const checked = commands.find((item) => item.command === checkedCommand);
       assert(!definition.title.includes("✓"));
       assert(checked.title.startsWith("✓"));
-      const entries = menus["view/title"].filter((item) => item.command === command || item.command === checkedCommand);
+      const entries = [...menus["view/title"], ...menus["font-awesome.preferences"]]
+        .filter((item) => item.command === command || item.command === checkedCommand);
       const visible = () => entries.filter((item) => item.when.endsWith(`!${context}`) ? !f.contexts.get(context) : f.contexts.get(context));
-      assert(entries.every((item) => item.group.startsWith("a@")));
       assert.equal(visible().length, 1);
       assert.equal(visible()[0].command, checkedCommand);
       await f.view.togglePlayback(key);
@@ -2099,7 +2567,7 @@ if (require.main === module) {
       ["showTransitions", "animationPreferReducedMotion", "disableAnimationReducedMotion", "enableAnimationReducedMotion", true],
       ["showHover", "animationShowHover", "showAnimationHover", "hideAnimationHover", false],
     ]) {
-      const entries = menus["view/title"].filter(({ command }) => command === `font-awesome.${on}` || command === `font-awesome.${off}`);
+      const entries = menus["font-awesome.preferences"].filter(({ command }) => command === `font-awesome.${on}` || command === `font-awesome.${off}`);
       const visible = () => entries.filter(({ when }) => when.endsWith(`!${context}`) ? !f.contexts.get(context) : f.contexts.get(context));
       assert.equal(visible().length, 1);
       assert.equal(visible()[0].command, `font-awesome.${off}`);
@@ -2135,7 +2603,7 @@ if (require.main === module) {
       for (const [command, enabled] of [[enable, false], [disable, true]]) {
         const id = `font-awesome.${command}`;
         const title = commands.find((entry) => entry.command === id).title;
-        const menu = menus["view/title"].find((entry) => entry.command === id && entry.when.includes(view));
+        const menu = menus["font-awesome.preferences"].find((entry) => entry.command === id && entry.when.includes(view));
         assert(title.includes("Prefer Reduced Motion"));
         assert.equal(title.startsWith("✓"), enabled);
         assert(menu.when.endsWith(`${enabled ? "" : "!"}${context}`));
@@ -2173,6 +2641,91 @@ if (require.main === module) {
     delete values.preferReducedMotion.workspaceValue;
     await Settings.setPreferReducedMotion(false);
     assert.equal(writes[1].target, "global");
+  });
+
+  test("control visibility preserves legacy global and workspace settings without overwriting them", async () => {
+    const values = {
+      displayControlsInTitle: { globalValue: true },
+      showIconViewLayout: { defaultValue: true },
+      showAnimationViewLayout: { defaultValue: true },
+      showIconAnimationDropdown: { defaultValue: true },
+      showIconWholeWordButton: { defaultValue: true },
+    };
+    const writes = [];
+    const config = {
+      inspect: (key) => values[key],
+      update: async (key, value, target) => {
+        writes.push({ key, value, target });
+        values[key] ??= {};
+        values[key][target === "workspace" ? "workspaceValue" : "globalValue"] = value;
+      },
+    };
+    const vscode = {
+      workspace: { getConfiguration: () => config },
+      ConfigurationTarget: { Workspace: "workspace", Global: "global" },
+    };
+    const output = { exports: {} };
+    const code = ts.transpileModule(fs.readFileSync(path.join(root, "src", "Settings.ts"), "utf8"), {
+      compilerOptions: { module: ts.ModuleKind.CommonJS },
+    }).outputText;
+    vm.runInNewContext(code, { module: output, exports: output.exports, require: () => vscode });
+    const { Settings } = output.exports;
+    assert.equal(Settings.controlVisible("showIconViewLayout"), false);
+    assert.equal(Settings.controlVisible("showAnimationViewLayout"), false);
+    assert.equal(Settings.controlVisible("showIconWholeWordButton"), true);
+    assert.equal(Settings.controlVisible("showIconAnimationDropdown"), true);
+    await Settings.setControlVisible("showIconViewLayout", true);
+    assert.deepEqual(writes.at(-1), { key: "showIconViewLayout", value: true, target: "global" });
+    assert.equal(Settings.controlVisible("showIconViewLayout"), true);
+    assert.equal(Settings.controlVisible("showAnimationViewLayout"), false);
+    values.displayControlsInTitle.workspaceValue = true;
+    assert.equal(Settings.controlVisible("showIconViewLayout"), false);
+    await Settings.setControlVisible("showIconViewLayout", true);
+    assert.deepEqual(writes.at(-1), { key: "showIconViewLayout", value: true, target: "workspace" });
+    assert.equal(Settings.controlVisible("showIconViewLayout"), true);
+    assert.equal(Settings.controlVisible("showAnimationViewLayout"), false);
+    await Settings.setControlVisible("showIconWholeWordButton", false);
+    assert.equal(writes.at(-1).target, "global");
+    assert.deepEqual(values.displayControlsInTitle, { globalValue: true, workspaceValue: true });
+  });
+
+  test("setting writes run one at a time, skip unchanged controls and report a refused write", async () => {
+    let dirty = false;
+    let active = 0;
+    let overlapped = false;
+    const writes = [];
+    const errors = [];
+    const config = {
+      inspect: () => ({ defaultValue: true }),
+      update: async (key) => {
+        overlapped ||= ++active > 1;
+        await new Promise((resolve) => setImmediate(resolve));
+        active--;
+        if (dirty) throw new Error("the file has unsaved changes");
+        writes.push(key);
+      },
+    };
+    const vscode = {
+      workspace: { getConfiguration: () => config },
+      ConfigurationTarget: { Workspace: "workspace", Global: "global" },
+      window: { showErrorMessage: async (message) => { errors.push(message); } },
+    };
+    const output = { exports: {} };
+    const code = ts.transpileModule(fs.readFileSync(path.join(root, "src", "Settings.ts"), "utf8"), {
+      compilerOptions: { module: ts.ModuleKind.CommonJS },
+    }).outputText;
+    vm.runInNewContext(code, { module: output, exports: output.exports, require: () => vscode });
+    const { Settings } = output.exports;
+    assert.equal(await Settings.setControlVisible("showIconViewLayout", true), true);
+    assert.deepEqual(writes, []);
+    await Promise.all([Settings.setSettings("first", 1), Settings.setSettings("second", 2)]);
+    assert.equal(overlapped, false);
+    assert.deepEqual(writes, ["first", "second"]);
+    dirty = true;
+    assert.equal(await Settings.setSettings("third", 3), false);
+    assert.match(errors[0], /third.*unsaved changes/);
+    dirty = false;
+    assert.equal(await Settings.setSettings("fourth", 4), true);
   });
 
   test("MCP tool settings are independent", () => {
@@ -2215,7 +2768,7 @@ if (require.main === module) {
       for (const [verb, checked] of [["enable", false], ["disable", true]]) {
         const command = `font-awesome.${verb}Mcp${name}Tools`;
         const definition = commands.find((item) => item.command === command);
-        const entry = menus["view/title"].find((item) => item.command === command);
+        const entry = menus["font-awesome.preferences"].find((item) => item.command === command);
         assert.equal(definition.title.startsWith("✓"), checked);
         assert(entry.when.includes(`view == font-awesome.${view}`));
         assert(entry.when.endsWith(`${checked ? "" : "!"}${context}`));

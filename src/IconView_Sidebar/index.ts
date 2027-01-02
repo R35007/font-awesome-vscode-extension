@@ -19,7 +19,7 @@ import { AnimationStore, copyAnimationCss, SYNCED_ANIMATION, toPreviewAnimation 
 import { insertIntoEditor } from "../editor";
 import { ComparisonSnapshot, makeComparison, readComparisonInput, syncComparison } from "../comparison";
 import { DEFAULT_VIEW, normalizeViewType } from "../viewType";
-import { updateCollectionTitle } from "../viewStatus";
+import { enterIconSize, updateCollectionTitle } from "../viewStatus";
 import getWebView, { getAnimationData, getLoadingView, getStatusView } from "./WebView";
 
 const RENDER_DELAY_MS = 150;
@@ -86,6 +86,7 @@ export class IconsView implements vscode.WebviewViewProvider {
   private _view?: vscode.WebviewView;
   private _comparison?: ComparisonSnapshot;
   private _animationFavorites: string[] = [];
+  private _refreshAnimationPicker?: () => void;
   private _comparisonRevision = 0;
   private _renderTimer?: NodeJS.Timeout;
   private readonly _onDidChangeCatalog = new vscode.EventEmitter<void>();
@@ -140,6 +141,11 @@ export class IconsView implements vscode.WebviewViewProvider {
     this._catalog = _icons;
     this._allIcons = this._icons = filterEnabledIcons(_icons);
     _animations.onDidChange(() => this.syncAnimationList());
+    vscode.commands.executeCommand("setContext", "iconViewType", this.viewState.viewType);
+    vscode.commands.executeCommand("setContext", "iconViewInverted", this.viewState.isInverted);
+    vscode.commands.executeCommand("setContext", "iconViewWholeWord", this.viewState.matchWholeWord);
+    vscode.commands.executeCommand("setContext", "iconViewInsertMode", this.viewState.snippetMode === "insert");
+    vscode.commands.executeCommand("setContext", "iconViewSnippetType", this.viewState.copySnippetAs);
   }
 
   private syncAnimationList() {
@@ -148,12 +154,14 @@ export class IconsView implements vscode.WebviewViewProvider {
 
   public updateAnimationFavorites(ids: string[]) {
     this._animationFavorites = ids;
+    this._refreshAnimationPicker?.();
     this.menuAction("UpdateAnimationFavorites", { ids, only: this._storage.getValue("favoriteAnimationsOnly", false) });
   }
 
   public async setFavoriteAnimationsOnly(value: boolean) {
     await this._storage.setValue("favoriteAnimationsOnly", value);
     await vscode.commands.executeCommand("setContext", "favoriteAnimationsOnly", value);
+    this._refreshAnimationPicker?.();
     this.menuAction("UpdateAnimationFavorites", { ids: this._animationFavorites, only: value });
   }
 
@@ -229,6 +237,7 @@ export class IconsView implements vscode.WebviewViewProvider {
       iconSize,
       searchText,
       matchWholeWord,
+      displayControls: Settings.displayControls("icons"),
       viewType,
       isInverted,
       iconAnimation,
@@ -246,11 +255,90 @@ export class IconsView implements vscode.WebviewViewProvider {
     if (key === "favoriteIcons") this._favorites.set(value);
     else this._storage.setValue(key, key === "selectedIcon" ? toIconReference(value) : value);
     if (key === "iconFamily" || key === "iconCategory" || key === "searchText") this.syncFiltersContext();
+    if (key === "viewType" || key === "isInverted" || key === "matchWholeWord") {
+      vscode.commands.executeCommand("setContext", key === "viewType" ? "iconViewType" : key === "isInverted" ? "iconViewInverted" : "iconViewWholeWord", value);
+    }
+    if (key === "snippetMode") vscode.commands.executeCommand("setContext", "iconViewInsertMode", value === "insert");
+    if (key === "copySnippetAs") vscode.commands.executeCommand("setContext", "iconViewSnippetType", value);
     if (key === "showOnlyFavoriteIcons" || key === "showOnlyRecentIcons") {
       vscode.commands.executeCommand("setContext", key, value);
       this.syncTitle(key === "showOnlyFavoriteIcons" ? value : undefined, key === "showOnlyRecentIcons" ? value : undefined);
     }
     if (key === "selectedIcon" || key === "iconSize") this._onDidChangeViewState.fire(key);
+  }
+
+  public async chooseIconSize() {
+    const size = await enterIconSize(this.viewState.iconSize);
+    if (size !== undefined) await this.setDisplayOption("iconSize", size);
+  }
+
+  public async setDisplayOption(...[key, value]: ["viewType" | "snippetMode" | "copySnippetAs", string] | ["isInverted", boolean] | ["iconSize", number]) {
+    await this._storage.setValue(key, value);
+    if (key === "iconSize") this._onDidChangeViewState.fire(key);
+    if (key === "viewType") await vscode.commands.executeCommand("setContext", "iconViewType", value);
+    else if (key === "isInverted") await vscode.commands.executeCommand("setContext", "iconViewInverted", value);
+    else if (key === "snippetMode") await vscode.commands.executeCommand("setContext", "iconViewInsertMode", value === "insert");
+    else if (key === "copySnippetAs") await vscode.commands.executeCommand("setContext", "iconViewSnippetType", value);
+    this.menuAction("SetDisplayOption", { key, value });
+  }
+
+  public toggleInsertMode() {
+    return this.setDisplayOption("snippetMode", this.viewState.snippetMode === "insert" ? "copy" : "insert");
+  }
+
+  public async toggleWholeWord() {
+    const value = !this.viewState.matchWholeWord;
+    await this._storage.setValue("matchWholeWord", value);
+    await vscode.commands.executeCommand("setContext", "iconViewWholeWord", value);
+    this.menuAction("SetWholeWord", value);
+  }
+
+  public async chooseAnimation() {
+    type AnimationItem = vscode.QuickPickItem & { id: string };
+    const picker = vscode.window.createQuickPick<AnimationItem>();
+    const copyButton: vscode.QuickInputButton = { iconPath: new vscode.ThemeIcon("copy"), tooltip: "Copy animation CSS" };
+    picker.title = "Icon Animation";
+    picker.placeholder = "Choose an animation";
+    const update = () => {
+      const current = this.viewState.iconAnimation;
+      const onlyFavorites = this._storage.getValue("favoriteAnimationsOnly", false);
+      const entries: AnimationItem[] = [
+        { id: "none", label: "No Animation" },
+        { id: SYNCED_ANIMATION, label: "Sync with Animate View" },
+        ...this._animations.items.filter(({ id }) => !onlyFavorites || this._animationFavorites.includes(id) || id === current)
+          .map(({ id, label }) => ({ id, label, buttons: [copyButton] })),
+      ];
+      picker.items = entries;
+      const active = entries.find(({ id }) => id === current);
+      if (active) picker.activeItems = [active];
+    };
+    update();
+    this._refreshAnimationPicker = update;
+    const subscription = this._animations.onDidChange(update);
+    picker.onDidTriggerItemButton(({ item }) => { void copyAnimationCss(this._animations.get(item.id)); });
+    picker.onDidAccept(async () => {
+      const item = picker.selectedItems[0];
+      if (!item) return;
+      if (item.id !== "none" && item.id !== SYNCED_ANIMATION && !this._animations.get(item.id)) {
+        vscode.window.showWarningMessage("This animation is no longer available.");
+        update();
+        return;
+      }
+      try {
+        await this._storage.setValue("iconAnimation", item.id);
+        this.menuAction("SetIconAnimation", item.id);
+        picker.hide();
+      } catch (error) {
+        logger.error("Could not save the icon animation", error);
+        vscode.window.showErrorMessage("Could not save the icon animation.");
+      }
+    });
+    picker.onDidHide(() => {
+      if (this._refreshAnimationPicker === update) this._refreshAnimationPicker = undefined;
+      subscription.dispose();
+      picker.dispose();
+    });
+    picker.show();
   }
 
   /** The selected icon with its svg; undefined while the icons are still being read. */
@@ -546,6 +634,9 @@ export class IconsView implements vscode.WebviewViewProvider {
         this.syncSort();
         this.menuAction("SetComparison", this._comparison);
         this.menuAction("ToggleSyncComparison", Settings.syncComparison);
+        this.menuAction("SetDisplayControls", Settings.displayControls("icons"));
+        this.menuAction("SetWholeWord", this.viewState.matchWholeWord);
+        this.menuAction("SetIconAnimation", this.viewState.iconAnimation);
         this.syncFiltersContext();
         this.menuAction("ToggleIconHover", Settings.showIconHover !== false);
         this.menuAction("ToggleAnimations", !Settings.preferReducedMotion);

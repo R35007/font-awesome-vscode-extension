@@ -16,7 +16,7 @@ import { getLabel } from "../iconSnippets";
 import { logger } from "../logger";
 import { getAnimationsView } from "./WebView";
 import { DEFAULT_VIEW, normalizeViewType } from "../viewType";
-import { notifyToggle, updateCollectionTitle } from "../viewStatus";
+import { enterIconSize, notifyToggle, updateCollectionTitle } from "../viewStatus";
 
 const DEFAULT_STATE = {
   searchText: "",
@@ -140,6 +140,40 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
     this.post("ToggleSyncComparison", value);
   }
 
+  public async chooseIconSize() {
+    const size = await enterIconSize(this.state.iconSize);
+    if (size !== undefined) await this.setDisplayOption("iconSize", size);
+  }
+
+  public async setDisplayOption(...[key, value]: ["viewType" | "snippetMode" | "snippetType", string] | ["isInverted", boolean] | ["iconSize", number]) {
+    await this.setState(key, value);
+    this.post("SetDisplayOption", { key, value });
+  }
+
+  public toggleInsertMode() {
+    return this.setDisplayOption("snippetMode", this.state.snippetMode === "insert" ? "copy" : "insert");
+  }
+
+  public toggleInverted() {
+    return this.setDisplayOption("isInverted", !this.state.isInverted);
+  }
+
+  public setDisplayControls(value: ReturnType<typeof Settings.displayControls>) {
+    this.post("SetDisplayControls", value);
+  }
+
+  public async toggleWholeWord() {
+    const value = !this.state.matchWholeWord;
+    await this.setState("matchWholeWord", value);
+    this.post("SetWholeWord", value);
+  }
+
+  public async toggleSelectedIcon() {
+    const value = !this.state.useSelectedIcon;
+    await this.setState("useSelectedIcon", value);
+    this.post("SetSelectedIconPreview", value);
+  }
+
   public async reveal(id: string | undefined) {
     if (!id || !this._view || !await this._view.webview.postMessage({ type: "Reveal", value: id })) {
       vscode.window.showErrorMessage("Could not reveal the animation because its preview is unavailable.");
@@ -231,10 +265,16 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
 
   /** Drives the buttons and checkmarks of the view title. */
   private syncContext() {
-    const { searchText, category, controls, showName, showCategoryBadge, sortByFeature, sortByRandom, playAll, pauseOnHover, showOnlyFavorites, showOnlyRecents, showTransitions, showHover } = this.state;
+    const { searchText, category, controls, showName, showCategoryBadge, sortByFeature, sortByRandom, playAll, pauseOnHover, showOnlyFavorites, showOnlyRecents, showTransitions, showHover, viewType, isInverted, matchWholeWord, useSelectedIcon, snippetMode } = this.state;
+    vscode.commands.executeCommand("setContext", "animationViewInsertMode", snippetMode === "insert");
+    vscode.commands.executeCommand("setContext", "animationViewSnippetType", this.state.snippetType);
     vscode.commands.executeCommand("setContext", "hasActiveAnimationFilters", !!searchText.trim() || category !== "all" || Object.keys(controls).length > 0);
     vscode.commands.executeCommand("setContext", "showAnimationName", showName);
     vscode.commands.executeCommand("setContext", "showAnimationCategoryBadge", showCategoryBadge);
+    vscode.commands.executeCommand("setContext", "animationViewType", viewType);
+    vscode.commands.executeCommand("setContext", "animationViewInverted", isInverted);
+    vscode.commands.executeCommand("setContext", "animationViewWholeWord", matchWholeWord);
+    vscode.commands.executeCommand("setContext", "animationViewPreview", useSelectedIcon);
     for (const [key, value] of Object.entries({ animationSortByFeature: sortByFeature, animationSortByRandom: sortByRandom, animationPlayAll: playAll, animationPauseOnHover: pauseOnHover, animationPreferReducedMotion: !showTransitions, animationShowHover: showHover, showOnlyFavoriteAnimations: showOnlyFavorites, showOnlyRecentAnimations: showOnlyRecents })) {
       vscode.commands.executeCommand("setContext", key, value);
     }
@@ -297,6 +337,7 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
             recents: this._recent.items.map(({ name }) => name),
             comparison: this._comparison,
             syncComparison: Settings.syncComparison,
+            displayControls: Settings.displayControls("animations"),
           });
           await this.syncSelectedIcon();
           break;

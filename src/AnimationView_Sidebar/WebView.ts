@@ -64,10 +64,6 @@ export const getAnimationsView = (webview: vscode.Webview, extensionUri: vscode.
                 <div class="size-control">
                   <label class="key" for="icon-size-slider">Size: <span id="icon-size">32px</span></label>
                   <input type="range" min="0" max="150" step="1" value="32" id="icon-size-slider">
-                  <span class="size-buttons segmented" role="group" aria-label="Icon size">
-                    <button type="button" id="icon-size-decrease" title="Decrease icon size (current: 32px)" aria-label="Decrease icon size (current: 32px)">A<sup aria-hidden="true">−</sup></button>
-                    <button type="button" id="icon-size-increase" title="Increase icon size (current: 32px)" aria-label="Increase icon size (current: 32px)">A<sup aria-hidden="true">+</sup></button>
-                  </span>
                 </div>
               </div>
           </div>

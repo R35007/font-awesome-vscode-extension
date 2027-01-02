@@ -23,8 +23,6 @@ export const dom = {
   styleCount: $("style-count"),
   totalIcons: $("total-icons"),
   slider: $("icon-size-slider"),
-  sizeDecrease: $("icon-size-decrease"),
-  sizeIncrease: $("icon-size-increase"),
   badges: $("selected-icon-category-badges"),
   badgesToggle: $("category-badges-toggle"),
   image: $("selected-icon-image"),

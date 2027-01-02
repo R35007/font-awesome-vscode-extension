@@ -618,7 +618,7 @@ main:has(.icons-list--transitioning) {
   display: flex;
   flex: 1;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 8px;
   min-width: 0;
 }
@@ -806,6 +806,14 @@ main:has(.icons-list--transitioning) {
     color: var(--vscode-menu-selectionForeground);
     border: 1px solid var(--vscode-sash-hoverBorder);
   }
+}
+
+.icon-header:not(.has-comparison) .selected-icon-image {
+  align-self: stretch;
+  height: auto;
+  min-height: 0;
+  /* The preview follows the control rows instead of adding space below them. */
+  contain: size;
 }
 
 /* The previous icon, on top of the new one while it slides out. */
@@ -1248,39 +1256,23 @@ input[type="range"] {
   }
 }
 
-.segmented.size-buttons {
-  display: none;
-}
-
-/* Mobile view: the slider is replaced by the A- / A+ buttons, which stay on the row while there is room. */
 @media (max-width: 600px) {
   .size-options {
     .combo {
       flex: 1 1 6rem;
     }
-
-    input[type="range"] {
-      display: none;
-    }
-
-    .size-control {
-      flex: none;
-    }
-
-    .size-control .key {
-      display: none;
-    }
-  }
-
-  .segmented.size-buttons {
-    display: flex;
   }
 }
 
-/* Extra small view: the size buttons are hidden. */
+/* Narrow views keep Copy / Insert in the title menu. */
 @media (max-width: 400px) {
   .size-options {
-    .size-control {
+    #snippet-mode {
+      display: none;
+    }
+
+    /* Nothing else is shown, so the row would only leave its gap behind. */
+    &:not(:has(> .combo:not([hidden]), > .size-control:not([hidden]))) {
       display: none;
     }
   }
@@ -1417,12 +1409,11 @@ input[type="range"] {
   }
 
   .size-options {
-    .combo {
-      flex: none;
-    }
 
-    .segmented button {
-      flex: 1;
+    /* The row is a column here, where a flex basis would set the height. */
+    .combo,
+    .size-control {
+      flex: none;
     }
   }
 
@@ -1889,14 +1880,9 @@ html.no-view-transitions .icon-item :is(.icon, .icon-name) {
 }
 
 .animations-view .animation-controls {
+  align-content: flex-start;
   margin-bottom: 0;
   padding-top: 0;
-}
-
-.animations-view .icon-header:not(.has-comparison) .selected-icon-image {
-  align-self: stretch;
-  height: auto;
-  min-height: 0;
 }
 
 .animation-controls {
@@ -1949,16 +1935,6 @@ html.no-view-transitions .icon-item :is(.icon, .icon-name) {
   .animation-controls .size-options>.combo {
     flex: none;
     max-width: 100%;
-  }
-
-  .animation-controls .size-options #snippet-mode {
-    min-width: 0;
-    max-width: 100%;
-
-    button {
-      min-width: 0;
-      padding-inline: 4px;
-    }
   }
 }
 

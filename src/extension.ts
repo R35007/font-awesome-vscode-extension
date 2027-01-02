@@ -6,7 +6,7 @@ import { AnimationsView } from './AnimationView_Sidebar';
 import { ANIMATIONS_FILE, AnimationStore } from './animations';
 import IconCollectionStore, { SYNCED_FAVORITES_KEY, SYNCED_ANIMATION_FAVORITES_KEY } from './IconCollectionStore';
 import LocalStorageService from './LocalStorageService';
-import { Settings } from './Settings';
+import { DisplayControl, Settings } from './Settings';
 import { Commands, IconSnippet } from './enum.constants.modal';
 import { getIconFamilies, isFamilyDisabled, setCustomMetaRoot, getCustomMetaRoot, getCustomMetaFolder } from './utilities';
 import { getSnippet, hasSnippet, toLabel } from './iconSnippets';
@@ -118,11 +118,38 @@ export async function activate(context: vscode.ExtensionContext) {
         iconsView.menuAction("ToggleSyncComparison", value);
         animationsView.setSyncComparison(value);
     };
+    const displayOptions: { key: DisplayControl; label: string }[] = [
+        { key: "showIconViewLayout", label: "Icon view layout" },
+        { key: "showIconInvertButton", label: "Icon invert button" },
+        { key: "showIconAnimationDropdown", label: "Icon animation dropdown" },
+        { key: "showIconWholeWordButton", label: "Icon match whole word button" },
+        { key: "showAnimationViewLayout", label: "Animation view layout" },
+        { key: "showAnimationInvertButton", label: "Animation invert button" },
+        { key: "showAnimationPreviewButton", label: "Animation selected icon preview button" },
+        { key: "showAnimationWholeWordButton", label: "Animation match whole word button" },
+        { key: "showIconModeToggle", label: "Icon copy/insert toggle" },
+        { key: "showIconSnippetDropdown", label: "Icon snippet dropdown" },
+        { key: "showIconSizeControls", label: "Icon size controls" },
+        { key: "showAnimationModeToggle", label: "Animation copy/insert toggle" },
+        { key: "showAnimationSnippetDropdown", label: "Animation snippet dropdown" },
+        { key: "showAnimationSizeControls", label: "Animation size controls" },
+    ];
+    const allControls = [
+        { context: "showAllIconControls", view: "icons", prefix: "showIcon", label: "All icon view controls" },
+        { context: "showAllAnimationControls", view: "animations", prefix: "showAnimation", label: "All animation view controls" },
+    ] as const;
+    const syncDisplayControls = () => {
+        for (const { key } of displayOptions) vscode.commands.executeCommand('setContext', key, Settings.controlVisible(key));
+        for (const { context, view } of allControls) vscode.commands.executeCommand('setContext', context, Object.values(Settings.displayControls(view)).every(Boolean));
+        iconsView.menuAction("SetDisplayControls", Settings.displayControls("icons"));
+        animationsView.setDisplayControls(Settings.displayControls("animations"));
+    };
     syncSnippetSuggestionContext();
     syncMcpToolContexts();
     syncIconHover();
     syncReducedMotion();
     syncComparison();
+    syncDisplayControls();
     await setContext('iconPauseOnHover', storage.getValue('iconPauseOnHover', false));
     await setContext('favoriteAnimationsOnly', storage.getValue('favoriteAnimationsOnly', false));
     const setIconPauseOnHover = async (value: boolean) => {
@@ -131,14 +158,56 @@ export async function activate(context: vscode.ExtensionContext) {
         notifyToggle("Pause icons on hover", value);
     };
     const setSettingToggle = async (key: string, value: boolean, label: string) => {
-        await Settings.setSettings(key, value);
-        notifyToggle(label, value);
+        if (await Settings.setSettings(key, value)) notifyToggle(label, value);
     };
     const setFavoriteAnimationsOnly = async (value: boolean) => {
         await iconsView.setFavoriteAnimationsOnly(value);
         notifyToggle("Favorite animations in icon dropdown", value);
     };
     context.subscriptions.push(
+        ...displayOptions.flatMap(({ key, label }) => [true, false].map((visible) =>
+            vscode.commands.registerCommand(`font-awesome.${key}.${visible ? "hide" : "show"}`, async () => {
+                if (await Settings.setControlVisible(key, !visible)) notifyToggle(label, !visible);
+            }))),
+        ...allControls.flatMap(({ context: command, prefix, label }) => [true, false].map((visible) =>
+            vscode.commands.registerCommand(`font-awesome.${command}.${visible ? "hide" : "show"}`, async () => {
+                for (const { key } of displayOptions.filter(({ key }) => key.startsWith(prefix))) {
+                    // The first failure has been reported; the other writes would fail the same way.
+                    if (!await Settings.setControlVisible(key, !visible)) return;
+                }
+                notifyToggle(label, !visible);
+            }))),
+        vscode.commands.registerCommand("font-awesome.iconView.insertMode", () => iconsView.toggleInsertMode()),
+        vscode.commands.registerCommand("font-awesome.iconView.insertModeChecked", () => iconsView.toggleInsertMode()),
+        vscode.commands.registerCommand("font-awesome.animationView.insertMode", () => animationsView.toggleInsertMode()),
+        vscode.commands.registerCommand("font-awesome.animationView.insertModeChecked", () => animationsView.toggleInsertMode()),
+        vscode.commands.registerCommand("font-awesome.iconView.chooseIconSize", () => iconsView.chooseIconSize()),
+        vscode.commands.registerCommand("font-awesome.animationView.chooseIconSize", () => animationsView.chooseIconSize()),
+        ...["name", "svg", "base64", "react", "tsx", "jsx", "class", "html", "vue", "unicode"].flatMap((type) => [
+            vscode.commands.registerCommand(`font-awesome.iconView.snippet.${type}`, () => iconsView.setDisplayOption("copySnippetAs", type)),
+            vscode.commands.registerCommand(`font-awesome.iconView.snippet.${type}Checked`, () => iconsView.setDisplayOption("copySnippetAs", type)),
+        ]),
+        ...["animation", "className", "keyframeName", "keyframe"].flatMap((type) => [
+            vscode.commands.registerCommand(`font-awesome.animationView.snippet.${type}`, () => animationsView.setDisplayOption("snippetType", type)),
+            vscode.commands.registerCommand(`font-awesome.animationView.snippet.${type}Checked`, () => animationsView.setDisplayOption("snippetType", type)),
+        ]),
+        ...(["roomy", "compact", "cheatsheet", "staggered"] as const).flatMap((view) => [
+            vscode.commands.registerCommand(`font-awesome.iconView.${view}`, () => iconsView.setDisplayOption("viewType", view)),
+            vscode.commands.registerCommand(`font-awesome.iconView.${view}Checked`, () => iconsView.setDisplayOption("viewType", view)),
+            vscode.commands.registerCommand(`font-awesome.animationView.${view}`, () => animationsView.setDisplayOption("viewType", view)),
+            vscode.commands.registerCommand(`font-awesome.animationView.${view}Checked`, () => animationsView.setDisplayOption("viewType", view)),
+        ]),
+        vscode.commands.registerCommand("font-awesome.iconView.invert", () => iconsView.setDisplayOption("isInverted", !iconsView.viewState.isInverted)),
+        vscode.commands.registerCommand("font-awesome.iconView.invertChecked", () => iconsView.setDisplayOption("isInverted", !iconsView.viewState.isInverted)),
+        vscode.commands.registerCommand("font-awesome.animationView.invert", () => animationsView.toggleInverted()),
+        vscode.commands.registerCommand("font-awesome.animationView.invertChecked", () => animationsView.toggleInverted()),
+        vscode.commands.registerCommand("font-awesome.iconView.wholeWord", () => iconsView.toggleWholeWord()),
+        vscode.commands.registerCommand("font-awesome.iconView.wholeWordChecked", () => iconsView.toggleWholeWord()),
+        vscode.commands.registerCommand("font-awesome.animationView.wholeWord", () => animationsView.toggleWholeWord()),
+        vscode.commands.registerCommand("font-awesome.animationView.wholeWordChecked", () => animationsView.toggleWholeWord()),
+        vscode.commands.registerCommand("font-awesome.animationView.preview", () => animationsView.toggleSelectedIcon()),
+        vscode.commands.registerCommand("font-awesome.animationView.previewChecked", () => animationsView.toggleSelectedIcon()),
+        vscode.commands.registerCommand("font-awesome.iconView.chooseAnimation", () => iconsView.chooseAnimation()),
         vscode.commands.registerCommand(Commands.ENABLE_ICON_PAUSE_ON_HOVER, () => setIconPauseOnHover(true)),
         vscode.commands.registerCommand(Commands.DISABLE_ICON_PAUSE_ON_HOVER, () => setIconPauseOnHover(false)),
         vscode.commands.registerCommand(Commands.SHOW_FAVORITE_ANIMATIONS_ONLY, () => setFavoriteAnimationsOnly(true)),
@@ -155,6 +224,7 @@ export async function activate(context: vscode.ExtensionContext) {
         if (event.affectsConfiguration('font-awesome.settings.showIconHover')) syncIconHover();
         if (event.affectsConfiguration('font-awesome.settings.preferReducedMotion')) syncReducedMotion();
         if (event.affectsConfiguration('font-awesome.settings.syncComparison')) syncComparison();
+        if (event.affectsConfiguration('font-awesome.settings.displayControlsInTitle') || displayOptions.some(({ key }) => event.affectsConfiguration(`font-awesome.settings.${key}`))) syncDisplayControls();
         if (event.affectsConfiguration('font-awesome.settings.enableMcpIconTools') || event.affectsConfiguration('font-awesome.settings.enableMcpAnimationTools')) syncMcpToolContexts();
         if (event.affectsConfiguration('font-awesome.settings.disabledIconFamilies')) iconsView.applyIconFamilies();
         if (event.affectsConfiguration('font-awesome.settings.randomizeShuffle')) {

@@ -17,9 +17,9 @@ export const WholeWordIcon = svg("", "0 0 576 512", "M20.8 34c16.5-6.2 35 2.2 41
 
 export const InvertIcon = '<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" version="1.1"><path d="M 84.500 26.435 C 57.023 32.866, 36.133 52.242, 27.828 79 C 24.462 89.845, 24.462 110.155, 27.828 121 C 34.164 141.416, 48.707 158.493, 67.422 167.495 C 78.790 172.962, 85.780 174.456, 100 174.456 C 114.247 174.456, 121.208 172.963, 132.668 167.451 C 151.679 158.307, 167.042 139.698, 172.693 118.968 C 175.124 110.051, 175.124 89.949, 172.693 81.032 C 165.870 56.001, 146.329 35.750, 121.500 27.978 C 112.495 25.159, 93.361 24.362, 84.500 26.435 M 100 100 L 100 162 103.951 162 C 110.872 162, 118.241 159.956, 127.726 155.405 C 140.570 149.243, 149.243 140.570, 155.405 127.726 C 160.555 116.992, 162 110.918, 162 100 C 162 89.082, 160.555 83.008, 155.405 72.274 C 151.962 65.097, 149.461 61.530, 144.150 56.219 C 133.486 45.555, 117.057 38.059, 104.250 38.015 L 100 38 100 100" stroke="none" fill="#ffffff" fill-rule="evenodd"/></svg>';
 
-const COPY_TYPES = ["name", "svg", "base64", "react", "tsx", "jsx", "class", "html", "vue", "unicode"];
+export const COPY_TYPES = ["name", "svg", "base64", "react", "tsx", "jsx", "class", "html", "vue", "unicode"];
 
-const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 const getNonce = () => crypto.randomBytes(16).toString("base64");
 
@@ -261,10 +261,6 @@ export default (webview: vscode.Webview, _extensionUri: vscode.Uri, icons: IconS
               <div class="size-control">
                 <label class="key" for="icon-size-slider">Size: <span id="icon-size">${escapeHtml(iconSize)}px</span></label>
                 <input type="range" min="0" max="150" step="1" value="${escapeHtml(iconSize)}" id="icon-size-slider">
-                <span class="size-buttons segmented" role="group" aria-label="Icon size">
-                  <button type="button" id="icon-size-decrease" title="Decrease icon size (current: ${escapeHtml(iconSize)}px)" aria-label="Decrease icon size (current: ${escapeHtml(iconSize)}px)">A<sup aria-hidden="true">−</sup></button>
-                  <button type="button" id="icon-size-increase" title="Increase icon size (current: ${escapeHtml(iconSize)}px)" aria-label="Increase icon size (current: ${escapeHtml(iconSize)}px)">A<sup aria-hidden="true">+</sup></button>
-                </span>
               </div>
             </div>
           </div>

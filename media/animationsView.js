@@ -2,7 +2,7 @@
 // CSS, already adjusted by the controls.
 import { createCardList } from "./cardList.js";
 import { createTooltip, tooltipDetails, tooltipCode, bindTooltip, bindPreviewTooltips } from "./tooltip.js";
-import { debounce, showView, bindViewSelect, showViewPicker, showCollapsed, bindCollapse, bindSearchRow, bindScrollToTop, bindIconSize, showResultCount, showMode, bindMode, snippetWrapUpdate } from "./toolbar.js";
+import { debounce, showView, bindViewSelect, showDisplayControls, showCollapsed, bindCollapse, bindSearchRow, bindScrollToTop, bindIconSize, enterIconSize, showResultCount, showMode, bindMode, snippetWrapUpdate } from "./toolbar.js";
 import { sanitize, normalize, sortBySearch, compareLabels } from "./search.js";
 import { shuffled } from "./shuffle.js";
 import { createBadges } from "./badges.js";
@@ -42,8 +42,6 @@ const dom = {
   snippetType: $("snippet-type"),
   slider: $("icon-size-slider"),
   iconSize: $("icon-size"),
-  sizeDecrease: $("icon-size-decrease"),
-  sizeIncrease: $("icon-size-increase"),
 };
 const controls = [...document.querySelectorAll("[data-control]")];
 
@@ -56,6 +54,7 @@ let favorites = [];
 let favoriteIds = new Set();
 let recents = [];
 let pointerPress = false;
+let displayControls = { layout: true, invert: true, wholeWord: true, extra: true, mode: true, snippet: true, size: true };
 const comparison = createComparison(post, () => state.iconSize, () => ({
   size: state.iconSize,
   inverted: state.isInverted,
@@ -378,7 +377,7 @@ const showPreviewIcon = () => {
 };
 
 const showNames = () => {
-  showViewPicker(dom.viewSelect, state.showName);
+  showDisplayControls(dom.viewSelect, dom.invertBtn, dom.wholeWordBtn, dom.previewIconBtn, state.showName, displayControls, dom);
   dom.list.classList.toggle("icons-list--icon-only", !state.showName);
 };
 
@@ -413,7 +412,7 @@ dom.previewIconBtn.addEventListener("click", () => {
 bindMode(dom.mode, (mode) => setState("snippetMode", mode));
 enhanceSelect(dom.snippetType);
 dom.snippetType.addEventListener("change", () => setState("snippetType", dom.snippetType.value));
-bindViewSelect(dom.viewSelect, cardList, (view) => setState("viewType", view));
+const setView = bindViewSelect(dom.viewSelect, cardList, (view) => setState("viewType", view));
 bindCollapse(dom.optionsToggle, dom.options, (collapsed) => setState("collapsed", collapsed));
 
 bindSearchRow(dom.search, dom.optionsToggle, snippetWrapUpdate(dom.mode, dom.snippetType, dom.options));
@@ -532,6 +531,7 @@ window.addEventListener("message", ({ data }) => {
   switch (type) {
     case "Init":
       state = value.state;
+      displayControls = value.displayControls;
       setFavorites(value.favorites);
       recents = value.recents;
       iconHover = value.iconHover;
@@ -556,6 +556,32 @@ window.addEventListener("message", ({ data }) => {
       showComparison(value.comparison);
       comparison.setSync(value.syncComparison);
       stopLoader();
+      break;
+    case "SetDisplayControls":
+      displayControls = value;
+      showNames();
+      break;
+    case "SetWholeWord":
+      dom.search.value = dom.search.value.trim();
+      setState("searchText", dom.search.value.toLowerCase());
+      state.matchWholeWord = value;
+      dom.wholeWordBtn.setAttribute("aria-pressed", value);
+      refresh(false);
+      break;
+    case "SetSelectedIconPreview":
+      state.useSelectedIcon = value;
+      showPreviewIcon();
+      redraw();
+      break;
+    case "SetDisplayOption":
+      state[value.key] = value.value;
+      if (value.key === "viewType") setView(value.value);
+      else if (value.key === "isInverted") {
+        showInverted();
+        comparison.sync();
+      } else if (value.key === "snippetMode") showMode(dom.mode, value.value);
+      else if (value.key === "snippetType") dom.snippetType.value = value.value;
+      else if (value.key === "iconSize") enterIconSize(dom.slider, value.value);
       break;
     case "SelectForCompare": {
       const animation = findAnimation(value);

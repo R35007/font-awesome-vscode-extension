@@ -39,10 +39,6 @@ export const bindIconSize = (dom, onChange, onCommit) => {
     const { min, max, value } = dom.slider;
     dom.slider.style.setProperty("--fill", (value - min) / (max - min));
     dom.iconSize.textContent = `${value}px`;
-    for (const [button, action] of [[dom.sizeDecrease, "Decrease"], [dom.sizeIncrease, "Increase"]]) {
-      button.title = `${action} icon size (current: ${value}px)`;
-      button.setAttribute("aria-label", button.title);
-    }
   };
   dom.slider.addEventListener("input", () => {
     const size = Number(dom.slider.value);
@@ -58,15 +54,6 @@ export const bindIconSize = (dom, onChange, onCommit) => {
     apply();
     commit();
   });
-  for (const [button, direction] of [[dom.sizeDecrease, "stepDown"], [dom.sizeIncrease, "stepUp"]]) {
-    button.addEventListener("pointerenter", () => show(dom.slider.value));
-    button.addEventListener("focus", () => show(dom.slider.value));
-    button.addEventListener("click", () => {
-      dom.slider[direction](4);
-      dom.slider.dispatchEvent(new Event("input"));
-      dom.slider.dispatchEvent(new Event("change"));
-    });
-  }
   show(dom.slider.value);
   return (size) => {
     if (frame) cancelAnimationFrame(frame);
@@ -76,6 +63,13 @@ export const bindIconSize = (dom, onChange, onCommit) => {
     appliedSize = Number(dom.slider.value);
     committedSize = appliedSize;
   };
+};
+
+/** Applies a size chosen outside the page, exactly as if the slider was moved to it. */
+export const enterIconSize = (slider, size) => {
+  slider.value = size;
+  slider.dispatchEvent(new Event("input"));
+  slider.dispatchEvent(new Event("change"));
 };
 
 export const showMode = (toggle, mode) => {
@@ -111,6 +105,18 @@ export const showViewPicker = (select, visible) => {
   select.parentElement.hidden = !visible;
 };
 
+export const showDisplayControls = (select, invert, wholeWord, extra, showNames, visibility, { mode, snippetType, slider }) => {
+  showViewPicker(select, showNames && visibility.layout);
+  invert.hidden = !visibility.invert;
+  wholeWord.hidden = !visibility.wholeWord;
+  extra.hidden = !visibility.extra;
+  mode.hidden = !visibility.mode;
+  snippetType.parentElement.hidden = !visibility.snippet;
+  slider.parentElement.hidden = !visibility.size;
+  // The row would otherwise leave its gap behind.
+  mode.parentElement.hidden = !visibility.mode && !visibility.snippet && !visibility.size;
+};
+
 export const bindViewSelect = (select, cardList, onChange) => {
   for (const option of select.options) {
     const icon = cleanSvg(option.dataset.icon);
@@ -121,9 +127,7 @@ export const bindViewSelect = (select, cardList, onChange) => {
   }
   enhanceSelect(select, { rich: true, mirror: true, searchable: false, pin: false, syncOnChange: false });
   showViewPicker(select, select.dataset.visible !== "false");
-  select.addEventListener("change", () => {
-    const view = select.value;
-    onChange(view);
+  const setView = (view) => {
     const applyView = () => {
       const anchor = cardList.captureLayoutAnchor();
       showView(select, cardList.list, view);
@@ -137,7 +141,13 @@ export const bindViewSelect = (select, cardList, onChange) => {
         { duration: 220, easing: "ease-out" }
       );
     }
+  };
+  select.addEventListener("change", () => {
+    const view = select.value;
+    onChange(view);
+    setView(view);
   });
+  return setView;
 };
 
 const collapseStates = new WeakMap();

@@ -5,7 +5,7 @@ import { filterAndSort, shuffleEntries } from "./filter.js";
 import { dom, refresh, renderCategoryOptions, showSelected, toggleFavorite, syncFavoriteIcons, showTooltip, showIconTooltip, bindBadgePick, selectCard, setTabStop, findIcon, setIconContext, updateIconTitles, captureLayoutAnchor, syncLayout, cardList, tooltip } from "./render.js";
 import { applyAnimation, selectedAnimation, setAnimations, setAnimationFavorites } from "./animations.js";
 import { bindTooltip, bindPreviewTooltips } from "./tooltip.js";
-import { debounce, bindViewSelect, showViewPicker, bindCollapse, bindSearchRow, bindScrollToTop, bindIconSize, bindMode, snippetWrapUpdate } from "./toolbar.js";
+import { debounce, bindViewSelect, showDisplayControls, bindCollapse, bindSearchRow, bindScrollToTop, bindIconSize, enterIconSize, showMode, bindMode, snippetWrapUpdate } from "./toolbar.js";
 import { createComparison } from "./comparison.js";
 
 let contextIcon = null;
@@ -22,6 +22,15 @@ const comparison = createComparison(post, () => viewState.iconSize, () => ({
 }), (snapshot) => cardList.setCompared(snapshot?.icon ? iconKey(snapshot.icon) : undefined));
 document.documentElement.classList.toggle("icon-pause-on-hover", !!viewState.pauseOnHover);
 let syncPreviewTitles = () => {};
+let setView;
+let displayControls = viewState.displayControls;
+const syncDisplayControls = () => showDisplayControls(dom.viewSelect, dom.invertBtn, dom.wholeWordBtn, dom.animation.parentElement, viewState.showIconName, displayControls, dom);
+const showInverted = () => {
+  dom.invertBtn.setAttribute("aria-pressed", viewState.isInverted);
+  dom.image.classList.toggle("selected-icon-image--inverted", viewState.isInverted);
+  dom.list.classList.toggle("icons-list--inverted", viewState.isInverted);
+  comparison.sync();
+};
 
 const activate = (selectedIcon = viewState.selectedIcon) =>
   post(viewState.snippetMode === "insert" ? "INSERT" : "COPY", { selectedIcon, copyType: viewState.copySnippetAs });
@@ -94,7 +103,8 @@ const bindFilters = () => {
 const bindToolbar = () => {
   bindCollapse(dom.optionsToggle, dom.options);
 
-  bindViewSelect(dom.viewSelect, cardList, (view) => setViewState("viewType", view));
+  setView = bindViewSelect(dom.viewSelect, cardList, (view) => setViewState("viewType", view));
+  syncDisplayControls();
 
   bindSearchRow(dom.search, dom.optionsToggle, snippetWrapUpdate(dom.mode, dom.snippetType, dom.options));
 
@@ -109,12 +119,8 @@ const bindToolbar = () => {
   });
 
   dom.invertBtn.addEventListener("click", () => {
-    const inverted = !viewState.isInverted;
-    setViewState("isInverted", inverted);
-    dom.invertBtn.setAttribute("aria-pressed", inverted);
-    dom.image.classList.toggle("selected-icon-image--inverted", inverted);
-    dom.list.classList.toggle("icons-list--inverted", inverted);
-    comparison.sync();
+    setViewState("isInverted", !viewState.isInverted);
+    showInverted();
   });
 
   dom.animation.addEventListener("change", () => {
@@ -274,11 +280,39 @@ const bindExtensionMessages = () => {
       case "ToggleIconName": {
         const anchor = captureLayoutAnchor();
         viewState.showIconName = value;
-        showViewPicker(dom.viewSelect, value);
+        syncDisplayControls();
         dom.list.classList.toggle("icons-list--icon-only", !value);
         syncLayout(anchor);
         break;
       }
+      case "SetDisplayControls":
+        displayControls = value;
+        syncDisplayControls();
+        break;
+      case "SetWholeWord": {
+        dom.search.value = dom.search.value.trim();
+        setViewState("searchText", dom.search.value.toLowerCase());
+        viewState.matchWholeWord = value;
+        dom.wholeWordBtn.setAttribute("aria-pressed", value);
+        refresh(false);
+        break;
+      }
+      case "SetIconAnimation": {
+        const anchor = captureLayoutAnchor();
+        viewState.iconAnimation = value;
+        applyAnimation();
+        syncLayout(anchor);
+        comparison.sync();
+        break;
+      }
+      case "SetDisplayOption":
+        viewState[value.key] = value.value;
+        if (value.key === "viewType") setView(value.value);
+        else if (value.key === "isInverted") showInverted();
+        else if (value.key === "snippetMode") showMode(dom.mode, value.value);
+        else if (value.key === "copySnippetAs") dom.snippetType.value = value.value;
+        else if (value.key === "iconSize") enterIconSize(dom.slider, value.value);
+        break;
       case "ToggleCategoryBadge":
         viewState.showCategoryBadge = value;
         dom.badges.hidden = !value;

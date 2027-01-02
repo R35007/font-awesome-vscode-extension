@@ -188,6 +188,21 @@ test("search priority outranks shuffle and grouping while equal-priority matches
   }
 });
 
+test("the title whole-word action filters using the current pending search", () => {
+  const f = filterFixture({ searchText: "old", matchWholeWord: false });
+  const source = fs.readFileSync(path.join(root, "media", "events.js"), "utf8");
+  const start = source.indexOf('case "SetWholeWord":');
+  const end = source.indexOf('case "SetIconAnimation":', start);
+  const results = [];
+  const dom = { search: { value: "  cat  " }, wholeWordBtn: { setAttribute() {} } };
+  vm.runInNewContext(`switch (type) { ${source.slice(start, end)} }`, {
+    type: "SetWholeWord", value: true, dom, viewState: f.viewState,
+    setViewState: (key, value) => { f.viewState[key] = value; },
+    refresh: () => results.push(f.names()),
+  });
+  assert.deepEqual(results, [["cat"]]);
+});
+
 test("favorites and recents respect filters in random mode; normal sorting remains unchanged", () => {
   const f = filterFixture({
     favoriteIcons: sampleIcons.slice(0, 3),
