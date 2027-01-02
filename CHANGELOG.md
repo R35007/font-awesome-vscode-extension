@@ -10,12 +10,12 @@
   MCP gallery. Icon and animation tool groups can be enabled separately.
 - **Improvements:** Smoother interactions, rendering and performance across both
   views.
-- **Settings:** Added `font-awesome.settings.randomizeShuffle`,
-  `preferReducedMotion`, `syncComparison`, `enableMcpIconTools` and
-  `enableMcpAnimationTools` (all under `font-awesome.settings`).
-- **Breaking settings:** `showAnimations` was replaced by `preferReducedMotion`
-  with the opposite meaning. `enableMcpServer` was replaced by the two MCP tool
-  settings. Previous values are not migrated; set the new options explicitly.
+- **Settings:** Added `font-awesome.settings.randomizeShuffle`.
+- **Breaking settings:** View-menu toggles, including suggestions, tooltips,
+  reduced motion, comparison sync, MCP tools and control visibility, were
+  removed from Settings. Set them in the view title menus instead; choices
+  persist across VS Code restarts on this machine. Previous setting values,
+  including `showAnimations` and `enableMcpServer`, are not migrated.
 - **Breaking MCP changes:** Only protocol version `2026-07-28` is supported.
   `fa_search_icons` now returns discovery metadata; use `fa_get_icons` for
   snippets. `fa_show_icons` requires exact icon names and families.

@@ -5,8 +5,8 @@ import { IconsView } from './IconView_Sidebar';
 import { AnimationsView } from './AnimationView_Sidebar';
 import { ANIMATIONS_FILE, AnimationStore } from './animations';
 import IconCollectionStore, { SYNCED_FAVORITES_KEY, SYNCED_ANIMATION_FAVORITES_KEY } from './IconCollectionStore';
-import LocalStorageService from './LocalStorageService';
-import { DisplayControl, Settings } from './Settings';
+import LocalStorageService, { DisplayControl, MenuPreference } from './LocalStorageService';
+import { Settings } from './Settings';
 import { Commands, IconSnippet } from './enum.constants.modal';
 import { getIconFamilies, isFamilyDisabled, setCustomMetaRoot, getCustomMetaRoot, getCustomMetaFolder } from './utilities';
 import { getSnippet, hasSnippet, toLabel } from './iconSnippets';
@@ -96,24 +96,24 @@ export async function activate(context: vscode.ExtensionContext) {
         await vscode.commands.executeCommand('setContext', key, value);
     };
 
-    // The setting is the source of truth, so the checkmark also follows edits made in the Settings editor.
-    const syncSnippetSuggestionContext = () => vscode.commands.executeCommand('setContext', 'showSnippetSuggestion', Settings.showSnippetSuggestion !== false);
+    let syncMcpState: (() => Promise<void>) | undefined;
+    const syncSnippetSuggestionContext = () => vscode.commands.executeCommand('setContext', 'showSnippetSuggestion', storage.preference('showSnippetSuggestion'));
     const syncMcpToolContexts = () => {
-        vscode.commands.executeCommand('setContext', 'mcpIconToolsEnabled', Settings.enableMcpIconTools);
-        vscode.commands.executeCommand('setContext', 'mcpAnimationToolsEnabled', Settings.enableMcpAnimationTools);
+        vscode.commands.executeCommand('setContext', 'mcpIconToolsEnabled', storage.preference('enableMcpIconTools'));
+        vscode.commands.executeCommand('setContext', 'mcpAnimationToolsEnabled', storage.preference('enableMcpAnimationTools'));
     };
     const syncIconHover = () => {
-        const value = Settings.showIconHover !== false;
+        const value = storage.preference('showIconHover');
         vscode.commands.executeCommand('setContext', 'showIconHover', value);
         iconsView.menuAction("ToggleIconHover", value);
     };
     const syncReducedMotion = () => {
-        const value = Settings.preferReducedMotion;
+        const value = storage.preference('preferReducedMotion');
         vscode.commands.executeCommand('setContext', 'preferReducedMotion', value);
         iconsView.menuAction("ToggleAnimations", !value);
     };
     const syncComparison = () => {
-        const value = Settings.syncComparison;
+        const value = storage.preference('syncComparison');
         vscode.commands.executeCommand('setContext', 'syncComparison', value);
         iconsView.menuAction("ToggleSyncComparison", value);
         animationsView.setSyncComparison(value);
@@ -139,10 +139,10 @@ export async function activate(context: vscode.ExtensionContext) {
         { context: "showAllAnimationControls", view: "animations", prefix: "showAnimation", label: "All animation view controls" },
     ] as const;
     const syncDisplayControls = () => {
-        for (const { key } of displayOptions) vscode.commands.executeCommand('setContext', key, Settings.controlVisible(key));
-        for (const { context, view } of allControls) vscode.commands.executeCommand('setContext', context, Object.values(Settings.displayControls(view)).every(Boolean));
-        iconsView.menuAction("SetDisplayControls", Settings.displayControls("icons"));
-        animationsView.setDisplayControls(Settings.displayControls("animations"));
+        for (const { key } of displayOptions) vscode.commands.executeCommand('setContext', key, storage.controlVisible(key));
+        for (const { context, view } of allControls) vscode.commands.executeCommand('setContext', context, Object.values(storage.displayControls(view)).every(Boolean));
+        iconsView.menuAction("SetDisplayControls", storage.displayControls("icons"));
+        animationsView.setDisplayControls(storage.displayControls("animations"));
     };
     syncSnippetSuggestionContext();
     syncMcpToolContexts();
@@ -157,8 +157,20 @@ export async function activate(context: vscode.ExtensionContext) {
         iconsView.menuAction("TogglePauseOnHover", value);
         notifyToggle("Pause icons on hover", value);
     };
-    const setSettingToggle = async (key: string, value: boolean, label: string) => {
-        if (await Settings.setSettings(key, value)) notifyToggle(label, value);
+    const setSettingToggle = async (key: MenuPreference, value: boolean, label: string) => {
+        await storage.setValue(key, value);
+        switch (key) {
+            case 'showSnippetSuggestion': syncSnippetSuggestionContext(); break;
+            case 'showIconHover': syncIconHover(); break;
+            case 'preferReducedMotion': syncReducedMotion(); break;
+            case 'syncComparison': syncComparison(); break;
+            case 'enableMcpIconTools':
+            case 'enableMcpAnimationTools':
+                syncMcpToolContexts();
+                if (syncMcpState) await syncMcpState();
+                break;
+        }
+        notifyToggle(label, value);
     };
     const setFavoriteAnimationsOnly = async (value: boolean) => {
         await iconsView.setFavoriteAnimationsOnly(value);
@@ -167,13 +179,18 @@ export async function activate(context: vscode.ExtensionContext) {
     context.subscriptions.push(
         ...displayOptions.flatMap(({ key, label }) => [true, false].map((visible) =>
             vscode.commands.registerCommand(`font-awesome.${key}.${visible ? "hide" : "show"}`, async () => {
-                if (await Settings.setControlVisible(key, !visible)) notifyToggle(label, !visible);
+                await storage.setValue(key, !visible);
+                syncDisplayControls();
+                notifyToggle(label, !visible);
             }))),
         ...allControls.flatMap(({ context: command, prefix, label }) => [true, false].map((visible) =>
             vscode.commands.registerCommand(`font-awesome.${command}.${visible ? "hide" : "show"}`, async () => {
-                for (const { key } of displayOptions.filter(({ key }) => key.startsWith(prefix))) {
-                    // The first failure has been reported; the other writes would fail the same way.
-                    if (!await Settings.setControlVisible(key, !visible)) return;
+                try {
+                    for (const { key } of displayOptions.filter(({ key }) => key.startsWith(prefix))) {
+                        await storage.setValue(key, !visible);
+                    }
+                } finally {
+                    syncDisplayControls();
                 }
                 notifyToggle(label, !visible);
             }))),
@@ -212,7 +229,7 @@ export async function activate(context: vscode.ExtensionContext) {
         vscode.commands.registerCommand(Commands.DISABLE_ICON_PAUSE_ON_HOVER, () => setIconPauseOnHover(false)),
         vscode.commands.registerCommand(Commands.SHOW_FAVORITE_ANIMATIONS_ONLY, () => setFavoriteAnimationsOnly(true)),
         vscode.commands.registerCommand(Commands.SHOW_ALL_DROPDOWN_ANIMATIONS, () => setFavoriteAnimationsOnly(false)),
-        vscode.commands.registerCommand(Commands.TOGGLE_SYNC_COMPARISON, () => setSettingToggle('syncComparison', !Settings.syncComparison, "Sync comparison")),
+        vscode.commands.registerCommand(Commands.TOGGLE_SYNC_COMPARISON, () => setSettingToggle('syncComparison', !storage.preference('syncComparison'), "Sync comparison")),
         vscode.commands.registerCommand(Commands.DISABLE_SYNC_COMPARISON, () => setSettingToggle('syncComparison', false, "Sync comparison")),
         vscode.commands.registerCommand(Commands.ENABLE_MCP_ICON_TOOLS, () => setSettingToggle('enableMcpIconTools', true, "MCP icon tools")),
         vscode.commands.registerCommand(Commands.DISABLE_MCP_ICON_TOOLS, () => setSettingToggle('enableMcpIconTools', false, "MCP icon tools")),
@@ -220,12 +237,6 @@ export async function activate(context: vscode.ExtensionContext) {
         vscode.commands.registerCommand(Commands.DISABLE_MCP_ANIMATION_TOOLS, () => setSettingToggle('enableMcpAnimationTools', false, "MCP animation tools")),
     );
     context.subscriptions.push(vscode.workspace.onDidChangeConfiguration(event => {
-        if (event.affectsConfiguration('font-awesome.settings.showSnippetSuggestion')) syncSnippetSuggestionContext();
-        if (event.affectsConfiguration('font-awesome.settings.showIconHover')) syncIconHover();
-        if (event.affectsConfiguration('font-awesome.settings.preferReducedMotion')) syncReducedMotion();
-        if (event.affectsConfiguration('font-awesome.settings.syncComparison')) syncComparison();
-        if (event.affectsConfiguration('font-awesome.settings.displayControlsInTitle') || displayOptions.some(({ key }) => event.affectsConfiguration(`font-awesome.settings.${key}`))) syncDisplayControls();
-        if (event.affectsConfiguration('font-awesome.settings.enableMcpIconTools') || event.affectsConfiguration('font-awesome.settings.enableMcpAnimationTools')) syncMcpToolContexts();
         if (event.affectsConfiguration('font-awesome.settings.disabledIconFamilies')) iconsView.applyIconFamilies();
         if (event.affectsConfiguration('font-awesome.settings.randomizeShuffle')) {
             iconsView.syncSort();
@@ -516,7 +527,7 @@ export async function activate(context: vscode.ExtensionContext) {
 
     // The icon tools for AI chat are optional, so a problem there must never stop the extension from starting.
     try {
-        registerIconsMcpServer(context, iconsView, animations);
+        syncMcpState = registerIconsMcpServer(context, iconsView, animations, storage);
     } catch (error) {
         logger.error("Could not register the icon tools", error);
     }
@@ -585,7 +596,7 @@ export async function activate(context: vscode.ExtensionContext) {
     // The provider is registered for every language, so the languages of the setting apply without a restart.
     context.subscriptions.push(vscode.languages.registerCompletionItemProvider({ language: '*' }, {
         provideCompletionItems: async (document, position) => {
-            if (!Settings.showSnippetSuggestion || !Settings.snippetSuggestionLanguages.includes(document.languageId)) return [];
+            if (!storage.preference('showSnippetSuggestion') || !Settings.snippetSuggestionLanguages.includes(document.languageId)) return [];
             // get all text until the `position` and check if it ends with `fa:` followed by the text typed so far
             const linePrefix = document.lineAt(position).text.slice(0, position.character);
             const match = /(?<![\w-])fa:[\w:.-]*$/.exec(linePrefix);

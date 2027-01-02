@@ -7,6 +7,8 @@ The Font Awesome view lists every icon. It is in the secondary sidebar.
 - Use the view menu to show category badges, toggle icon names, sort alphabetically,
   and show favorites or recent icons. Use the layout button to switch views while
   icon names are visible.
+- Use **Control Preferences** and **Preferences** in the view menu to change
+  controls and preferences. These choices persist when VS Code restarts.
 - Select the star or press `F` to add or remove a favorite. Right-click a card to
   explore its context menu.
 - Choose **Sort By: Randomize** for a fresh order on reload or reopening the view.

@@ -8,14 +8,6 @@ const DEFAULT_PNG_SIZE = 200;
 const MIN_PNG_SIZE = 200;
 const MAX_PNG_SIZE = 1000;
 
-export type DisplayControl = "showIconViewLayout" | "showIconInvertButton" | "showIconAnimationDropdown" | "showIconWholeWordButton" |
-  "showAnimationViewLayout" | "showAnimationInvertButton" | "showAnimationPreviewButton" | "showAnimationWholeWordButton" |
-  "showIconModeToggle" | "showIconSnippetDropdown" | "showIconSizeControls" |
-  "showAnimationModeToggle" | "showAnimationSnippetDropdown" | "showAnimationSizeControls";
-
-const usesLegacyVisibility = (key: DisplayControl) =>
-  ["showIconViewLayout", "showIconInvertButton", "showAnimationViewLayout", "showAnimationInvertButton"].includes(key);
-
 let pendingWrite: Promise<unknown> = Promise.resolve();
 
 /**
@@ -84,72 +76,11 @@ export class Settings {
   static get disabledIconFamilies() {
     return toStringArray(Settings.getSettings('disabledIconFamilies'));
   }
-  static get showSnippetSuggestion() {
-    return Settings.getSettings('showSnippetSuggestion') as boolean;
-  }
   static get snippetSuggestionLanguages() {
     return toStringArray(Settings.getSettings('snippetSuggestionLanguages'));
-  }
-  static get showIconHover() {
-    return Settings.getSettings('showIconHover') as boolean;
-  }
-  static get preferReducedMotion() {
-    return Settings.getSettings('preferReducedMotion') === true;
-  }
-  static setPreferReducedMotion(value: boolean) {
-    return Settings.setSettings('preferReducedMotion', value);
-  }
-  static get syncComparison() {
-    return Settings.getSettings('syncComparison') === true;
-  }
-  static controlVisible(key: DisplayControl) {
-    const config = Settings.iconsConfiguration;
-    const current = config.inspect<boolean>(key);
-    const legacy = config.inspect<boolean>('displayControlsInTitle');
-    const usesLegacy = usesLegacyVisibility(key);
-    return current?.workspaceValue ??
-      (usesLegacy && legacy?.workspaceValue !== undefined ? !legacy.workspaceValue : undefined) ??
-      current?.globalValue ??
-      (usesLegacy && legacy?.globalValue !== undefined ? !legacy.globalValue : undefined) ??
-      true;
-  }
-  static setControlVisible(key: DisplayControl, value: boolean) {
-    if (Settings.controlVisible(key) === value) return Promise.resolve(true);
-    const config = Settings.iconsConfiguration;
-    const current = config.inspect<boolean>(key);
-    const legacy = config.inspect<boolean>('displayControlsInTitle');
-    const usesLegacy = usesLegacyVisibility(key);
-    const target = current?.workspaceValue !== undefined || (usesLegacy && legacy?.workspaceValue !== undefined)
-      ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
-    return writeSetting(key, value, target);
-  }
-  static displayControls(view: "icons" | "animations") {
-    return view === "icons" ? {
-      layout: Settings.controlVisible("showIconViewLayout"),
-      invert: Settings.controlVisible("showIconInvertButton"),
-      wholeWord: Settings.controlVisible("showIconWholeWordButton"),
-      extra: Settings.controlVisible("showIconAnimationDropdown"),
-      mode: Settings.controlVisible("showIconModeToggle"),
-      snippet: Settings.controlVisible("showIconSnippetDropdown"),
-      size: Settings.controlVisible("showIconSizeControls"),
-    } : {
-      layout: Settings.controlVisible("showAnimationViewLayout"),
-      invert: Settings.controlVisible("showAnimationInvertButton"),
-      wholeWord: Settings.controlVisible("showAnimationWholeWordButton"),
-      extra: Settings.controlVisible("showAnimationPreviewButton"),
-      mode: Settings.controlVisible("showAnimationModeToggle"),
-      snippet: Settings.controlVisible("showAnimationSnippetDropdown"),
-      size: Settings.controlVisible("showAnimationSizeControls"),
-    };
   }
   static get randomizeShuffle(): "all" | "family" | "category" {
     const value = Settings.getSettings('randomizeShuffle');
     return value === 'family' || value === 'category' ? value : 'all';
-  }
-  static get enableMcpIconTools() {
-    return Settings.getSettings('enableMcpIconTools') === true;
-  }
-  static get enableMcpAnimationTools() {
-    return Settings.getSettings('enableMcpAnimationTools') === true;
   }
 }

@@ -215,15 +215,15 @@ The **Font Awesome Icons** MCP server gives AI chat real icons and animations in
 
 ## ⚙️ Settings
 
-All settings start with `font-awesome.settings.`
+- Use **Preferences** and **Control Preferences** in the view title menus for
+  suggestions, tooltips, motion, comparison, MCP tools and control visibility.
+- These preferences persist across VS Code restarts on this machine. Previous
+  settings for these toggles are not migrated.
+- The remaining settings start with `font-awesome.settings.`
 
 | Setting                      | Description                                            |
 | ---------------------------- | ------------------------------------------------------ |
-| `showSnippetSuggestion`      | Suggest icons when typing `fa:`                        |
 | `snippetSuggestionLanguages` | Languages that show suggestions                        |
-| `showIconHover`              | Show icon details on hover or focus                    |
-| `preferReducedMotion`        | Reduce motion in the Icons view                        |
-| `syncComparison`             | Sync the compared preview with your selection          |
 | `randomizeShuffle`           | Shuffle across `all`, or within `family` or `category` |
 | `disabledIconFamilies`       | Icon families to hide                                  |
 | `customIconsFolderPaths`     | Your custom icon folders                               |
@@ -231,8 +231,6 @@ All settings start with `font-awesome.settings.`
 | `fillColor`                  | Fill color for traced PNG and JPEG icons               |
 | `pngIconColor`               | Color of saved PNGs, or `Prompt` to ask                |
 | `pngDimensions`              | Size of saved PNGs, from 200 to 1000                   |
-| `enableMcpIconTools`         | Enable the MCP icon tools                              |
-| `enableMcpAnimationTools`    | Enable the MCP animation tools                         |
 
 ## 🩺 Troubleshooting
 

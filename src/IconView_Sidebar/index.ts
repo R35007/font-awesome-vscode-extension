@@ -225,8 +225,8 @@ export class IconsView implements vscode.WebviewViewProvider {
       showOnlyRecentIcons,
       showIconName,
       showCategoryBadge,
-      showIconHover: Settings.showIconHover !== false,
-      showAnimations: !Settings.preferReducedMotion,
+      showIconHover: this._storage.preference("showIconHover"),
+      showAnimations: !this._storage.preference("preferReducedMotion"),
       sortByFeature,
       sortByRandom: this._storage.getValue("sortByRandom", this.defaultViewState.sortByRandom),
       randomizeShuffle: Settings.randomizeShuffle,
@@ -237,7 +237,7 @@ export class IconsView implements vscode.WebviewViewProvider {
       iconSize,
       searchText,
       matchWholeWord,
-      displayControls: Settings.displayControls("icons"),
+      displayControls: this._storage.displayControls("icons"),
       viewType,
       isInverted,
       iconAnimation,
@@ -633,13 +633,13 @@ export class IconsView implements vscode.WebviewViewProvider {
         this._pageReady = true;
         this.syncSort();
         this.menuAction("SetComparison", this._comparison);
-        this.menuAction("ToggleSyncComparison", Settings.syncComparison);
-        this.menuAction("SetDisplayControls", Settings.displayControls("icons"));
+        this.menuAction("ToggleSyncComparison", this._storage.preference("syncComparison"));
+        this.menuAction("SetDisplayControls", this._storage.displayControls("icons"));
         this.menuAction("SetWholeWord", this.viewState.matchWholeWord);
         this.menuAction("SetIconAnimation", this.viewState.iconAnimation);
         this.syncFiltersContext();
-        this.menuAction("ToggleIconHover", Settings.showIconHover !== false);
-        this.menuAction("ToggleAnimations", !Settings.preferReducedMotion);
+        this.menuAction("ToggleIconHover", this._storage.preference("showIconHover"));
+        this.menuAction("ToggleAnimations", !this._storage.preference("preferReducedMotion"));
         this.menuAction("TogglePauseOnHover", this._storage.getValue("iconPauseOnHover", false));
         this.updateAnimationFavorites(this._animationFavorites);
         // The file may have changed while the page was loading.
@@ -670,7 +670,7 @@ export class IconsView implements vscode.WebviewViewProvider {
         vscode.window.showErrorMessage("Could not reveal the icon because it is no longer available.");
         break;
       case Action.SYNC_COMPARISON: {
-        if (!Settings.syncComparison || !this._comparison) break;
+        if (!this._storage.preference("syncComparison") || !this._comparison) break;
         const input = readComparisonInput({ ...data.payload.value, svg: this._comparison.svg, label: this._comparison.label, pauseOnHover: this._comparison.pauseOnHover });
         const animation = input.animationId === "none" ? undefined : this._animations.get(input.animationId);
         if (input.animationId !== "none" && !animation) throw new Error("The current animation is no longer available");

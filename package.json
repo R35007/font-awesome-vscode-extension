@@ -64,26 +64,6 @@
     "configuration": {
       "title": "Font Awesome",
       "properties": {
-        "font-awesome.settings.displayControlsInTitle": {
-          "order": 16,
-          "type": "boolean",
-          "default": false,
-          "deprecationMessage": "Use the individual view control visibility settings instead. Existing values remain a fallback until overridden."
-        },
-        "font-awesome.settings.showIconViewLayout": { "order": 17, "type": "boolean", "default": true, "description": "Show View Layout in the Icons view search row." },
-        "font-awesome.settings.showIconInvertButton": { "order": 18, "type": "boolean", "default": true, "description": "Show Invert Color in the Icons view search row." },
-        "font-awesome.settings.showIconAnimationDropdown": { "order": 19, "type": "boolean", "default": true, "description": "Show the animation dropdown in the Icons view search row." },
-        "font-awesome.settings.showIconWholeWordButton": { "order": 20, "type": "boolean", "default": true, "description": "Show Match Whole Word in the Icons view search row." },
-        "font-awesome.settings.showAnimationViewLayout": { "order": 21, "type": "boolean", "default": true, "description": "Show View Layout in the Animations view search row." },
-        "font-awesome.settings.showAnimationInvertButton": { "order": 22, "type": "boolean", "default": true, "description": "Show Invert Color in the Animations view search row." },
-        "font-awesome.settings.showAnimationPreviewButton": { "order": 23, "type": "boolean", "default": true, "description": "Show Preview Selected Icon in the Animations view search row." },
-        "font-awesome.settings.showAnimationWholeWordButton": { "order": 24, "type": "boolean", "default": true, "description": "Show Match Whole Word in the Animations view search row." },
-        "font-awesome.settings.showIconModeToggle": { "order": 25, "type": "boolean", "default": true, "description": "Show the Copy / Insert toggle in the Icons view." },
-        "font-awesome.settings.showIconSnippetDropdown": { "order": 26, "type": "boolean", "default": true, "description": "Show the snippet type dropdown in the Icons view." },
-        "font-awesome.settings.showIconSizeControls": { "order": 27, "type": "boolean", "default": true, "description": "Show the size controls in the Icons view." },
-        "font-awesome.settings.showAnimationModeToggle": { "order": 28, "type": "boolean", "default": true, "description": "Show the Copy / Insert toggle in the Animations view." },
-        "font-awesome.settings.showAnimationSnippetDropdown": { "order": 29, "type": "boolean", "default": true, "description": "Show the snippet type dropdown in the Animations view." },
-        "font-awesome.settings.showAnimationSizeControls": { "order": 30, "type": "boolean", "default": true, "description": "Show the size controls in the Animations view." },
         "font-awesome.settings.randomizeShuffle": {
           "order": 15,
           "type": "string",
@@ -167,12 +147,6 @@
           "default": false,
           "description": "Keep the _meta.json of each custom icons folder inside the folder itself. Off by default: the file is then kept in the extension's global storage, so the folders (for example a Git repository) are not changed. Either file is listed by **Edit Icons Meta Details** in the view title menu, and a _meta.json that already exists in a folder is always read."
         },
-        "font-awesome.settings.showSnippetSuggestion": {
-          "order": 8,
-          "type": "boolean",
-          "default": true,
-          "description": "Set to false to prevent font awesome icon suggestions when typing `fa:`. Also available as **Show Suggestions** in the view title menu."
-        },
         "font-awesome.settings.snippetSuggestionLanguages": {
           "order": 9,
           "type": "array",
@@ -202,12 +176,6 @@
           ],
           "description": "The language IDs (for example `vue`) of the files where typing `fa:` suggests icon snippets."
         },
-        "font-awesome.settings.showIconHover": {
-          "order": 10,
-          "type": "boolean",
-          "default": true,
-          "description": "Show icon details when hovering over or focusing an icon. When disabled, the icon name appears in a native tooltip. Also available as **Show Tooltip** in the view title menu."
-        },
         "font-awesome.settings.disabledIconFamilies": {
           "order": 11,
           "type": "array",
@@ -216,30 +184,6 @@
             "type": "string"
           },
           "description": "Icon families to leave out of the view and the `fa:` suggestions. Also available as **Icon Families** in the view title menu."
-        },
-        "font-awesome.settings.preferReducedMotion": {
-          "order": 12,
-          "type": "boolean",
-          "default": false,
-          "description": "Reduce Icons view motion, including hovered icons, filtering and view transitions, and loader animations. The selected icon's chosen animation, scroll progress, and simple color and size changes remain visible. Also available as **Prefer Reduced Motion** in the Icons view title menu."
-        },
-        "font-awesome.settings.syncComparison": {
-          "order": 12,
-          "type": "boolean",
-          "default": false,
-          "description": "Sync the comparison preview's size and inverted colors with the current selection. In the Icons view, also sync its animation. The Animations view keeps the comparison's animation unchanged. Also available in both view title menus."
-        },
-        "font-awesome.settings.enableMcpIconTools": {
-          "order": 13,
-          "type": "boolean",
-          "default": true,
-          "description": "Enable the MCP icon search, list and gallery tools. Also available in the Icons view title menu."
-        },
-        "font-awesome.settings.enableMcpAnimationTools": {
-          "order": 14,
-          "type": "boolean",
-          "default": true,
-          "description": "Enable the MCP animation search and CSS snippet tool. Also available in the Animations view title menu."
         }
       }
     },

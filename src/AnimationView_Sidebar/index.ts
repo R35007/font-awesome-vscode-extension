@@ -158,7 +158,7 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
     return this.setDisplayOption("isInverted", !this.state.isInverted);
   }
 
-  public setDisplayControls(value: ReturnType<typeof Settings.displayControls>) {
+  public setDisplayControls(value: ReturnType<LocalStorageService["displayControls"]>) {
     this.post("SetDisplayControls", value);
   }
 
@@ -336,8 +336,8 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
             favorites: this._favorites.items.map(({ name }) => name),
             recents: this._recent.items.map(({ name }) => name),
             comparison: this._comparison,
-            syncComparison: Settings.syncComparison,
-            displayControls: Settings.displayControls("animations"),
+            syncComparison: this._storage.preference("syncComparison"),
+            displayControls: this._storage.displayControls("animations"),
           });
           await this.syncSelectedIcon();
           break;
@@ -352,7 +352,7 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
           vscode.window.showErrorMessage("Could not reveal the animation because it is no longer available.");
           break;
         case Action.SYNC_COMPARISON: {
-          if (!Settings.syncComparison || !this._comparison) break;
+          if (!this._storage.preference("syncComparison") || !this._comparison) break;
           const input = readComparisonInput({ ...data.payload.value, svg: this._comparison.svg, label: this._comparison.label, pauseOnHover: this._comparison.pauseOnHover, animationId: "none" });
           this._comparison = { ...this._comparison, size: input.size, inverted: input.inverted };
           break;

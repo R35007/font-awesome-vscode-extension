@@ -439,7 +439,7 @@ if (require.main === module) {
       ["showAnimationModeToggle", "animations-view"], ["showAnimationSnippetDropdown", "animations-view"],
       ["showAnimationSizeControls", "animations-view"],
     ]) {
-      assert.equal(configuration.properties[`font-awesome.settings.${key}`].default, true);
+      assert.equal(configuration.properties[`font-awesome.settings.${key}`], undefined);
       for (const [suffix, condition] of [["show", `!${key}`], ["hide", key]]) {
         const command = `font-awesome.${key}.${suffix}`;
         const entry = menus["font-awesome.controlPreferences"].find((item) => item.command === command);
@@ -811,12 +811,7 @@ if (require.main === module) {
     const handlers = new Map();
     f.vscode.commands.registerCommand = (command, handler) => { handlers.set(command, handler); return { dispose() {} }; };
     f.vscode.workspace.onDidChangeConfiguration = () => ({ dispose() {} });
-    const Settings = {
-      setSettings: async (key, value) => { Settings[key] = value; return true; },
-      setControlVisible: async (key, value) => { Settings[key] = value; return true; },
-      controlVisible: (key) => Settings[key] ?? true,
-      displayControls: () => ({ layout: true, invert: true, wholeWord: true, extra: true }),
-    };
+    const Settings = {};
     const source = fs.readFileSync(path.join(root, "src", "extension.ts"), "utf8");
     const start = source.indexOf("    const setContext = ");
     const end = source.indexOf("    context.subscriptions.push(vscode.commands.registerCommand(Commands.SAVE_ICON", start);
@@ -832,16 +827,19 @@ if (require.main === module) {
     await setup(f.vscode, f.storage, Settings, iconsView, f.view, { subscriptions: [] }, f.load("src\\enum.constants.modal.ts").Commands, f.load("src\\viewStatus.ts").notifyToggle);
 
     await handlers.get("font-awesome.showIconWholeWordButton.hide")();
-    assert.equal(Settings.showIconWholeWordButton, false);
+    assert.equal(f.storage.controlVisible("showIconWholeWordButton"), false);
+    assert.equal(f.contexts.get("showIconWholeWordButton"), false);
+    assert.equal(f.contexts.get("showAllIconControls"), false);
     await handlers.get("font-awesome.showIconWholeWordButton.show")();
-    assert.equal(Settings.showIconWholeWordButton, true);
+    assert.equal(f.storage.controlVisible("showIconWholeWordButton"), true);
 
     for (const visible of [false, true]) {
       await handlers.get(`font-awesome.showAllIconControls.${visible ? "show" : "hide"}`)();
       for (const key of ["ViewLayout", "InvertButton", "AnimationDropdown", "WholeWordButton", "ModeToggle", "SnippetDropdown", "SizeControls"]) {
-        assert.equal(Settings[`showIcon${key}`], visible, key);
+        assert.equal(f.storage.controlVisible(`showIcon${key}`), visible, key);
       }
-      assert.equal(Settings.showAnimationModeToggle, undefined);
+      assert.equal(f.global.values.has("showAnimationModeToggle"), false);
+      assert.equal(f.contexts.get("showAllIconControls"), visible);
     }
     for (const [command, message] of [
       ["enableIconPauseOnHover", "Pause icons on hover enabled."],
@@ -876,6 +874,24 @@ if (require.main === module) {
       assert.equal(f.messages.length, count + 1, command);
       assert.equal(f.messages.at(-1), message);
     }
+    await handlers.get("font-awesome.showIconViewLayout.hide")();
+    await handlers.get("font-awesome.enableIconReducedMotion")();
+    await handlers.get("font-awesome.toggleSyncComparison")();
+    const LocalStorage = f.load("src\\LocalStorageService.ts").default;
+    const restored = new LocalStorage(new Memento(), f.global);
+    const restoredIcons = new IconsView(f.uri(root), restored, f.favorites, f.recent, f.catalog, []);
+    await setup(f.vscode, restored, Settings, restoredIcons, f.view, { subscriptions: [] }, f.load("src\\enum.constants.modal.ts").Commands, f.load("src\\viewStatus.ts").notifyToggle);
+    assert.equal(restoredIcons.viewState.displayControls.layout, false);
+    assert.equal(restoredIcons.viewState.showIconHover, false);
+    assert.equal(restoredIcons.viewState.showAnimations, false);
+    assert.equal(f.contexts.get("showIconViewLayout"), false);
+    assert.equal(f.contexts.get("preferReducedMotion"), true);
+    assert.equal(f.contexts.get("syncComparison"), true);
+    assert.equal(f.contexts.get("mcpIconToolsEnabled"), false);
+    const count = f.messages.length;
+    restored.setValue = async () => { throw new Error("storage failed"); };
+    await assert.rejects(handlers.get("font-awesome.showIconViewLayout.show")(), /storage failed/);
+    assert.equal(f.messages.length, count);
   });
 
   test("favorite presses on unselected cards do not focus, select, or activate them in either view", () => {
@@ -2140,7 +2156,7 @@ if (require.main === module) {
     assert.equal(icons._comparison, iconSnapshot);
     assert.equal(f.view._comparison, animationSnapshot);
 
-    f.stubs["Settings.ts"].Settings.syncComparison = true;
+    await f.storage.setValue("syncComparison", true);
     await sync(icons, change);
     await sync(f.view, change);
     for (const snapshot of [icons._comparison, f.view._comparison]) {
@@ -2167,7 +2183,7 @@ if (require.main === module) {
     await sync(f.view, { ...change, animationId: "none" });
     assert.equal(f.view._comparison.previewCss, animationSnapshot.previewCss);
     assert.equal(f.view._comparison.animationDetails.id, "spin");
-    f.stubs["Settings.ts"].Settings.syncComparison = false;
+    await f.storage.setValue("syncComparison", false);
     await sync(f.view, { ...change, size: 20, inverted: false });
     assert.equal(f.view._comparison.size, 80);
     assert.equal(f.view._comparison.inverted, true);
@@ -2176,7 +2192,7 @@ if (require.main === module) {
 
   test("comparison sync is an unchecked setting in both view title menus", () => {
     const manifest = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
-    assert.equal(manifest.contributes.configuration.properties["font-awesome.settings.syncComparison"].default, false);
+    assert.equal(manifest.contributes.configuration.properties["font-awesome.settings.syncComparison"], undefined);
     const command = manifest.contributes.commands.find(({ command }) => command === "font-awesome.toggleSyncComparison");
     assert(!command.title.includes("✓"));
     const checked = manifest.contributes.commands.find(({ command }) => command === "font-awesome.disableSyncComparison");
@@ -2611,85 +2627,42 @@ if (require.main === module) {
     }
   });
 
-  test("reduced motion setting respects configuration scope", async () => {
-    const values = { preferReducedMotion: { defaultValue: false } };
-    const writes = [];
-    const config = {
-      inspect: (key) => values[key],
-      get: (key) => values[key].workspaceValue ?? values[key].globalValue ?? values[key].defaultValue,
-      update: async (key, value, target) => writes.push({ key, value, target }),
+  test("menu preferences and control visibility persist globally without reading settings", async () => {
+    const f = fixture();
+    const defaults = {
+      showSnippetSuggestion: true, showIconHover: true, preferReducedMotion: false,
+      syncComparison: false, enableMcpIconTools: true, enableMcpAnimationTools: true,
     };
-    const vscode = {
-      workspace: { getConfiguration: () => config },
-      ConfigurationTarget: { Workspace: "workspace", Global: "global" },
-    };
-    const output = { exports: {} };
-    const code = ts.transpileModule(fs.readFileSync(path.join(root, "src", "Settings.ts"), "utf8"), {
-      compilerOptions: { module: ts.ModuleKind.CommonJS },
-    }).outputText;
-    vm.runInNewContext(code, { module: output, exports: output.exports, require: () => vscode });
-    const { Settings } = output.exports;
-    assert.equal(Settings.preferReducedMotion, false);
-    values.preferReducedMotion.globalValue = true;
-    assert.equal(Settings.preferReducedMotion, true);
-    values.preferReducedMotion.workspaceValue = false;
-    assert.equal(Settings.preferReducedMotion, false);
-    await Settings.setPreferReducedMotion(true);
-    assert.equal(writes[0].target, "workspace");
-    assert.equal(writes[0].key, "preferReducedMotion");
-    assert.equal(writes[0].value, true);
-    delete values.preferReducedMotion.workspaceValue;
-    await Settings.setPreferReducedMotion(false);
-    assert.equal(writes[1].target, "global");
+    const properties = require("../package.json").contributes.configuration.properties;
+    for (const [key, value] of Object.entries(defaults)) {
+      assert.equal(properties[`font-awesome.settings.${key}`], undefined);
+      assert.equal(f.storage.preference(key), value);
+      await f.storage.setValue(key, !value);
+    }
+    assert.equal(properties["font-awesome.settings.displayControlsInTitle"], undefined);
+    const controls = [
+      "showIconViewLayout", "showIconInvertButton", "showIconAnimationDropdown", "showIconWholeWordButton",
+      "showIconModeToggle", "showIconSnippetDropdown", "showIconSizeControls",
+      "showAnimationViewLayout", "showAnimationInvertButton", "showAnimationPreviewButton", "showAnimationWholeWordButton",
+      "showAnimationModeToggle", "showAnimationSnippetDropdown", "showAnimationSizeControls",
+    ];
+    for (const key of controls) await f.storage.setValue(key, false);
+    const LocalStorage = f.load("src\\LocalStorageService.ts").default;
+    const restored = new LocalStorage(new Memento(), f.global);
+    for (const [key, value] of Object.entries(defaults)) {
+      assert.equal(restored.preference(key), !value);
+      assert.equal(f.workspace.values.has(key), false);
+    }
+    for (const key of controls) {
+      assert.equal(restored.controlVisible(key), false, key);
+      assert.equal(f.workspace.values.has(key), false, key);
+    }
+    assert(Object.values(restored.displayControls("icons")).every((value) => !value));
+    assert(Object.values(restored.displayControls("animations")).every((value) => !value));
+    assert.equal(properties["font-awesome.settings.writeCustomIconMeta"].type, "boolean");
   });
 
-  test("control visibility preserves legacy global and workspace settings without overwriting them", async () => {
-    const values = {
-      displayControlsInTitle: { globalValue: true },
-      showIconViewLayout: { defaultValue: true },
-      showAnimationViewLayout: { defaultValue: true },
-      showIconAnimationDropdown: { defaultValue: true },
-      showIconWholeWordButton: { defaultValue: true },
-    };
-    const writes = [];
-    const config = {
-      inspect: (key) => values[key],
-      update: async (key, value, target) => {
-        writes.push({ key, value, target });
-        values[key] ??= {};
-        values[key][target === "workspace" ? "workspaceValue" : "globalValue"] = value;
-      },
-    };
-    const vscode = {
-      workspace: { getConfiguration: () => config },
-      ConfigurationTarget: { Workspace: "workspace", Global: "global" },
-    };
-    const output = { exports: {} };
-    const code = ts.transpileModule(fs.readFileSync(path.join(root, "src", "Settings.ts"), "utf8"), {
-      compilerOptions: { module: ts.ModuleKind.CommonJS },
-    }).outputText;
-    vm.runInNewContext(code, { module: output, exports: output.exports, require: () => vscode });
-    const { Settings } = output.exports;
-    assert.equal(Settings.controlVisible("showIconViewLayout"), false);
-    assert.equal(Settings.controlVisible("showAnimationViewLayout"), false);
-    assert.equal(Settings.controlVisible("showIconWholeWordButton"), true);
-    assert.equal(Settings.controlVisible("showIconAnimationDropdown"), true);
-    await Settings.setControlVisible("showIconViewLayout", true);
-    assert.deepEqual(writes.at(-1), { key: "showIconViewLayout", value: true, target: "global" });
-    assert.equal(Settings.controlVisible("showIconViewLayout"), true);
-    assert.equal(Settings.controlVisible("showAnimationViewLayout"), false);
-    values.displayControlsInTitle.workspaceValue = true;
-    assert.equal(Settings.controlVisible("showIconViewLayout"), false);
-    await Settings.setControlVisible("showIconViewLayout", true);
-    assert.deepEqual(writes.at(-1), { key: "showIconViewLayout", value: true, target: "workspace" });
-    assert.equal(Settings.controlVisible("showIconViewLayout"), true);
-    assert.equal(Settings.controlVisible("showAnimationViewLayout"), false);
-    await Settings.setControlVisible("showIconWholeWordButton", false);
-    assert.equal(writes.at(-1).target, "global");
-    assert.deepEqual(values.displayControlsInTitle, { globalValue: true, workspaceValue: true });
-  });
-
-  test("setting writes run one at a time, skip unchanged controls and report a refused write", async () => {
+  test("setting writes run one at a time and report a refused write", async () => {
     let dirty = false;
     let active = 0;
     let overlapped = false;
@@ -2716,8 +2689,6 @@ if (require.main === module) {
     }).outputText;
     vm.runInNewContext(code, { module: output, exports: output.exports, require: () => vscode });
     const { Settings } = output.exports;
-    assert.equal(await Settings.setControlVisible("showIconViewLayout", true), true);
-    assert.deepEqual(writes, []);
     await Promise.all([Settings.setSettings("first", 1), Settings.setSettings("second", 2)]);
     assert.equal(overlapped, false);
     assert.deepEqual(writes, ["first", "second"]);
@@ -2726,36 +2697,6 @@ if (require.main === module) {
     assert.match(errors[0], /third.*unsaved changes/);
     dirty = false;
     assert.equal(await Settings.setSettings("fourth", 4), true);
-  });
-
-  test("MCP tool settings are independent", () => {
-    const values = {
-      enableMcpIconTools: { defaultValue: true },
-      enableMcpAnimationTools: { defaultValue: true },
-    };
-    const config = {
-      inspect: (key) => values[key],
-      get: (key) => values[key].workspaceValue ?? values[key].globalValue ?? values[key].defaultValue,
-    };
-    const output = { exports: {} };
-    const code = ts.transpileModule(fs.readFileSync(path.join(root, "src", "Settings.ts"), "utf8"), {
-      compilerOptions: { module: ts.ModuleKind.CommonJS },
-    }).outputText;
-    vm.runInNewContext(code, { module: output, exports: output.exports, require: () => ({ workspace: { getConfiguration: () => config } }) });
-    const { Settings } = output.exports;
-    assert.equal(Settings.enableMcpIconTools, true);
-    assert.equal(Settings.enableMcpAnimationTools, true);
-    values.enableMcpIconTools.globalValue = false;
-    assert.equal(Settings.enableMcpIconTools, false);
-    assert.equal(Settings.enableMcpAnimationTools, true);
-    values.enableMcpAnimationTools.workspaceValue = false;
-    values.enableMcpIconTools.workspaceValue = true;
-    assert.equal(Settings.enableMcpIconTools, true);
-    assert.equal(Settings.enableMcpAnimationTools, false);
-    values.enableMcpIconTools.workspaceValue = false;
-    values.enableMcpAnimationTools.workspaceValue = true;
-    assert.equal(Settings.enableMcpIconTools, false);
-    assert.equal(Settings.enableMcpAnimationTools, true);
   });
 
   test("MCP view title toggles show independent checked states", () => {
@@ -2836,7 +2777,6 @@ if (require.main === module) {
     const f = fixture();
     const temp = fs.mkdtempSync(path.join(os.tmpdir(), "fa-mcp-sync-"));
     let changeAnimations;
-    let changeConfiguration;
     let provider;
     let definitionsChanged = 0;
     try {
@@ -2844,11 +2784,9 @@ if (require.main === module) {
       f.stubs["Settings.ts"].Settings.disabledIconFamilies = [];
       f.vscode.EventEmitter = class { event() {} fire() { definitionsChanged++; } dispose() {} };
       f.vscode.Disposable = class { constructor(dispose) { this.dispose = dispose; } };
-      f.vscode.workspace.onDidChangeConfiguration = (listener) => { changeConfiguration = listener; return { dispose() {} }; };
+      f.vscode.workspace.onDidChangeConfiguration = () => ({ dispose() {} });
       f.vscode.lm = { registerMcpServerDefinitionProvider: (_, value) => { provider = value; return { dispose() {} }; } };
       f.vscode.McpStdioServerDefinition = class {};
-      f.stubs["Settings.ts"].Settings.enableMcpIconTools = true;
-      f.stubs["Settings.ts"].Settings.enableMcpAnimationTools = true;
       const store = {
         items: [f.items.find((item) => item.id === "beat")],
         onDidChange: (listener) => { changeAnimations = listener; return { dispose() {} }; },
@@ -2858,22 +2796,22 @@ if (require.main === module) {
         globalStorageUri: f.uri(temp), extensionUri: f.uri(root), subscriptions: [],
         extension: { packageJSON: { version: "1" } },
       };
-      f.load("src\\mcp\\IconsMcpServer.ts").registerIconsMcpServer(context, icons, store);
+      const syncTools = f.load("src\\mcp\\IconsMcpServer.ts").registerIconsMcpServer(context, icons, store, f.storage);
       await provider.provideMcpServerDefinitions();
       const stateFile = path.join(temp, "mcp-state.json");
       let state = JSON.parse(fs.readFileSync(stateFile, "utf8"));
       assert.equal(state.animations[0].id, "beat");
       assert.match(state.animations[0].previewCss, /gallery-beat/);
       assert.deepEqual(state.enabledTools, { icons: true, animations: true });
-      f.stubs["Settings.ts"].Settings.enableMcpIconTools = false;
-      changeConfiguration({ affectsConfiguration: (key) => key.endsWith(".enableMcpIconTools") });
+      await f.storage.setValue("enableMcpIconTools", false);
+      await syncTools();
       for (let attempt = 0; attempt < 30 && !definitionsChanged; attempt++) await new Promise((resolve) => setTimeout(resolve, 100));
       assert.equal(definitionsChanged, 1);
       state = JSON.parse(fs.readFileSync(stateFile, "utf8"));
       assert.deepEqual(state.enabledTools, { icons: false, animations: true });
       assert.equal((await provider.provideMcpServerDefinitions()).length, 1);
-      f.stubs["Settings.ts"].Settings.enableMcpAnimationTools = false;
-      changeConfiguration({ affectsConfiguration: (key) => key.endsWith(".enableMcpAnimationTools") });
+      await f.storage.setValue("enableMcpAnimationTools", false);
+      await syncTools();
       for (let attempt = 0; attempt < 30 && definitionsChanged < 2; attempt++) await new Promise((resolve) => setTimeout(resolve, 100));
       assert.equal(definitionsChanged, 2);
       assert.equal((await provider.provideMcpServerDefinitions()).length, 0);
