@@ -680,6 +680,7 @@ main:has(.icons-list--transitioning) {
 
 .comparison-preview {
   display: flex;
+  overflow: clip;
   align-items: center;
   justify-content: center;
   border: 1px solid var(--vscode-menu-background);
@@ -770,6 +771,7 @@ main:has(.icons-list--transitioning) {
   flex: none;
   align-self: center;
   position: relative;
+  overflow: clip;
   width: 5.5rem;
   height: 5.5rem;
   min-height: 5.5rem;
@@ -930,6 +932,10 @@ html[data-icon-animation] .has-comparison .selected-icon-image>svg {
   flex-wrap: nowrap;
   gap: 8px;
   margin: 0 0 10px;
+
+  &[hidden] {
+    display: none;
+  }
 
   .badge-list {
     display: flex;
@@ -1887,7 +1893,12 @@ html.no-view-transitions .icon-item :is(.icon, .icon-name) {
   padding-top: 0;
 }
 
-/* The controls of a row share its whole width. */
+.animations-view .icon-header:not(.has-comparison) .selected-icon-image {
+  align-self: stretch;
+  height: auto;
+  min-height: 0;
+}
+
 .animation-controls {
   display: flex;
   flex-wrap: wrap;
@@ -1896,13 +1907,13 @@ html.no-view-transitions .icon-item :is(.icon, .icon-name) {
   padding-top: 0.5rem;
 
   .animation-control {
-    flex: 1 1 80px;
+    flex: 1 1 100px;
     min-width: 0;
   }
 
   .combo-trigger,
   input:not([type="range"]) {
-    margin-top: 5px;
+    margin-top: 0;
   }
 
   input:not([type="range"]) {
@@ -1925,25 +1936,29 @@ html.no-view-transitions .icon-item :is(.icon, .icon-name) {
   }
 }
 
-.animation-direction-row {
-  display: contents;
-}
-
-.animation-controls>.animation-direction-row>.size-options {
+.animation-controls>.size-options {
   flex: 1 0 100%;
+  min-width: 0;
 }
 
-@media (min-width: 401px) and (max-width: 600px) {
-  .animation-direction-row {
-    display: flex;
-    align-items: end;
-    flex: 1 1 160px;
-    gap: 8px;
-    min-width: 0;
+.animation-controls>.size-options>.combo {
+  flex: 1 1 6.5rem;
+}
+
+@media (max-width: 240px) {
+  .animation-controls .size-options>.combo {
+    flex: none;
+    max-width: 100%;
   }
 
-  .animation-controls>.animation-direction-row>.size-options {
-    flex: none;
+  .animation-controls .size-options #snippet-mode {
+    min-width: 0;
+    max-width: 100%;
+
+    button {
+      min-width: 0;
+      padding-inline: 4px;
+    }
   }
 }
 

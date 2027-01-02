@@ -55,6 +55,8 @@ export async function activate(context: vscode.ExtensionContext) {
         animationsView,
         vscode.window.registerWebviewViewProvider(AnimationsView.viewType, animationsView, { webviewOptions: { retainContextWhenHidden: true } }),
         vscode.commands.registerCommand(Commands.COPY_ANIMATION, (card: AnimationContext) => animationsView.copy(card?.animationId)),
+        ...(["className", "keyframeName", "keyframe"] as const).map((type) =>
+            vscode.commands.registerCommand(`font-awesome.copyAnimationSnippet.${type}`, (card: AnimationContext) => animationsView.copy(card?.animationId, type))),
         vscode.commands.registerCommand(Commands.EDIT_ANIMATION, (card: AnimationContext) => animations.edit(card?.animationId)),
         vscode.commands.registerCommand(Commands.SELECT_FOR_COMPARE, (card: AnimationContext) =>
             card?.webviewSection === "animation" ? animationsView.compare(card.animationId) : iconsView.compareContextIcon()),

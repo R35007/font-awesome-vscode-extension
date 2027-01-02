@@ -10,8 +10,7 @@ const CHOICE_LABELS = new Map([["cubic-bezier(0.34, 1.56, 0.64, 1)", "overshoot"
 const timeControl = (key: keyof typeof TIME_LIMITS, label: string) => {
     const { min, max } = TIME_LIMITS[key];
     return `<div class="animation-control">
-          <label for="control-${key}">${label}</label>
-          <input type="number" id="control-${key}" data-control="${key}" min="${min}" max="${max}" step="0.1" placeholder="Default">
+          <input type="number" id="control-${key}" data-control="${key}" min="${min}" max="${max}" step="0.1" placeholder="${key === "duration" ? "Duration" : "Delay"}" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}">
         </div>`;
 };
 
@@ -20,8 +19,7 @@ const choiceControl = (key: keyof typeof CONTROL_CHOICES, label: string) => {
         .map((choice) => `<option value="${escapeHtml(choice)}">${escapeHtml(CHOICE_LABELS.get(choice) ?? choice)}</option>`)
         .join("");
     return `<div class="animation-control">
-          <label for="control-${key}">${label}</label>
-          <select id="control-${key}" data-control="${key}"><option value="">Default</option>${options}</select>
+          <select id="control-${key}" data-control="${key}" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}"><option value="">Default</option>${options}</select>
         </div>`;
 };
 
@@ -47,17 +45,22 @@ export const getAnimationsView = (webview: vscode.Webview, extensionUri: vscode.
           <div class="header-controls">
           <div class="animation-controls" role="group" aria-label="Animation controls">
             <div class="animation-control filter">
-              <label for="animation-category">Category<span id="category-count" aria-hidden="true"></span></label>
-              <select id="animation-category"><button type="button"><selectedcontent></selectedcontent></button></select>
+              <select id="animation-category" title="Category" aria-label="Category"><button type="button"><selectedcontent></selectedcontent></button></select>
             </div>
             ${timeControl("duration", "Duration (s)")}
             ${timeControl("delay", "Delay (s)")}
             ${choiceControl("easing", "Easing")}
             ${choiceControl("iterations", "Iterations")}
-            <div class="animation-direction-row">
-              ${choiceControl("direction", "Direction")}
+            ${choiceControl("direction", "Direction")}
               <div class="row size-options">
                 ${modeToggleMarkup("an animation")}
+                <select id="snippet-type" title="Snippet type" aria-label="Snippet type">
+                  <button type="button"><selectedcontent></selectedcontent></button>
+                  <option value="animation" selected>Animation</option>
+                  <option value="className">Class Name</option>
+                  <option value="keyframeName">Keyframe Name</option>
+                  <option value="keyframe">Keyframe</option>
+                </select>
                 <div class="size-control">
                   <label class="key" for="icon-size-slider">Size: <span id="icon-size">32px</span></label>
                   <input type="range" min="0" max="150" step="1" value="32" id="icon-size-slider">
@@ -66,7 +69,6 @@ export const getAnimationsView = (webview: vscode.Webview, extensionUri: vscode.
                     <button type="button" id="icon-size-increase" title="Increase icon size (current: 32px)" aria-label="Increase icon size (current: 32px)">A<sup aria-hidden="true">+</sup></button>
                   </span>
                 </div>
-              </div>
               </div>
           </div>
           </div>

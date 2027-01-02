@@ -91,6 +91,16 @@ export const bindMode = (toggle, onChange) => {
   });
 };
 
+export const snippetWrapUpdate = (mode, snippetType, options) => {
+  const narrowView = window.matchMedia("(max-width: 240px)");
+  return () => {
+    mode.classList.remove("is-wrapped");
+    const modeBox = mode.getBoundingClientRect();
+    const snippetBox = snippetType.parentElement.getBoundingClientRect();
+    mode.classList.toggle("is-wrapped", !narrowView.matches && !options.hidden && snippetBox.top >= modeBox.bottom - 1);
+  };
+};
+
 export const showView = (select, list, view) => {
   select.value = view;
   list.classList.remove(...VIEWS.map((name) => `icons-list--${name}`));

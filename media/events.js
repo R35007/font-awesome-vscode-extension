@@ -5,7 +5,7 @@ import { filterAndSort, shuffleEntries } from "./filter.js";
 import { dom, refresh, renderCategoryOptions, showSelected, toggleFavorite, syncFavoriteIcons, showTooltip, showIconTooltip, bindBadgePick, selectCard, setTabStop, findIcon, setIconContext, updateIconTitles, captureLayoutAnchor, syncLayout, cardList, tooltip } from "./render.js";
 import { applyAnimation, selectedAnimation, setAnimations, setAnimationFavorites } from "./animations.js";
 import { bindTooltip, bindPreviewTooltips } from "./tooltip.js";
-import { debounce, bindViewSelect, showViewPicker, bindCollapse, bindSearchRow, bindScrollToTop, bindIconSize, bindMode } from "./toolbar.js";
+import { debounce, bindViewSelect, showViewPicker, bindCollapse, bindSearchRow, bindScrollToTop, bindIconSize, bindMode, snippetWrapUpdate } from "./toolbar.js";
 import { createComparison } from "./comparison.js";
 
 let contextIcon = null;
@@ -96,13 +96,7 @@ const bindToolbar = () => {
 
   bindViewSelect(dom.viewSelect, cardList, (view) => setViewState("viewType", view));
 
-  const narrowView = window.matchMedia("(max-width: 240px)");
-  bindSearchRow(dom.search, dom.optionsToggle, () => {
-    dom.mode.classList.remove("is-wrapped");
-    const mode = dom.mode.getBoundingClientRect();
-    const snippet = dom.snippetType.parentElement.getBoundingClientRect();
-    dom.mode.classList.toggle("is-wrapped", !narrowView.matches && !dom.options.hidden && snippet.top >= mode.bottom - 1);
-  });
+  bindSearchRow(dom.search, dom.optionsToggle, snippetWrapUpdate(dom.mode, dom.snippetType, dom.options));
 
   bindIconSize(dom, (size) => {
     cardList.resizeIcons(size);

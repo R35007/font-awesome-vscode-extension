@@ -6,7 +6,7 @@ import * as vscode from "vscode";
 import type { IconsView } from "../IconView_Sidebar";
 import LocalStorageService from "../LocalStorageService";
 import IconCollectionStore from "../IconCollectionStore";
-import { Animation, AnimationControls, AnimationStore, applyControls, controlledCss, copyAnimationCss, toControls, toCss, toPreviewCss } from "../animations";
+import { Animation, AnimationControls, AnimationSnippetType, AnimationStore, animationSnippetDescription, controlledCss, copyAnimationSnippet, getAnimationSnippet, hasAnimationKeyframes, isAnimationSnippetType, toControls, toCss, toPreviewAnimation, toPreviewCss } from "../animations";
 import { ComparisonSnapshot, makeComparison, readComparisonInput } from "../comparison";
 import { Settings } from "../Settings";
 import { ANIMATIONS_VIEW, Action, WebViewAPIMessage } from "../enum.constants.modal";
@@ -39,6 +39,7 @@ const DEFAULT_STATE = {
   showOnlyRecents: false,
   iconSize: 32,
   snippetMode: "copy",
+  snippetType: "animation" as AnimationSnippetType,
   controls: {} as AnimationControls,
 };
 
@@ -51,13 +52,6 @@ const cardTarget = (id: string) => `:is(${[
   `html.animate-all:not(.reduce-motion) .animation-card[data-animation="${id}"] .icon > svg`,
   `html .selected-icon-image[data-animation="${id}"] > svg`,
 ].join(", ")})`;
-
-/** Entrances and exits play once. Their preview repeats, so a card is not left empty, unless the iterations are chosen. */
-const previewControls = ({ categories, css }: Animation, controls: AnimationControls): AnimationControls => {
-  const once = categories?.some((category) => category === "entrance" || category === "exit");
-  // Repeating a scroll driven animation would leave it without a length.
-  return once && !controls.iterations && !JSON.stringify(css).includes("animation-timeline") ? { ...controls, iterations: "infinite" } : controls;
-};
 
 export class AnimationsView implements vscode.WebviewViewProvider, vscode.Disposable {
   public static readonly viewType = ANIMATIONS_VIEW;
@@ -102,22 +96,33 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
     this.post("UpdateState", { randomizeShuffle: Settings.randomizeShuffle });
   }
 
-  public async copy(id: string | undefined) {
+  public async copy(id: string | undefined, type: AnimationSnippetType = "animation") {
     const animation = this._animations.get(id || this.state.selectedId);
-    if (!await copyAnimationCss(animation, this.cssControls) || !animation) return;
+    if (!await copyAnimationSnippet(animation, type, this.cssControls) || !animation) return;
     this.addRecent(animation.id);
   }
 
-  public async insert(id: string | undefined) {
+  public async insert(id: string | undefined, type: AnimationSnippetType = "animation") {
     const animation = this._animations.get(id || this.state.selectedId);
     if (!animation) {
       vscode.window.showWarningMessage("This animation is no longer available.");
       return;
     }
-    await insertIntoEditor(toCss(controlledCss(animation, this.cssControls)), "animation CSS", () => {
-      this.addRecent(animation.id);
-      vscode.window.setStatusBarMessage(`${animation.label} animation CSS inserted`, 3000);
-    });
+    const snippet = getAnimationSnippet(animation, type, this.cssControls);
+    if (snippet === undefined) {
+      vscode.window.showWarningMessage(`${animation.label} has no keyframes.`);
+      return;
+    }
+    const description = animationSnippetDescription(type);
+    try {
+      await insertIntoEditor(snippet, description, () => {
+        this.addRecent(animation.id);
+        vscode.window.setStatusBarMessage(`${animation.label} ${description} inserted`, 3000);
+      });
+    } catch (error) {
+      logger.error(`Could not insert the ${description}`, error);
+      vscode.window.showErrorMessage(`Could not insert the ${description}: ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
 
   private addRecent(id: string) {
@@ -221,7 +226,7 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
 
   private get state(): State {
     const state = Object.fromEntries(Object.entries(DEFAULT_STATE).map(([key, value]) => [key, this._storage.getValue<unknown>(`animationsView.${key}`, value)])) as State;
-    return { ...state, viewType: normalizeViewType(state.viewType), controls: toControls(state.controls) };
+    return { ...state, viewType: normalizeViewType(state.viewType), snippetType: isAnimationSnippetType(state.snippetType) ? state.snippetType : "animation", controls: toControls(state.controls) };
   }
 
   /** Drives the buttons and checkmarks of the view title. */
@@ -246,7 +251,6 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
     const fallbackIcon = readIconSvgSync({ family: "phosphor", name: "pulse-bold" });
     return this._animations.items.map((animation: Animation) => {
       const { id, label, icon, className, faClass, categories, keywords } = animation;
-      const preview = applyControls(animation.css, previewControls(animation, controls));
       return {
         id,
         label,
@@ -254,9 +258,10 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
         keywords: keywords ?? [],
         className: className || `animate-${id}`,
         faClass,
+        hasKeyframes: hasAnimationKeyframes(animation),
         icon: icon || fallbackIcon,
         css: toCss(controlledCss(animation, this.cssControls)),
-        previewCss: toPreviewCss({ ...animation, css: preview }, { target: cardTarget(id), keyframePrefix: `preview-${id}_`, reserveSpace: false }),
+        previewCss: toPreviewCss(toPreviewAnimation(animation, controls), { target: cardTarget(id), keyframePrefix: `preview-${id}_`, reserveSpace: false }),
         previewSpace: animation.previewSpace,
       };
     });
@@ -319,7 +324,7 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
             if (!animation) throw new Error("The comparison animation is no longer available");
             const controls = toControls(input.controls);
             this._comparison = {
-              ...makeComparison(input, { ...animation, css: applyControls(animation.css, previewControls(animation, controls)) }),
+              ...makeComparison(input, toPreviewAnimation(animation, controls)),
               animationDetails: {
                 id: animation.id,
                 label: animation.label,
@@ -349,11 +354,15 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
           break;
         }
         case Action.COPY_ANIMATION: {
-          await this.copy(data.payload.id);
+          const type = data.payload.copyType ?? "animation";
+          if (!isAnimationSnippetType(type)) throw new Error("Invalid animation snippet type");
+          await this.copy(data.payload.id, type);
           break;
         }
         case Action.INSERT: {
-          await this.insert(data.payload.id);
+          const type = data.payload.copyType ?? "animation";
+          if (!isAnimationSnippetType(type)) throw new Error("Invalid animation snippet type");
+          await this.insert(data.payload.id, type);
           break;
         }
         case Action.STATUS_ACTION: {
@@ -365,11 +374,14 @@ export class AnimationsView implements vscode.WebviewViewProvider, vscode.Dispos
       logger.error(`Could not handle the "${data?.type}" message of the animations view`, error);
       if (data?.type === Action.SET_COMPARISON || data?.type === Action.COMPARISON_ERROR) vscode.window.showErrorMessage("Could not select the animation for comparison.");
       if (data?.type === Action.SYNC_COMPARISON) vscode.window.showErrorMessage("Could not sync the animation comparison.");
+      if (data?.type === Action.COPY_ANIMATION || data?.type === Action.INSERT) vscode.window.showErrorMessage("Could not use the animation snippet.");
+      if (data?.type === Action.SET_VIEW_STATE && data.payload?.key === "snippetType") vscode.window.showErrorMessage("Could not save the animation snippet selection.");
     }
   };
 
   private async setState(key: string, value: unknown) {
     if (!Object.prototype.hasOwnProperty.call(DEFAULT_STATE, key) || typeof value !== typeof DEFAULT_STATE[key as keyof State]) throw new Error(`Invalid animation view state: ${key}`);
+    if (key === "snippetType" && !isAnimationSnippetType(value)) throw new Error("Invalid animation snippet type");
     if (key === "iconSize" && (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > 150 || !Number.isInteger(value))) throw new Error("Invalid animation icon size");
     const pausedOnHover = this.cssControls.pauseOnHover;
     await this._storage.setValue(`animationsView.${key}`, key === "controls" ? toControls(value) : value);

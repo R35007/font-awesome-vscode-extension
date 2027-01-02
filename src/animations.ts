@@ -74,11 +74,21 @@ const classSelector = (animation: Pick<Animation, "id" | "className">) => {
 const KEYFRAMES = /^@(?:-[a-z]+-)?keyframes\s+/;
 const GROUP_RULE = /^@(?:media|supports|container|layer|scope)\b/;
 
-const keyframeNames = (rules: CssRules): string[] =>
-  Object.entries(rules).flatMap(([key, value]) => {
-    if (KEYFRAMES.test(key)) return [key.replace(KEYFRAMES, "").trim()];
-    return typeof value === "object" ? keyframeNames(value) : [];
+export const ANIMATION_SNIPPET_TYPES = ["className", "keyframeName", "keyframe", "animation"] as const;
+export type AnimationSnippetType = (typeof ANIMATION_SNIPPET_TYPES)[number];
+export const isAnimationSnippetType = (value: unknown): value is AnimationSnippetType =>
+  typeof value === "string" && ANIMATION_SNIPPET_TYPES.some((type) => type === value);
+
+const keyframeRules = (rules: CssRules): [string, CssRules][] =>
+  Object.entries(rules).flatMap(([key, value]): [string, CssRules][] => {
+    if (typeof value !== "object") return [];
+    return KEYFRAMES.test(key) ? [[key, value]] : keyframeRules(value);
   });
+
+const keyframeNames = (rules: CssRules): string[] =>
+  keyframeRules(rules).map(([key]) => key.replace(KEYFRAMES, "").trim());
+
+export const hasAnimationKeyframes = (animation: Pick<Animation, "css">) => keyframeRules(animation.css).length > 0;
 
 export interface PreviewOptions {
   /** What the class selectors of the animation point to. */
@@ -178,6 +188,14 @@ export const toControls = (value: unknown): AnimationControls => {
   return controls;
 };
 
+/** Entrances and exits play once. Their preview repeats, so a card is not left empty, unless the iterations are chosen. */
+export const toPreviewAnimation = (animation: Animation, controls: AnimationControls = {}): Animation => {
+  const once = animation.categories?.some((category) => category === "entrance" || category === "exit");
+  // Repeating a scroll driven animation would leave it without a length.
+  const repeat = once && !controls.iterations && !JSON.stringify(animation.css).includes("animation-timeline");
+  return { ...animation, css: applyControls(animation.css, repeat ? { ...controls, iterations: "infinite" } : controls) };
+};
+
 const ANIMATION_DECLARATION = /^(?:-[a-z]+-)?animation(?:-name)?$/;
 const TIMING_FUNCTION = "animation-timing-function";
 const PLAY_STATE = "animation-play-state";
@@ -246,6 +264,24 @@ export const controlledCss = (animation: Pick<Animation, "id" | "className" | "c
   return controls.pauseOnHover ? addHoverPause(animation, css) : css;
 };
 
+export const getAnimationSnippet = (animation: Animation, type: AnimationSnippetType, controls: AnimationControls = {}): string | undefined => {
+  if (type === "className") return [animation.faClass, animation.className || `animate-${animation.id}`].filter(Boolean).join(" ");
+  const css = controlledCss(animation, controls);
+  if (type === "animation") return toCss(css);
+  const rules = keyframeRules(css);
+  if (!rules.length) return undefined;
+  return type === "keyframeName"
+    ? rules.map(([key]) => key.replace(KEYFRAMES, "").trim()).join(", ")
+    : rules.map(([key, value]) => toCss({ [key]: value })).join("\n\n");
+};
+
+export const animationSnippetDescription = (type: AnimationSnippetType) => ({
+  className: "animation class name",
+  keyframeName: "animation keyframe name",
+  keyframe: "animation keyframe",
+  animation: "animation CSS",
+})[type];
+
 /** Where a top level key is in a JSON text, or -1. */
 export const findKeyOffset = (text: string, key: string) => {
   const token = /"(?:[^"\\]|\\.)*"|[{}[\]]/g;
@@ -259,21 +295,30 @@ export const findKeyOffset = (text: string, key: string) => {
   return -1;
 };
 
-export const copyAnimationCss = async (animation: Animation | undefined, controls: AnimationControls = {}) => {
+export const copyAnimationSnippet = async (animation: Animation | undefined, type: AnimationSnippetType, controls: AnimationControls = {}) => {
   if (!animation) {
     vscode.window.showWarningMessage("This animation is no longer available.");
     return false;
   }
+  const description = animationSnippetDescription(type);
+  const snippet = getAnimationSnippet(animation, type, controls);
+  if (snippet === undefined) {
+    vscode.window.showWarningMessage(`${animation.label} has no keyframes.`);
+    return false;
+  }
   try {
-    await vscode.env.clipboard.writeText(toCss(controlledCss(animation, controls)));
-    vscode.window.showInformationMessage(`${animation.label} animation CSS copied to clipboard 📋`);
+    await vscode.env.clipboard.writeText(snippet);
+    vscode.window.showInformationMessage(`${animation.label} ${description} copied to clipboard 📋`);
     return true;
   } catch (error) {
-    logger.error("Could not copy the animation CSS", error);
-    vscode.window.showErrorMessage(`Could not copy the animation CSS: ${error instanceof Error ? error.message : String(error)}`);
+    logger.error(`Could not copy the ${description}`, error);
+    vscode.window.showErrorMessage(`Could not copy the ${description}: ${error instanceof Error ? error.message : String(error)}`);
     return false;
   }
 };
+
+export const copyAnimationCss = (animation: Animation | undefined, controls: AnimationControls = {}) =>
+  copyAnimationSnippet(animation, "animation", controls);
 
 const toClassValue = (value: unknown) => {
   if (value === undefined) return "";

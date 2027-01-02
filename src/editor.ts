@@ -8,7 +8,10 @@ export const insertIntoEditor = async (text: string, what: string, onInserted: (
     return;
   }
 
-  if (!await editor.edit((builder) => editor.selections.forEach((selection) => builder.replace(selection, text)))) return;
+  if (!await editor.edit((builder) => editor.selections.forEach((selection) => builder.replace(selection, text)))) {
+    vscode.window.showErrorMessage(`Could not insert the ${what} into the editor.`);
+    return;
+  }
   onInserted();
   // Moves the keyboard focus from the view back to the editor so typing continues where the text was inserted.
   await vscode.window.showTextDocument(editor.document, { viewColumn: editor.viewColumn, preserveFocus: false });

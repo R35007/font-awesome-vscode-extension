@@ -11,7 +11,7 @@ const GLOBAL_KEYS = new Set([
   "animationsView.useSelectedIcon", "animationsView.collapsed", "animationsView.controls",
   "animationsView.showName", "animationsView.showCategoryBadge",
   "animationsView.sortByFeature", "animationsView.sortByRandom", "animationsView.playAll", "animationsView.pauseOnHover",
-  "animationsView.iconSize", "animationsView.snippetMode",
+  "animationsView.iconSize", "animationsView.snippetMode", "animationsView.snippetType",
 ]);
 
 export default class LocalStorageService {

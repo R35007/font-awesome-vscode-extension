@@ -143,6 +143,225 @@ if (require.main === module) {
     assert.equal(f.vscode.copied, undefined);
   });
 
+  test("animation snippets extract classes and all controlled keyframes without class rules", () => {
+    const { animations, items } = fixture();
+    const beat = items.find(({ id }) => id === "beat");
+    const draw = items.find(({ id }) => id === "draw");
+    assert.equal(animations.getAnimationSnippet(beat, "className"), "fa-beat animate-beat");
+    assert.equal(animations.getAnimationSnippet({ ...beat, faClass: "fa-beat", className: "custom other" }, "className"), "fa-beat custom other");
+    assert.equal(animations.getAnimationSnippet(draw, "keyframeName"), "draw, draw-fill");
+    const expected = Object.fromEntries(Object.entries(draw.css).filter(([key]) => key.startsWith("@keyframes ")));
+    assert.equal(animations.getAnimationSnippet(draw, "keyframe"), animations.toCss(expected));
+    assert.equal(animations.getAnimationSnippet(beat, "animation", { duration: 2 }), animations.toCss(animations.controlledCss(beat, { duration: 2 })));
+
+    const custom = {
+      ...beat, id: "custom", faClass: "", className: "custom",
+      css: {
+        "@media screen": { "@-webkit-keyframes first": { from: { "animation-timing-function": "ease", opacity: 0 }, to: { opacity: 1 } } },
+        "@keyframes second": { "0%": { opacity: 1 }, "100%": { opacity: 0 } },
+        ".custom": { animation: "first 1s" },
+      },
+    };
+    assert.equal(animations.getAnimationSnippet(custom, "className"), "custom");
+    assert.equal(animations.getAnimationSnippet(custom, "keyframeName"), "first, second");
+    assert.equal(animations.getAnimationSnippet(custom, "keyframe", { easing: "linear" }),
+      "@-webkit-keyframes first {\n  from {\n    opacity: 0;\n  }\n  to {\n    opacity: 1;\n  }\n}\n\n@keyframes second {\n  0% {\n    opacity: 1;\n  }\n  100% {\n    opacity: 0;\n  }\n}");
+    const noFrames = { ...custom, css: { ".custom": { animation: "external 1s" } } };
+    assert.equal(animations.hasAnimationKeyframes(noFrames), false);
+    assert.equal(animations.getAnimationSnippet(noFrames, "keyframe"), undefined);
+    assert.equal(animations.getAnimationSnippet(noFrames, "keyframeName"), undefined);
+  });
+
+  test("animation snippet selection persists independently and rejects invalid values", async () => {
+    const f = fixture();
+    assert.equal(f.view.state.snippetType, "animation");
+    await f.storage.setValue("copySnippetAs", "svg");
+    await f.view.setState("snippetType", "keyframeName");
+    assert.equal(f.global.get("animationsView.snippetType"), "keyframeName");
+    assert.equal(f.storage.getValue("copySnippetAs", ""), "svg");
+    await f.view.clearFilters();
+    assert.equal(f.view.state.snippetType, "keyframeName");
+    await assert.rejects(f.view.setState("snippetType", "bogus"), /Invalid animation snippet type/);
+    await f.global.update("animationsView.snippetType", "old-value");
+    assert.equal(f.view.state.snippetType, "animation");
+  });
+
+  test("animation copy and insert use the requested snippet, with success-only recents", async () => {
+    const f = fixture();
+    const inserted = [], warnings = [];
+    f.vscode.window.showWarningMessage = async (message) => warnings.push(message);
+    f.vscode.window.setStatusBarMessage = () => {};
+    f.vscode.window.showTextDocument = async () => {};
+    f.vscode.window.activeTextEditor = {
+      selections: ["cursor"],
+      edit: async (build) => { build({ replace: (_, text) => inserted.push(text) }); return true; },
+    };
+    await f.view.setState("controls", { duration: 2, easing: "linear" });
+    await f.view.setState("selectedId", "spin");
+    const beat = f.items.find(({ id }) => id === "beat");
+    for (const type of ["className", "keyframeName", "keyframe", "animation"]) {
+      const expected = f.animations.getAnimationSnippet(beat, type, f.view.cssControls);
+      await f.view.onDidReceiveMessage({ type: "COPY_ANIMATION", payload: { id: "beat", copyType: type } });
+      assert.equal(f.vscode.copied, expected, `copy ${type}`);
+      await f.view.onDidReceiveMessage({ type: "INSERT", payload: { id: "beat", copyType: type } });
+      assert.equal(inserted.at(-1), expected, `insert ${type}`);
+    }
+    assert.deepEqual(f.recent.items.map(({ name }) => name), ["beat"]);
+    await f.view.copy("spin", "className");
+    assert.equal(f.vscode.copied, "fa-spin animate-spin", "the context animation wins over the selected card");
+
+    const noFrames = { ...beat, id: "custom", label: "Custom", css: { ".custom": { animation: "external 1s" } } };
+    f.items.push(noFrames);
+    const previous = f.vscode.copied;
+    await f.view.copy("custom", "keyframe");
+    await f.view.insert("custom", "keyframeName");
+    assert.equal(f.vscode.copied, previous);
+    assert.equal(inserted.length, 4);
+    assert.equal(warnings.length, 2);
+    assert(!f.recent.items.some(({ name }) => name === "custom"));
+    await f.view.onDidReceiveMessage({ type: "COPY_ANIMATION", payload: { id: "beat", copyType: "invalid" } });
+    assert(f.errors.some((error) => typeof error === "string" && error.includes("Could not use the animation snippet")));
+    await f.view.flushCollections();
+  });
+
+  test("failed snippet writes report errors and do not enter recents", async () => {
+    const f = fixture();
+    f.vscode.env.clipboard.writeText = async () => { throw new Error("clipboard failed"); };
+    await f.view.copy("beat", "className");
+    f.vscode.window.activeTextEditor = { selections: ["cursor"], edit: async () => false };
+    await f.view.insert("spin", "keyframeName");
+    assert.deepEqual(f.recent.items, []);
+    assert(f.errors.some((error) => typeof error === "string" && error.includes("clipboard failed")));
+    assert(f.errors.some((error) => typeof error === "string" && error.includes("Could not insert the animation keyframe name")));
+  });
+
+  test("animation context menu availability follows each right-clicked animation", () => {
+    const source = fs.readFileSync(path.join(root, "media", "animationsView.js"), "utf8");
+    const helper = source.match(/const animationContext = \(animation, extra\) => \(\{[\s\S]*?\n\}\);/)[0];
+    const context = {};
+    vm.runInNewContext(`${helper}\nthis.animationContext = animationContext;`, context);
+    const withFrames = context.animationContext({ id: "draw", hasKeyframes: true }, { comparisonCard: true });
+    const without = context.animationContext({ id: "custom", hasKeyframes: false }, { previewIcon: true });
+    assert.equal(withFrames.animationId, "draw");
+    assert.equal(withFrames.hasAnimationKeyframes, true);
+    assert.equal(without.animationId, "custom");
+    assert.equal(without.hasAnimationSnippet, true);
+    assert.equal(without.hasAnimationKeyframes, false);
+    assert.equal(context.animationContext(undefined, {}).hasAnimationSnippet, false);
+
+    const menu = require("../package.json").contributes.menus["webview/context"];
+    for (const [command, flag] of [
+      ["font-awesome.copyAnimationSnippet.className", "hasAnimationSnippet"],
+      ["font-awesome.copyAnimationSnippet.keyframeName", "hasAnimationKeyframes"],
+      ["font-awesome.copyAnimationSnippet.keyframe", "hasAnimationKeyframes"],
+      ["font-awesome.copyAnimation", "hasAnimationSnippet"],
+    ]) {
+      const item = menu.find((entry) => entry.command === command);
+      assert(item);
+      assert.match(item.when, new RegExp(`\\b${flag}\\b`));
+    }
+    const copyAnimation = menu.find(({ command }) => command === "font-awesome.copyAnimation");
+    for (const command of ["className", "keyframeName", "keyframe"]) {
+      const item = menu.find((entry) => entry.command === `font-awesome.copyAnimationSnippet.${command}`);
+      assert(Number(copyAnimation.group.split("@")[1]) < Number(item.group.split("@")[1]));
+    }
+  });
+
+  test("named context commands copy the right-clicked animation regardless of the selected snippet", async () => {
+    const f = fixture();
+    await f.view.setState("selectedId", "spin");
+    await f.view.setState("snippetType", "keyframe");
+    const source = fs.readFileSync(path.join(root, "src", "extension.ts"), "utf8");
+    const start = source.indexOf("vscode.commands.registerCommand(Commands.COPY_ANIMATION");
+    const end = source.indexOf("vscode.commands.registerCommand(Commands.EDIT_ANIMATION", start);
+    assert(start >= 0 && end > start);
+    const block = source.slice(start, end).trim().replace(/,$/, "");
+    const code = ts.transpileModule(`type AnimationContext = { animationId?: string }; [${block}];`, {
+      compilerOptions: { target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    const handlers = new Map();
+    const vscode = { commands: { registerCommand: (id, handler) => { handlers.set(id, handler); } } };
+    vm.runInNewContext(code, { vscode, animationsView: f.view, Commands: { COPY_ANIMATION: "font-awesome.copyAnimation" } });
+    const beat = f.items.find(({ id }) => id === "beat");
+    for (const [command, type] of [
+      ["font-awesome.copyAnimationSnippet.className", "className"],
+      ["font-awesome.copyAnimationSnippet.keyframeName", "keyframeName"],
+      ["font-awesome.copyAnimationSnippet.keyframe", "keyframe"],
+      ["font-awesome.copyAnimation", "animation"],
+    ]) {
+      await handlers.get(command)({ animationId: "beat" });
+      assert.equal(f.vscode.copied, f.animations.getAnimationSnippet(beat, type, f.view.cssControls), command);
+    }
+    assert.equal(f.view.state.snippetType, "keyframe");
+    await f.view.flushCollections();
+  });
+
+  test("animation cards, keyboard, and previews send the selected snippet and mode", () => {
+    const source = fs.readFileSync(path.join(root, "media", "animationsView.js"), "utf8");
+    const handlers = new Map(), messages = [];
+    const card = { dataset: { animation: "draw" } };
+    const context = {
+      state: { snippetMode: "copy", snippetType: "keyframeName", showOnlyRecents: false },
+      dom: {
+        list: { addEventListener: (type, handler) => handlers.set(`list:${type}`, handler) },
+        image: { addEventListener: (type, handler) => handlers.set(`image:${type}`, handler) },
+      },
+      post: (type, payload) => messages.push({ type, ...payload }),
+      cardOf: () => card,
+      restart() {}, select() {},
+      selected: () => ({ id: "beat" }),
+      tips: { hideTip() {} },
+    };
+    const use = source.match(/const use = \(id\) => .*;/)[0];
+    const activate = source.match(/const activate = \(card\) => \{[\s\S]*?\n\};/)[0];
+    vm.runInNewContext(`${use}\n${activate}`, context);
+    for (const [target, type] of [["list", "click"], ["list", "keydown"], ["image", "click"]]) {
+      const registration = source.match(new RegExp(`dom\\.${target}\\.addEventListener\\("${type}", \\(\\) => \\{[\\s\\S]*?\\n\\}\\);|dom\\.${target}\\.addEventListener\\("${type}", \\(event\\) => \\{[\\s\\S]*?\\n\\}\\);`));
+      assert(registration, `${target} ${type}`);
+      vm.runInNewContext(registration[0], context);
+    }
+    const event = { target: { closest: () => null }, key: "Enter", preventDefault() {} };
+    handlers.get("list:click")(event);
+    context.state.snippetMode = "insert";
+    context.state.snippetType = "keyframe";
+    handlers.get("list:keydown")(event);
+    handlers.get("image:click")();
+    assert.deepEqual(messages.map(({ type, id, copyType }) => [type, id, copyType]), [
+      ["COPY_ANIMATION", "draw", "keyframeName"],
+      ["INSERT", "draw", "keyframe"],
+      ["INSERT", "beat", "keyframe"],
+    ]);
+
+    const f = fixture();
+    const html = f.load("src\\AnimationView_Sidebar\\WebView.ts").getAnimationsView({
+      cspSource: "test", asWebviewUri: (uri) => uri.fsPath,
+    }, f.uri(root));
+    assert.match(html, /id="snippet-mode"[\s\S]*?id="snippet-type"[\s\S]*?value="animation" selected/);
+  });
+
+  test("animation controls expose tooltip and accessible names without visible labels", () => {
+    const f = fixture();
+    const html = f.load("src\\AnimationView_Sidebar\\WebView.ts").getAnimationsView({
+      cspSource: "test", asWebviewUri: (uri) => uri.fsPath,
+    }, f.uri(root));
+    for (const [id, label] of [
+      ["animation-category", "Category"],
+      ["control-duration", "Duration \\(s\\)"],
+      ["control-delay", "Delay \\(s\\)"],
+      ["control-easing", "Easing"],
+      ["control-iterations", "Iterations"],
+      ["control-direction", "Direction"],
+    ]) {
+      assert.match(html, new RegExp(`id="${id}"[^>]*title="${label}"[^>]*aria-label="${label}"`));
+      assert.doesNotMatch(html, new RegExp(`<label[^>]*for="${id}"`));
+    }
+    const snippet = html.match(/<select id="snippet-type"[\s\S]*?<\/select>/)[0];
+    assert.match(html, /id="control-duration"[^>]*placeholder="Duration"/);
+    assert.match(html, /id="control-delay"[^>]*placeholder="Delay"/);
+    assert.deepEqual([...snippet.matchAll(/<option value="([^"]+)"/g)].map((match) => match[1]),
+      ["animation", "className", "keyframeName", "keyframe"]);
+  });
+
   test("animation menu options report their resulting state after saving", async () => {
     const f = fixture();
     for (const [key, value, message] of [
@@ -1133,6 +1352,16 @@ if (require.main === module) {
     assert.equal(document.adoptedStyleSheets[0].value, "updated-spin-css");
     assert.equal(document.adoptedStyleSheets[0].writes, writes + 1);
     assert.equal(document.adoptedStyleSheets[1].value, "");
+  });
+
+  test("icons view repeats entrance and exit previews so the icon does not stay hidden", () => {
+    const f = fixture();
+    const { getAnimationData } = f.load("src\\IconView_Sidebar\\WebView.ts");
+    const once = f.items.find(({ categories }) => categories?.includes("exit"));
+    const [, option] = getAnimationData([once]);
+    for (const css of [option.previewCss, option.optionPreviewCss, option.comparisonCss]) {
+      assert.match(css, /animation-iteration-count: infinite/);
+    }
   });
 
   test("dropdown previews use isolated hover targets and keyframes for each animation", () => {

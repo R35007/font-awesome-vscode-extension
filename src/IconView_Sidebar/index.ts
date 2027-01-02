@@ -15,7 +15,7 @@ import { ZipEntry, ZipLayout, countZipTargets, formatZipSummary, getZipEntries, 
 import { SNIPPET_TYPES, SnippetType, getLabel as labelOf, getSnippet } from "../iconSnippets";
 import { readIconSvgs, withSvg } from "../iconFiles";
 import { logger } from "../logger";
-import { AnimationStore, copyAnimationCss } from "../animations";
+import { AnimationStore, copyAnimationCss, toPreviewAnimation } from "../animations";
 import { insertIntoEditor } from "../editor";
 import { ComparisonSnapshot, makeComparison, readComparisonInput, syncComparison } from "../comparison";
 import { DEFAULT_VIEW, normalizeViewType } from "../viewType";
@@ -573,7 +573,7 @@ export class IconsView implements vscode.WebviewViewProvider {
         const animation = input.animationId === "none" ? undefined : this._animations.get(input.animationId);
         if (input.animationId !== "none" && !animation) throw new Error("The current animation is no longer available");
         this._comparison = {
-          ...syncComparison(this._comparison, input, animation),
+          ...syncComparison(this._comparison, input, animation && toPreviewAnimation(animation)),
           snippetAnimation: animation && { className: animation.className, faClass: animation.faClass },
         };
         break;
@@ -588,7 +588,7 @@ export class IconsView implements vscode.WebviewViewProvider {
           if (!icon) throw new Error("The comparison icon is no longer available");
           const animation = input.animationId === "none" ? undefined : this._animations.get(input.animationId);
           if (input.animationId !== "none" && !animation) throw new Error("The comparison animation is no longer available");
-          const snapshot = makeComparison(input, animation);
+          const snapshot = makeComparison(input, animation && toPreviewAnimation(animation));
           const { svg } = await withSvg(icon);
           if (revision !== this._comparisonRevision) break;
           if (!svg) throw new Error("The comparison icon could not be read");

@@ -2,7 +2,7 @@
 // CSS, already adjusted by the controls.
 import { createCardList } from "./cardList.js";
 import { createTooltip, tooltipDetails, tooltipCode, bindTooltip, bindPreviewTooltips } from "./tooltip.js";
-import { debounce, showView, bindViewSelect, showViewPicker, showCollapsed, bindCollapse, bindSearchRow, bindScrollToTop, bindIconSize, showResultCount, showMode, bindMode } from "./toolbar.js";
+import { debounce, showView, bindViewSelect, showViewPicker, showCollapsed, bindCollapse, bindSearchRow, bindScrollToTop, bindIconSize, showResultCount, showMode, bindMode, snippetWrapUpdate } from "./toolbar.js";
 import { sanitize, normalize, sortBySearch, compareLabels } from "./search.js";
 import { shuffled } from "./shuffle.js";
 import { createBadges } from "./badges.js";
@@ -35,11 +35,11 @@ const dom = {
   tooltip: $("icon-tooltip"),
   scrollToTop: $("scroll-to-top"),
   category: $("animation-category"),
-  categoryCount: $("category-count"),
   badges: $("selected-icon-category-badges"),
   badgesToggle: $("category-badges-toggle"),
   image: $("selected-icon-image"),
   mode: $("snippet-mode"),
+  snippetType: $("snippet-type"),
   slider: $("icon-size-slider"),
   iconSize: $("icon-size"),
   sizeDecrease: $("icon-size-decrease"),
@@ -85,6 +85,15 @@ const updateCardTitle = (card, label) => {
   else card.title = label;
 };
 
+const animationContext = (animation, extra) => ({
+  webviewSection: "animation",
+  animationId: animation?.id,
+  hasAnimationSnippet: !!animation,
+  hasAnimationKeyframes: !!animation?.hasKeyframes,
+  preventDefaultContextMenuItems: true,
+  ...extra,
+});
+
 const createCard = (animation) => {
   const card = document.createElement("li");
   card.className = "icon-item animation-card";
@@ -92,7 +101,7 @@ const createCard = (animation) => {
   card.ariaLabel = animation.label;
   card.setAttribute("aria-keyshortcuts", "F");
   card.dataset.animation = animation.id;
-  card.dataset.vscodeContext = JSON.stringify({ webviewSection: "animation", animationId: animation.id, comparisonCard: true, preventDefaultContextMenuItems: true });
+  card.dataset.vscodeContext = JSON.stringify(animationContext(animation, { comparisonCard: true }));
   card.innerHTML = `<div class="icon"></div><div class="icon-name"></div>${favoriteMarkup}${recentMarkup}`;
   card.querySelector(".icon-name").textContent = animation.label;
   const svg = (state.useSelectedIcon && cleanSvg(selectedIcon?.svg)) || cleanSvg(animation.icon);
@@ -101,6 +110,7 @@ const createCard = (animation) => {
 };
 
 const updateCard = (card, animation) => {
+  card.dataset.vscodeContext = JSON.stringify(animationContext(animation, { comparisonCard: true }));
   updateCardTitle(card, animation.label);
   showFavorite(card, animation.label, favoriteIds.has(animation.id));
   showRecentAction(card, state.showOnlyRecents);
@@ -157,7 +167,7 @@ const showSelected = () => {
   const animation = selected();
   setSvg(dom.image, state.useSelectedIcon && selectedIcon?.svg || animation?.icon);
   dom.image.dataset.animation = animation?.id ?? "";
-  dom.image.dataset.vscodeContext = JSON.stringify({ webviewSection: "animation", animationId: animation?.id, previewIcon: !!animation, preventDefaultContextMenuItems: true });
+  dom.image.dataset.vscodeContext = JSON.stringify(animationContext(animation, { previewIcon: !!animation }));
   dom.image.style.setProperty("--icon-animation-space", animation?.previewSpace ?? 1.45);
   dom.image.classList.toggle("selected-icon-image--inverted", state.isInverted);
 };
@@ -172,7 +182,6 @@ const renderCategoryOptions = () => {
     ...categories.map((category) => new Option(category.charAt(0).toUpperCase() + category.slice(1), category))
   );
   dom.category.value = state.category;
-  dom.categoryCount.textContent = categories.length;
 };
 
 const setCategory = (category) => {
@@ -275,8 +284,8 @@ const restart = (card) => {
   for (const element of animated) element.style.animation = "";
 };
 
-/** Copies or inserts the CSS of the animation, as chosen with the mode toggle. */
-const use = (id) => post(state.snippetMode === "insert" ? "INSERT" : "COPY_ANIMATION", { id });
+/** Copies or inserts the selected animation snippet. */
+const use = (id) => post(state.snippetMode === "insert" ? "INSERT" : "COPY_ANIMATION", { id, copyType: state.snippetType });
 
 const activate = (card) => {
   restart(card);
@@ -402,10 +411,12 @@ dom.previewIconBtn.addEventListener("click", () => {
 });
 
 bindMode(dom.mode, (mode) => setState("snippetMode", mode));
+enhanceSelect(dom.snippetType);
+dom.snippetType.addEventListener("change", () => setState("snippetType", dom.snippetType.value));
 bindViewSelect(dom.viewSelect, cardList, (view) => setState("viewType", view));
 bindCollapse(dom.optionsToggle, dom.options, (collapsed) => setState("collapsed", collapsed));
 
-bindSearchRow(dom.search, dom.optionsToggle);
+bindSearchRow(dom.search, dom.optionsToggle, snippetWrapUpdate(dom.mode, dom.snippetType, dom.options));
 bindScrollToTop(dom.scrollToTop, dom.search, cardList);
 dom.editBtn.addEventListener("click", () => post("STATUS_ACTION", { key: "editAnimations" }));
 dom.image.addEventListener("pointerdown", () => playPicked(dom.image));
@@ -437,11 +448,14 @@ comparisonIcon.addEventListener("click", () => {
 });
 comparisonIcon.addEventListener("contextmenu", tips.hideTip);
 
+const updateComparisonContext = () => {
+  const animation = findAnimation(comparison.snapshot?.animationDetails?.id);
+  comparisonIcon.dataset.vscodeContext = JSON.stringify(animationContext(animation, { previewIcon: !!animation }));
+};
+
 const showComparison = (value) => {
   comparison.show(value);
-  comparisonIcon.dataset.vscodeContext = JSON.stringify({
-    webviewSection: "animation", animationId: value?.animationDetails?.id, previewIcon: !!value?.animationDetails, preventDefaultContextMenuItems: true,
-  });
+  updateComparisonContext();
   syncPreviewTitles();
 };
 
@@ -530,6 +544,7 @@ window.addEventListener("message", ({ data }) => {
       showPreviewIcon();
       showNames();
       showMode(dom.mode, state.snippetMode);
+      dom.snippetType.value = state.snippetType;
       dom.badges.hidden = !state.showCategoryBadge;
       setIconSize(state.iconSize);
       showIconSize(state.iconSize);
@@ -586,6 +601,7 @@ window.addEventListener("message", ({ data }) => {
     case "UpdateAnimations":
       setAnimations(value);
       redraw();
+      updateComparisonContext();
       comparison.sync();
       break;
     case "ClearFilters":
@@ -597,6 +613,7 @@ window.addEventListener("message", ({ data }) => {
       setAnimations(value);
       cardList.clearCache();
       refresh(true);
+      updateComparisonContext();
       comparison.sync();
       break;
     case "UpdateSelectedIcon": {

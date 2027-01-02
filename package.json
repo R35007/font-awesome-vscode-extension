@@ -477,6 +477,18 @@
         "title": "Copy Animation"
       },
       {
+        "command": "font-awesome.copyAnimationSnippet.className",
+        "title": "Copy Class Name"
+      },
+      {
+        "command": "font-awesome.copyAnimationSnippet.keyframeName",
+        "title": "Copy Keyframe Name"
+      },
+      {
+        "command": "font-awesome.copyAnimationSnippet.keyframe",
+        "title": "Copy Keyframe"
+      },
+      {
         "command": "font-awesome.editAnimation",
         "title": "Edit Animation"
       },
@@ -879,6 +891,18 @@
           "when": "false"
         },
         {
+          "command": "font-awesome.copyAnimationSnippet.className",
+          "when": "false"
+        },
+        {
+          "command": "font-awesome.copyAnimationSnippet.keyframeName",
+          "when": "false"
+        },
+        {
+          "command": "font-awesome.copyAnimationSnippet.keyframe",
+          "when": "false"
+        },
+        {
           "command": "font-awesome.editAnimation",
           "when": "false"
         },
@@ -1082,8 +1106,23 @@
         },
         {
           "command": "font-awesome.copyAnimation",
-          "when": "webviewId == 'font-awesome.animations-view' && webviewSection == 'animation'",
+          "when": "webviewId == 'font-awesome.animations-view' && webviewSection == 'animation' && hasAnimationSnippet",
           "group": "copy@1"
+        },
+        {
+          "command": "font-awesome.copyAnimationSnippet.className",
+          "when": "webviewId == 'font-awesome.animations-view' && webviewSection == 'animation' && hasAnimationSnippet",
+          "group": "copy@2"
+        },
+        {
+          "command": "font-awesome.copyAnimationSnippet.keyframeName",
+          "when": "webviewId == 'font-awesome.animations-view' && webviewSection == 'animation' && hasAnimationKeyframes",
+          "group": "copy@3"
+        },
+        {
+          "command": "font-awesome.copyAnimationSnippet.keyframe",
+          "when": "webviewId == 'font-awesome.animations-view' && webviewSection == 'animation' && hasAnimationKeyframes",
+          "group": "copy@4"
         },
         {
           "command": "font-awesome.editAnimation",

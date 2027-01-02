@@ -2,7 +2,7 @@ import * as crypto from "crypto";
 import * as vscode from "vscode";
 import { IconSnippet } from "../enum.constants.modal";
 import { readIconSvgSync } from "../iconFiles";
-import { Animation, toPreviewCss } from "../animations";
+import { Animation, toPreviewAnimation, toPreviewCss } from "../animations";
 import { comparisonMarkup } from "../comparison";
 import { DEFAULT_VIEW, normalizeViewType } from "../viewType";
 import { logger } from "../logger";
@@ -176,15 +176,16 @@ export const getAnimationData = (animations: readonly Animation[]) => {
     const none = { id: "none", label: "No Animation", faClass: "", className: "", icon: readIconSvgSync({ family: LOADER_FAMILY, name: "ban" }), previewCss: "" };
     return [none, ...animations.map((animation) => {
         const { id, label, faClass, className, icon } = animation;
+        const preview = toPreviewAnimation(animation);
         return {
             id, label, faClass, className, icon: icon || fallbackIcon,
-            previewCss: toPreviewCss(animation),
-            optionPreviewCss: toPreviewCss(animation, {
+            previewCss: toPreviewCss(preview),
+            optionPreviewCss: toPreviewCss(preview, {
                 target: `html:not(.reduce-motion) .combo-popup--rich .combo-option:hover > svg[data-animation-preview="${id}"]`,
                 keyframePrefix: `dropdown-${id}_`,
                 reserveSpace: false,
             }),
-            comparisonCss: toPreviewCss(animation, { target: "html .comparison-icon > svg", reserveSpace: false }),
+            comparisonCss: toPreviewCss(preview, { target: "html .comparison-icon > svg", reserveSpace: false }),
             previewSpace: animation.previewSpace,
         };
     })];
