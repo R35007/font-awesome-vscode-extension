@@ -1,3 +1,28 @@
+## v9.0.0
+
+- **Animations:** Browse 230+ animations in a dedicated view. Search, filter,
+  preview, favorite, edit and copy CSS, with controls for timing and playback.
+  The Icons view also has an animation picker and CSS copy button.
+- **Compare and browse:** Compare icons or animations side by side, use the new
+  Roomy layout, and randomize or shuffle either view. Context menus offer actions
+  such as saving and revealing icons.
+- **AI tools:** Search and retrieve animations, and preview animated icons in the
+  MCP gallery. Icon and animation tool groups can be enabled separately.
+- **Improvements:** Smoother interactions, rendering and performance across both
+  views.
+- **Settings:** Added `font-awesome.settings.randomizeShuffle`,
+  `preferReducedMotion`, `syncComparison`, `enableMcpIconTools` and
+  `enableMcpAnimationTools` (all under `font-awesome.settings`).
+- **Breaking settings:** `showAnimations` was replaced by `preferReducedMotion`
+  with the opposite meaning. `enableMcpServer` was replaced by the two MCP tool
+  settings. Previous values are not migrated; set the new options explicitly.
+- **Breaking MCP changes:** Only protocol version `2026-07-28` is supported.
+  `fa_search_icons` now returns discovery metadata; use `fa_get_icons` for
+  snippets. `fa_show_icons` requires exact icon names and families.
+- **Legacy data:** Older favorites, recents and workspace-only view preferences
+  that have not yet been migrated are no longer imported. Upgrade through v8
+  first, and change view preferences there to save them globally.
+
 ## v8.2.0
 
 - **Performance:** The icon list now keeps only the icons near the screen in memory

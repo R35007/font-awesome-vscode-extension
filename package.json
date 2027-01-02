@@ -2,7 +2,7 @@
   "name": "font-awesome",
   "displayName": "Font Awesome",
   "description": "Browse 55,000+ free icons and 230+ CSS animations in VS Code. Copy icon snippets and animation CSS, save or add your own icons, and let AI chat use them through MCP tools.",
-  "version": "8.2.0",
+  "version": "9.0.0",
   "icon": "images/logo.png",
   "publisher": "Thinker",
   "license": "MIT",
