@@ -277,6 +277,17 @@
             ]
           },
           {
+            "id": "animations",
+            "title": "Explore animations",
+            "description": "Find, preview, customize, and reuse CSS animations.\n[Open the Animations view](command:font-awesome.animations-view.focus)",
+            "media": {
+              "markdown": "media/walkthroughs/animations.md"
+            },
+            "completionEvents": [
+              "onView:font-awesome.animations-view"
+            ]
+          },
+          {
             "id": "mcp",
             "title": "Explore icons in chat",
             "description": "Ask VS Code Chat: “Show me some Font Awesome icons for [your use case].” Mark this step complete when the visual gallery appears.",
