@@ -102,7 +102,7 @@ export class IconsView implements vscode.WebviewViewProvider {
     showCategoryBadge: false,
     sortByFeature: true,
     sortByRandom: false,
-    copySnippetAs: "name",
+    copySnippetAs: "svg",
     snippetMode: "copy",
     iconFamily: "all",
     iconCategory: "all",

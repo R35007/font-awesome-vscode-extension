@@ -860,10 +860,10 @@
     ],
     "menus": {
       "font-awesome.snippetType": [
-        { "command": "font-awesome.iconView.snippet.name", "when": "view == font-awesome.icons-view && iconViewSnippetType != name", "group": "a@1" },
-        { "command": "font-awesome.iconView.snippet.nameChecked", "when": "view == font-awesome.icons-view && iconViewSnippetType == name", "group": "a@1" },
-        { "command": "font-awesome.iconView.snippet.svg", "when": "view == font-awesome.icons-view && iconViewSnippetType != svg", "group": "a@2" },
-        { "command": "font-awesome.iconView.snippet.svgChecked", "when": "view == font-awesome.icons-view && iconViewSnippetType == svg", "group": "a@2" },
+        { "command": "font-awesome.iconView.snippet.svg", "when": "view == font-awesome.icons-view && iconViewSnippetType != svg", "group": "a@1" },
+        { "command": "font-awesome.iconView.snippet.svgChecked", "when": "view == font-awesome.icons-view && iconViewSnippetType == svg", "group": "a@1" },
+        { "command": "font-awesome.iconView.snippet.name", "when": "view == font-awesome.icons-view && iconViewSnippetType != name", "group": "a@2" },
+        { "command": "font-awesome.iconView.snippet.nameChecked", "when": "view == font-awesome.icons-view && iconViewSnippetType == name", "group": "a@2" },
         { "command": "font-awesome.iconView.snippet.base64", "when": "view == font-awesome.icons-view && iconViewSnippetType != base64", "group": "a@3" },
         { "command": "font-awesome.iconView.snippet.base64Checked", "when": "view == font-awesome.icons-view && iconViewSnippetType == base64", "group": "a@3" },
         { "command": "font-awesome.iconView.snippet.react", "when": "view == font-awesome.icons-view && iconViewSnippetType != react", "group": "a@4" },

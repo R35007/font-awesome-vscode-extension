@@ -269,10 +269,10 @@ if (require.main === module) {
     const sent = [];
     const webview = { postMessage: (message) => sent.push(message) };
     icons._view = f.view._view = { webview };
-    assert.equal(f.contexts.get("iconViewSnippetType"), "name");
+    assert.equal(f.contexts.get("iconViewSnippetType"), "svg");
     assert.equal(f.contexts.get("animationViewSnippetType"), "animation");
     for (const [view, mode, typeKey, type, context] of [
-      [icons, () => icons.viewState.snippetMode, "copySnippetAs", "svg", "iconViewSnippetType"],
+      [icons, () => icons.viewState.snippetMode, "copySnippetAs", "name", "iconViewSnippetType"],
       [f.view, () => f.storage.getValue("animationsView.snippetMode"), "snippetType", "keyframe", "animationViewSnippetType"],
     ]) {
       await view.toggleInsertMode();
@@ -282,7 +282,7 @@ if (require.main === module) {
       assert.deepEqual(sent.at(-1), { type: "SetDisplayOption", value: { key: typeKey, value: type } });
       assert.equal(f.contexts.get(context), type);
     }
-    assert.equal(icons.viewState.copySnippetAs, "svg");
+    assert.equal(icons.viewState.copySnippetAs, "name");
     assert.equal(f.storage.getValue("animationsView.snippetType"), "keyframe");
     icons.setViewState("copySnippetAs", "html");
     await f.view.setState("snippetType", "className");
@@ -478,7 +478,7 @@ if (require.main === module) {
     assert.equal(title.find(({ submenu }) => submenu === "font-awesome.snippetType").when,
       "view == font-awesome.icons-view && !showIconSnippetDropdown || view == font-awesome.animations-view && !showAnimationSnippetDropdown");
     for (const [view, prefix, types] of [
-      ["icons-view", "iconView", ["name", "svg", "base64", "react", "tsx", "jsx", "class", "html", "vue", "unicode"]],
+      ["icons-view", "iconView", ["svg", "name", "base64", "react", "tsx", "jsx", "class", "html", "vue", "unicode"]],
       ["animations-view", "animationView", ["animation", "className", "keyframeName", "keyframe"]],
     ]) {
       const entries = menus["font-awesome.snippetType"].filter(({ command }) => command.startsWith(`font-awesome.${prefix}.`));
@@ -1091,7 +1091,7 @@ if (require.main === module) {
       markCatalogReady() { state.catalogReady = true; context.catalogReady = true; },
     };
     const context = {
-      catalogReady: false, icons: state.icons, viewState: state.viewState, dom: { search: {}, totalIcons: {} },
+      catalogReady: false, icons: state.icons, viewState: state.viewState, dom: { search: {}, totalIcons: {}, list: { classList: { toggle() {} } } },
       filterAndSort: () => results,
       cardList: { render(items, options) { renderCount++; options.before(); options.after(); } },
       showResultCount() {}, showSelected() {}, showEmptyState(value) { empty = value; },
@@ -1613,10 +1613,12 @@ if (require.main === module) {
       require: (name) => name === "./state.js" ? { icons, viewState, iconKey: key } : search,
     });
     const output = {};
+    let inCollection;
+    const list = { classList: { toggle: (name, value) => { if (name === "icons-list--collection") inCollection = value; } } };
     const renderSource = fs.readFileSync(path.join(root, "media", "render.js"), "utf8");
     const iconRefresh = renderSource.slice(renderSource.indexOf("export const refresh ="), renderSource.indexOf("// Dropdown labels")).replace("export const refresh", "const refresh");
     const iconContext = {
-      icons, viewState, catalogReady: true, dom: { search: {}, totalIcons: output },
+      icons, viewState, catalogReady: true, dom: { search: {}, totalIcons: output, list },
       ...filter.exports, showResultCount: toolbar.exports.showResultCount,
       cardList: { render(items, options) { options.before(); } },
     };
@@ -1624,6 +1626,7 @@ if (require.main === module) {
     const check = (expected) => {
       iconContext.refresh(false);
       assert.equal(output.textContent, expected);
+      assert.equal(inCollection, viewState.showOnlyFavoriteIcons || viewState.showOnlyRecentIcons);
     };
     check("Total: 2 / 3");
     viewState.iconCategory = "food";
@@ -1654,7 +1657,7 @@ if (require.main === module) {
       animations, favoriteIds: new Set(["spin", "fade", "missing"]), recents: ["fade", "missing"],
       state: { showOnlyFavorites: true, showOnlyRecents: false, category: "all", searchText: "", sortByFeature: true },
       findAnimation: (id) => animations.find((item) => item.id === id),
-      dom: { search: {}, total: output }, showResultCount: toolbar.exports.showResultCount,
+      dom: { search: {}, total: output, list }, showResultCount: toolbar.exports.showResultCount,
       cardList: { render(items, options) { options.before(); } },
       setState: (key, value) => { context.state[key] = value; },
       ...search,
@@ -1664,6 +1667,7 @@ if (require.main === module) {
     const checkAnimations = (expected) => {
       context.refresh(false);
       assert.equal(output.textContent, expected);
+      assert.equal(inCollection, context.state.showOnlyFavorites || context.state.showOnlyRecents);
     };
     checkAnimations("Total: 2 / 3");
     context.state.category = "motion";
